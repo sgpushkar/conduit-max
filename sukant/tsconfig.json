@@ -1,0 +1,28 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "esModuleInterop": true,
+    "baseUrl": ".",
+    "typeRoots": ["../viewr/node_modules/@types"],
+    "paths": {
+      "react": ["../viewr/node_modules/@types/react/index.d.ts"],
+      "react/*": ["../viewr/node_modules/@types/react/*"],
+      "react-dom": ["../viewr/node_modules/@types/react-dom/index.d.ts"],
+      "react-dom/*": ["../viewr/node_modules/@types/react-dom/*"],
+      "vitest": ["../viewr/node_modules/vitest/dist/index.d.ts"],
+      "@testing-library/react": ["../viewr/node_modules/@testing-library/react/types/index.d.ts"],
+      "@testing-library/jest-dom/vitest": ["../viewr/node_modules/@testing-library/jest-dom/types/vitest.d.ts"],
+      "lucide-react": ["../viewr/node_modules/lucide-react/dist/lucide-react.d.ts"]
+    }
+  },
+  "include": ["console/**/*.ts", "console/**/*.tsx", "tests/**/*.ts", "tests/**/*.tsx"]
+}

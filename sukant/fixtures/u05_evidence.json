@@ -1,0 +1,543 @@
+{
+  "schema_version": "1.0.0",
+  "run_id": "run-a",
+  "repo_context": {
+    "repo_id": "repo-a",
+    "ref": "main",
+    "base_sha": "sha-a1b2c3d4e5f6",
+    "languages": ["TypeScript", "Python"],
+    "frameworks": ["React", "FastAPI"],
+    "manifests": ["package.json", "pyproject.toml"],
+    "entry_points": ["src/index.ts", "api/main.py"],
+    "routes": ["/api/v1/runs", "/api/v1/health", "/api/v1/targets"],
+    "declared_ports": [3000, 8000, 443],
+    "configs": ["nginx/nginx.conf", "docker-compose.yml", ".env.example"],
+    "test_roots": ["tests/", "sukant/tests/"]
+  },
+  "coverage": [
+    {
+      "domain": "static_app_scan",
+      "tool": "semgrep",
+      "version": "1.82.0",
+      "status": "completed",
+      "expected_count": 48,
+      "inspected_count": 48,
+      "ruleset_id": "owasp-top-10-2024"
+    },
+    {
+      "domain": "dependency_audit",
+      "tool": "pip-audit",
+      "version": "2.7.3",
+      "status": "incomplete",
+      "expected_count": 120,
+      "inspected_count": 94,
+      "reason": "Offline mirror missing 26 transitive wheels; full CVE lookup could not complete."
+    },
+    {
+      "domain": "host_runtime_tls",
+      "tool": "inspector-readonly",
+      "version": "1.0.0",
+      "status": "unavailable",
+      "expected_count": 1,
+      "inspected_count": 0,
+      "reason": "Target target-a disconnected before TLS cipher enumeration finished."
+    }
+  ],
+  "observations": [
+    {
+      "id": "obs-target-a-nginx",
+      "target_id": "target-a",
+      "domain": "nginx_config",
+      "summary": "Reverse proxy listens on port 443 with legacy TLS 1.1 enabled and masked upstream token header.",
+      "facts": {
+        "target_label": "target-a (prod-edge)",
+        "listen_port": 443,
+        "tls_protocols": "TLSv1.1 TLSv1.2",
+        "proxy_auth_header": "[REDACTED]",
+        "server_tokens": "on"
+      },
+      "evidence_refs": [
+        {
+          "id": "ev-obs-1",
+          "source_agent": "inspector",
+          "source_type": "readonly_config_snapshot",
+          "ref_id": "snap-target-a-01",
+          "captured_at": "2026-12-21T19:10:00Z",
+          "excerpt_redacted": "ssl_protocols TLSv1.1 TLSv1.2; proxy_set_header Authorization [REDACTED];",
+          "limitations": [
+            "Read-only snapshot; runtime reload state not verified.",
+            "Secret header values masked prior to storage."
+          ],
+          "target_id": "target-a",
+          "base_sha": "sha-a1b2c3d4e5f6"
+        }
+      ],
+      "limitations": [
+        "No host commands were executed to reload or validate nginx.",
+        "Subsequent TLS handshake probe interrupted by target disconnect."
+      ]
+    },
+    {
+      "id": "obs-target-a-ports",
+      "target_id": "target-a",
+      "domain": "network_exposure",
+      "summary": "Port 8000 bound to 0.0.0.0 while internal health endpoint returned HTTP 200.",
+      "facts": {
+        "bind_address": "0.0.0.0:8000",
+        "health_status": 200,
+        "api_token_env": "[REDACTED]"
+      },
+      "evidence_refs": [
+        {
+          "id": "ev-obs-2",
+          "source_agent": "inspector",
+          "source_type": "readonly_socket_inventory",
+          "ref_id": "sock-target-a-02",
+          "captured_at": "2026-12-21T19:11:12Z",
+          "excerpt_redacted": "LISTEN 0 128 0.0.0.0:8000 *:*",
+          "limitations": [
+            "Cloud firewall rules outside target host were not inspected."
+          ],
+          "target_id": "target-a",
+          "base_sha": "sha-a1b2c3d4e5f6"
+        }
+      ],
+      "limitations": [
+        "External ingress ACLs remain unobserved."
+      ]
+    }
+  ],
+  "c2_scenario": {
+    "id": "C2",
+    "target_id": "target-a",
+    "code_findings_count": 0,
+    "zero_code_findings": true,
+    "disconnect_gap": {
+      "target_id": "target-a",
+      "disconnected_at": "2026-12-21T19:12:40Z",
+      "reason": "SSH read-only session closed unexpectedly before follow-up TLS and firewall inspection completed.",
+      "affected_domains": ["host_runtime_tls", "firewall_rules"],
+      "follow_up_required": true,
+      "host_action_allowed": false
+    }
+  },
+  "findings": [
+    {
+      "id": "finding-code-1",
+      "layer": "code",
+      "category": "injection",
+      "rule": "sql-string-concat",
+      "title": "Parameterized query bypassed in run lookup",
+      "description": "User-supplied run filter is concatenated directly into a SQL WHERE clause.",
+      "severity": "high",
+      "confidence": "high",
+      "affected_resource": {
+        "kind": "file",
+        "locator": "api/runs.py",
+        "line": 42
+      },
+      "evidence_refs": [
+        {
+          "id": "ev-find-1",
+          "source_agent": "scanner",
+          "source_type": "sast_match",
+          "ref_id": "semgrep-sql-001",
+          "captured_at": "2026-12-21T19:05:10Z",
+          "excerpt_redacted": "SELECT * FROM runs WHERE owner = '\" + filter_owner + \"'",
+          "limitations": ["Static taint analysis does not confirm runtime DB privileges."],
+          "base_sha": "sha-a1b2c3d4e5f6"
+        }
+      ],
+      "source_agent": "scanner",
+      "status": "unresolved",
+      "impact": "Authenticated caller could enumerate run records belonging to other accounts.",
+      "remediation_direction": "Replace string concatenation with bound SQL parameters."
+    },
+    {
+      "id": "finding-code-2",
+      "layer": "code",
+      "category": "authz",
+      "rule": "missing-owner-check",
+      "title": "Potential missing owner assertion on export route",
+      "description": "Heuristic flagged export handler lacking explicit inline tenant check.",
+      "severity": "high",
+      "confidence": "low",
+      "affected_resource": {
+        "kind": "file",
+        "locator": "api/exports.py",
+        "line": 88
+      },
+      "evidence_refs": [
+        {
+          "id": "ev-find-2",
+          "source_agent": "scanner",
+          "source_type": "heuristic_match",
+          "ref_id": "semgrep-authz-014",
+          "captured_at": "2026-12-21T19:05:18Z",
+          "excerpt_redacted": "return build_bundle(run_id)",
+          "limitations": ["Middleware decorators in outer router were not resolved."],
+          "base_sha": "sha-a1b2c3d4e5f6"
+        }
+      ],
+      "source_agent": "scanner",
+      "status": "suspected",
+      "impact": "If outer middleware is absent, cross-account report export may succeed.",
+      "remediation_direction": "Verify middleware enforcement and add explicit owner check inside handler."
+    },
+    {
+      "id": "finding-infra-1",
+      "layer": "infrastructure",
+      "category": "transport_security",
+      "rule": "legacy-tls-enabled",
+      "title": "TLS 1.1 enabled on target-a nginx edge proxy",
+      "description": "Read-only config snapshot shows deprecated TLSv1.1 accepted on port 443.",
+      "severity": "medium",
+      "confidence": "high",
+      "affected_resource": {
+        "kind": "host_config",
+        "locator": "target-a:/etc/nginx/nginx.conf",
+        "line": 19
+      },
+      "evidence_refs": [
+        {
+          "id": "ev-obs-1",
+          "source_agent": "inspector",
+          "source_type": "readonly_config_snapshot",
+          "ref_id": "snap-target-a-01",
+          "captured_at": "2026-12-21T19:10:00Z",
+          "excerpt_redacted": "ssl_protocols TLSv1.1 TLSv1.2;",
+          "limitations": ["Read-only snapshot; runtime reload state not verified."],
+          "target_id": "target-a",
+          "base_sha": "sha-a1b2c3d4e5f6"
+        }
+      ],
+      "source_agent": "infra_analyzer",
+      "status": "confirmed",
+      "impact": "Weakened transport negotiation permits downgraded TLS 1.1 handshakes.",
+      "remediation_direction": "Export inert host instruction for operator to restrict ssl_protocols to TLSv1.2 TLSv1.3."
+    },
+    {
+      "id": "finding-c3-1",
+      "layer": "code",
+      "category": "validation",
+      "rule": "missing-schema-guard",
+      "title": "Missing strict schema guard on webhook ingress",
+      "description": "Approved candidate d1 adds schema validation but lacks a second required verification check.",
+      "severity": "low",
+      "confidence": "high",
+      "affected_resource": {
+        "kind": "file",
+        "locator": "api/webhooks.py",
+        "line": 27
+      },
+      "evidence_refs": [
+        {
+          "id": "ev-find-c3",
+          "source_agent": "scanner",
+          "source_type": "sast_match",
+          "ref_id": "semgrep-val-009",
+          "captured_at": "2026-12-21T19:05:25Z",
+          "excerpt_redacted": "payload = request.json()",
+          "limitations": ["Integration replay test not executed before deadline."],
+          "base_sha": "sha-a1b2c3d4e5f6",
+          "artifact_digest": "d1"
+        }
+      ],
+      "source_agent": "scanner",
+      "status": "unresolved",
+      "impact": "Malformed webhook payloads may trigger unhandled parser errors.",
+      "remediation_direction": "Complete required integration verification check before approving delivery."
+    }
+  ],
+  "proposals": [
+    {
+      "id": "prop-patch-a1",
+      "kind": "repo_patch",
+      "finding_ids": ["finding-code-1"],
+      "evidence_refs": [
+        {
+          "id": "ev-prop-a1",
+          "source_agent": "coder",
+          "source_type": "patch_diff",
+          "ref_id": "diff-a1",
+          "captured_at": "2026-12-21T19:15:00Z",
+          "excerpt_redacted": "@@ -42,1 +42,1 @@\n-query = \"SELECT * FROM runs WHERE owner = '\" + filter_owner + \"'\"\n+query = \"SELECT * FROM runs WHERE owner = %s\"",
+          "limitations": ["Attempt 1 omitted parameter tuple in execute() call."],
+          "base_sha": "sha-a1b2c3d4e5f6",
+          "artifact_digest": "digest-a1"
+        }
+      ],
+      "component": "api/runs.py",
+      "change_redacted": "Replace raw SQL concatenation with placeholder query (incomplete binding in attempt 1).",
+      "pre_checks": ["Confirm database driver supports %s placeholders."],
+      "impact": "Eliminates SQL injection surface on run lookup.",
+      "risk": "Low — query syntax error if parameter tuple is omitted.",
+      "rollback": ["Revert commit touching api/runs.py."],
+      "manual_verification": ["Run owner-filtered run lookup with special characters."],
+      "status": "proposed",
+      "artifact_digest": "digest-a1"
+    },
+    {
+      "id": "prop-patch-d1",
+      "kind": "repo_patch",
+      "finding_ids": ["finding-code-1", "finding-c3-1"],
+      "evidence_refs": [
+        {
+          "id": "ev-prop-d1",
+          "source_agent": "coder",
+          "source_type": "patch_diff",
+          "ref_id": "diff-d1",
+          "captured_at": "2026-12-21T19:20:00Z",
+          "excerpt_redacted": "@@ -42,1 +42,1 @@\n+cursor.execute(\"SELECT * FROM runs WHERE owner = %s\", (filter_owner,))\n@@ -27,1 +27,2 @@\n+payload = validate_webhook_schema(request.json())",
+          "limitations": ["Second required integration check not yet executed."],
+          "base_sha": "sha-a1b2c3d4e5f6",
+          "artifact_digest": "d1"
+        }
+      ],
+      "component": "api/runs.py, api/webhooks.py",
+      "change_redacted": "Bind SQL parameters in api/runs.py and enforce schema validation in api/webhooks.py.",
+      "pre_checks": ["Confirm pytest unit and webhook integration suites are configured."],
+      "impact": "Prevents SQL injection and validates webhook payloads before dispatch.",
+      "risk": "Low — strict validation may reject legacy undocumented payloads.",
+      "rollback": ["Revert candidate d1 commit."],
+      "manual_verification": ["Execute unit tests and webhook replay check before push."],
+      "status": "proposed",
+      "artifact_digest": "d1"
+    },
+    {
+      "id": "prop-host-tls-1",
+      "kind": "host_instruction",
+      "finding_ids": ["finding-infra-1"],
+      "evidence_refs": [
+        {
+          "id": "ev-obs-1",
+          "source_agent": "inspector",
+          "source_type": "readonly_config_snapshot",
+          "ref_id": "snap-target-a-01",
+          "captured_at": "2026-12-21T19:10:00Z",
+          "excerpt_redacted": "ssl_protocols TLSv1.1 TLSv1.2;",
+          "limitations": ["Export-only inert host instruction; never applied by Conduit."],
+          "target_id": "target-a",
+          "base_sha": "sha-a1b2c3d4e5f6",
+          "artifact_digest": "d1"
+        }
+      ],
+      "component": "target-a:/etc/nginx/nginx.conf",
+      "change_redacted": "Operator step (inert export): update `ssl_protocols TLSv1.1 TLSv1.2;` to `ssl_protocols TLSv1.2 TLSv1.3;` and validate config before reload.",
+      "pre_checks": [
+        "Verify no critical clients require TLSv1.1.",
+        "Backup /etc/nginx/nginx.conf prior to operator edit."
+      ],
+      "impact": "Removes deprecated TLS 1.1 negotiation on port 443.",
+      "risk": "Medium — legacy TLS 1.1 clients will fail handshake after reload.",
+      "rollback": ["Restore backed-up nginx.conf and run operator reload procedure."],
+      "manual_verification": [
+        "Confirm nginx configuration syntax test succeeds on operator console.",
+        "Verify TLS 1.2/1.3 handshake and TLS 1.1 rejection."
+      ],
+      "status": "proposed",
+      "artifact_digest": "d1"
+    }
+  ],
+  "reviews": [
+    {
+      "artifact_digest": "digest-a0",
+      "finding_ids": ["finding-code-1"],
+      "verdict": "rejected",
+      "issues": [
+        "Patch modified unrelated authentication middleware outside finding scope.",
+        "Introduced unescaped string formatting in fallback branch."
+      ],
+      "summary_redacted": "Rejected attempt 0 due to out-of-scope edits and remaining injection risk."
+    },
+    {
+      "artifact_digest": "digest-a1",
+      "finding_ids": ["finding-code-1"],
+      "verdict": "changes_requested",
+      "issues": [
+        "Query placeholder added without passing bound parameter tuple to cursor.execute()."
+      ],
+      "summary_redacted": "Changes requested on attempt 1: bind parameter tuple explicitly."
+    },
+    {
+      "artifact_digest": "d1",
+      "finding_ids": ["finding-code-1", "finding-c3-1"],
+      "verdict": "approved",
+      "issues": [],
+      "summary_redacted": "Approved candidate d1 code changes pending all required verification checks."
+    }
+  ],
+  "checks": [
+    {
+      "id": "check-c3-req-1",
+      "finding_ids": ["finding-c3-1", "finding-code-1"],
+      "proposal_ids": ["prop-patch-d1"],
+      "artifact_digest": "d1",
+      "required": true,
+      "applicable": true,
+      "status": "passed",
+      "evidence_refs": [
+        {
+          "id": "ev-chk-1",
+          "source_agent": "tester",
+          "source_type": "test_run",
+          "ref_id": "pytest-unit-d1",
+          "captured_at": "2026-12-21T19:22:00Z",
+          "excerpt_redacted": "24 passed in 1.42s",
+          "limitations": ["Covers unit tests only; integration replay not executed."],
+          "base_sha": "sha-a1b2c3d4e5f6",
+          "artifact_digest": "d1"
+        }
+      ]
+    },
+    {
+      "id": "check-a1-unit",
+      "finding_ids": ["finding-code-1"],
+      "proposal_ids": ["prop-patch-a1"],
+      "artifact_digest": "digest-a1",
+      "required": true,
+      "applicable": true,
+      "status": "failed",
+      "reason": "TypeError: execute() missing parameter tuple binding in attempt 1.",
+      "evidence_refs": [
+        {
+          "id": "ev-chk-2",
+          "source_agent": "tester",
+          "source_type": "test_run",
+          "ref_id": "pytest-unit-a1",
+          "captured_at": "2026-12-21T19:16:00Z",
+          "excerpt_redacted": "1 failed: test_run_lookup_owner_filter",
+          "limitations": [],
+          "base_sha": "sha-a1b2c3d4e5f6",
+          "artifact_digest": "digest-a1"
+        }
+      ]
+    },
+    {
+      "id": "check-legacy-browser",
+      "finding_ids": ["finding-code-2"],
+      "proposal_ids": ["prop-patch-d1"],
+      "artifact_digest": "d1",
+      "required": false,
+      "applicable": false,
+      "status": "skipped",
+      "reason": "Not applicable to backend-only Python export route.",
+      "evidence_refs": [
+        {
+          "id": "ev-chk-3",
+          "source_agent": "tester",
+          "source_type": "policy_skip",
+          "ref_id": "skip-browser-01",
+          "captured_at": "2026-12-21T19:22:05Z",
+          "excerpt_redacted": "Skipped: no UI files changed in d1.",
+          "limitations": [],
+          "base_sha": "sha-a1b2c3d4e5f6",
+          "artifact_digest": "d1"
+        }
+      ]
+    },
+    {
+      "id": "check-c3-req-2",
+      "finding_ids": ["finding-c3-1"],
+      "proposal_ids": ["prop-patch-d1"],
+      "artifact_digest": "d1",
+      "required": true,
+      "applicable": true,
+      "status": "not_performed",
+      "reason": "Required webhook integration check was not performed before run deadline.",
+      "evidence_refs": [
+        {
+          "id": "ev-chk-4",
+          "source_agent": "tester",
+          "source_type": "missing_check_record",
+          "ref_id": "missing-int-d1",
+          "captured_at": "2026-12-21T19:23:00Z",
+          "excerpt_redacted": "Integration harness unavailable; check not_performed.",
+          "limitations": ["Required proof missing — push remains blocked."],
+          "base_sha": "sha-a1b2c3d4e5f6",
+          "artifact_digest": "d1"
+        }
+      ]
+    },
+    {
+      "id": "check-infra-tls-reprobe",
+      "finding_ids": ["finding-infra-1"],
+      "proposal_ids": ["prop-host-tls-1"],
+      "artifact_digest": "d1",
+      "required": false,
+      "applicable": true,
+      "status": "inconclusive",
+      "reason": "target-a disconnected mid-probe; TLS handshake verification yielded inconclusive output.",
+      "evidence_refs": [
+        {
+          "id": "ev-chk-5",
+          "source_agent": "inspector",
+          "source_type": "readonly_tls_probe",
+          "ref_id": "tls-probe-interrupted",
+          "captured_at": "2026-12-21T19:12:38Z",
+          "excerpt_redacted": "Connection reset by peer during cipher negotiation.",
+          "limitations": ["Requires operator reconnect before re-checking TLS posture."],
+          "target_id": "target-a",
+          "base_sha": "sha-a1b2c3d4e5f6",
+          "artifact_digest": "d1"
+        }
+      ]
+    }
+  ],
+  "c3_scenario": {
+    "id": "C3",
+    "candidate_digest": "d1",
+    "review_verdict": "approved",
+    "passed_required_check_ids": ["check-c3-req-1"],
+    "missing_required_check_ids": ["check-c3-req-2"],
+    "finding_status": "unresolved",
+    "push_allowed": false,
+    "summary": "Approved candidate d1 has 1 required check passed and 1 missing required check; outcome remains unresolved with no push allowed."
+  },
+  "attempts": [
+    {
+      "attempt": 0,
+      "artifact_digest": "digest-a0",
+      "label": "Attempt 0 (digest-a0) — rejected",
+      "is_current": false,
+      "review": {
+        "artifact_digest": "digest-a0",
+        "finding_ids": ["finding-code-1"],
+        "verdict": "rejected",
+        "issues": [
+          "Patch modified unrelated authentication middleware outside finding scope.",
+          "Introduced unescaped string formatting in fallback branch."
+        ],
+        "summary_redacted": "Rejected attempt 0 due to out-of-scope edits and remaining injection risk."
+      }
+    },
+    {
+      "attempt": 1,
+      "artifact_digest": "digest-a1",
+      "label": "Attempt 1 (digest-a1) — changes_requested",
+      "is_current": false,
+      "review": {
+        "artifact_digest": "digest-a1",
+        "finding_ids": ["finding-code-1"],
+        "verdict": "changes_requested",
+        "issues": [
+          "Query placeholder added without passing bound parameter tuple to cursor.execute()."
+        ],
+        "summary_redacted": "Changes requested on attempt 1: bind parameter tuple explicitly."
+      }
+    },
+    {
+      "attempt": 2,
+      "artifact_digest": "d1",
+      "label": "Attempt 2 (d1) — approved (current candidate)",
+      "is_current": true,
+      "review": {
+        "artifact_digest": "d1",
+        "finding_ids": ["finding-code-1", "finding-c3-1"],
+        "verdict": "approved",
+        "issues": [],
+        "summary_redacted": "Approved candidate d1 code changes pending all required verification checks."
+      }
+    }
+  ]
+}

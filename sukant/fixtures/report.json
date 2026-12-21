@@ -1,0 +1,504 @@
+{
+  "schema_version": "1.0.0",
+  "run_id": "run-a",
+  "generated_at": "2026-12-21T19:45:00Z",
+  "scope": {
+    "repo_id": "repo-a",
+    "base_sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+    "target_id": "target-a",
+    "mode": "code_and_infra"
+  },
+  "application_security": {
+    "findings": [
+      {
+        "id": "f-app-1",
+        "layer": "code",
+        "category": "injection",
+        "rule": "sql-string-concat",
+        "title": "Unsanitized SQL query concatenation in user lookup",
+        "description": "User-controlled id parameter is concatenated directly into a SQL SELECT statement.",
+        "severity": "high",
+        "confidence": "high",
+        "affected_resource": {
+          "kind": "file",
+          "locator": "src/db/users.ts",
+          "line": 42
+        },
+        "evidence_refs": [
+          {
+            "id": "ev-app-1",
+            "source_agent": "scanner",
+            "source_type": "sast_finding",
+            "ref_id": "scan-001",
+            "captured_at": "2026-12-21T19:41:00Z",
+            "excerpt_redacted": "db.query(\"SELECT * FROM users WHERE id = \" + req.params.id)",
+            "limitations": [],
+            "base_sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+          }
+        ],
+        "source_agent": "scanner",
+        "status": "unresolved",
+        "impact": "Allows unauthorized database reads via crafted query parameters.",
+        "remediation_direction": "Replace string concatenation with parameterized queries."
+      },
+      {
+        "id": "f-app-2",
+        "layer": "code",
+        "category": "configuration",
+        "rule": "cookie-missing-secure",
+        "title": "Session cookie missing Secure attribute",
+        "description": "Session cookie configuration omits the Secure flag in production configuration.",
+        "severity": "medium",
+        "confidence": "high",
+        "affected_resource": {
+          "kind": "file",
+          "locator": "src/auth/session.ts",
+          "line": 18
+        },
+        "evidence_refs": [
+          {
+            "id": "ev-app-2",
+            "source_agent": "scanner",
+            "source_type": "sast_finding",
+            "ref_id": "scan-002",
+            "captured_at": "2026-12-21T19:41:12Z",
+            "excerpt_redacted": "res.cookie('sid', token, { httpOnly: true })",
+            "limitations": [],
+            "base_sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+          }
+        ],
+        "source_agent": "scanner",
+        "status": "confirmed",
+        "impact": "Session cookie could be transmitted over plaintext HTTP connections.",
+        "remediation_direction": "Set secure: true and sameSite: 'lax' on session cookies."
+      }
+    ],
+    "coverage": [
+      {
+        "domain": "sast_typescript",
+        "tool": "conduit-sast",
+        "version": "1.0.0",
+        "status": "incomplete",
+        "expected_count": 24,
+        "inspected_count": 21,
+        "reason": "3 generated files skipped due to parser timeout.",
+        "ruleset_id": "ts-sec-v1"
+      },
+      {
+        "domain": "manifest_audit",
+        "tool": "conduit-deps",
+        "version": "1.0.0",
+        "status": "completed",
+        "expected_count": 2,
+        "inspected_count": 2
+      }
+    ],
+    "evidence_refs": [
+      {
+        "id": "ev-app-1",
+        "source_agent": "scanner",
+        "source_type": "sast_finding",
+        "ref_id": "scan-001",
+        "captured_at": "2026-12-21T19:41:00Z",
+        "excerpt_redacted": "db.query(\"SELECT * FROM users WHERE id = \" + req.params.id)",
+        "limitations": [],
+        "base_sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+      },
+      {
+        "id": "ev-app-2",
+        "source_agent": "scanner",
+        "source_type": "sast_finding",
+        "ref_id": "scan-002",
+        "captured_at": "2026-12-21T19:41:12Z",
+        "excerpt_redacted": "res.cookie('sid', token, { httpOnly: true })",
+        "limitations": [],
+        "base_sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+      }
+    ],
+    "limitations": [
+      "Dynamic runtime fuzzing was not part of this scan scope."
+    ]
+  },
+  "infrastructure_security": {
+    "findings": [
+      {
+        "id": "f-infra-1",
+        "layer": "infrastructure",
+        "category": "network_exposure",
+        "rule": "open-admin-port",
+        "title": "Admin service port 9090 bound to all interfaces",
+        "description": "Read-only inspection observed port 9090 listening on 0.0.0.0 on target-a.",
+        "severity": "high",
+        "confidence": "medium",
+        "affected_resource": {
+          "kind": "socket",
+          "locator": "target-a:9090"
+        },
+        "evidence_refs": [
+          {
+            "id": "ev-infra-1",
+            "source_agent": "inspector",
+            "source_type": "port_observation",
+            "ref_id": "insp-001",
+            "captured_at": "2026-12-21T19:42:05Z",
+            "excerpt_redacted": "LISTEN 0.0.0.0:9090 (admin-metrics)",
+            "limitations": [
+              "Firewall ACL rules could not be read under unprivileged scope."
+            ],
+            "target_id": "target-a"
+          }
+        ],
+        "source_agent": "infra_analyzer",
+        "status": "observed",
+        "impact": "Administrative metrics endpoint may be reachable from untrusted networks if no external firewall restricts access.",
+        "remediation_direction": "Restrict bind address to 127.0.0.1 or apply host firewall rules."
+      }
+    ],
+    "coverage": [
+      {
+        "domain": "listening_sockets",
+        "tool": "conduit-inspector",
+        "version": "1.0.0",
+        "status": "completed",
+        "expected_count": 1,
+        "inspected_count": 1
+      },
+      {
+        "domain": "host_firewall",
+        "tool": "conduit-inspector",
+        "version": "1.0.0",
+        "status": "unavailable",
+        "reason": "Read-only unprivileged identity lacks firewall rule read permission on target-a."
+      }
+    ],
+    "evidence_refs": [
+      {
+        "id": "ev-infra-1",
+        "source_agent": "inspector",
+        "source_type": "port_observation",
+        "ref_id": "insp-001",
+        "captured_at": "2026-12-21T19:42:05Z",
+        "excerpt_redacted": "LISTEN 0.0.0.0:9090 (admin-metrics)",
+        "limitations": [
+          "Firewall ACL rules could not be read under unprivileged scope."
+        ],
+        "target_id": "target-a"
+      }
+    ],
+    "limitations": [
+      "Host inspection is strictly read-only; no remote changes were executed."
+    ],
+    "extra": {
+      "observations": [
+        {
+          "id": "obs-1",
+          "target_id": "target-a",
+          "domain": "listening_sockets",
+          "summary": "Observed TCP listener on 0.0.0.0:9090",
+          "facts": {
+            "bind": "0.0.0.0",
+            "port": 9090,
+            "service": "admin-metrics"
+          },
+          "evidence_refs": [
+            {
+              "id": "ev-infra-1",
+              "source_agent": "inspector",
+              "source_type": "port_observation",
+              "ref_id": "insp-001",
+              "captured_at": "2026-12-21T19:42:05Z",
+              "excerpt_redacted": "LISTEN 0.0.0.0:9090 (admin-metrics)",
+              "limitations": [
+                "Firewall ACL rules could not be read under unprivileged scope."
+              ],
+              "target_id": "target-a"
+            }
+          ],
+          "limitations": [
+            "Process owner details redacted."
+          ]
+        }
+      ]
+    }
+  },
+  "remediation": {
+    "proposals": [
+      {
+        "id": "prop-repo-1",
+        "kind": "repo_patch",
+        "finding_ids": [
+          "f-app-1"
+        ],
+        "evidence_refs": [
+          {
+            "id": "ev-app-1",
+            "source_agent": "scanner",
+            "source_type": "sast_finding",
+            "ref_id": "scan-001",
+            "captured_at": "2026-12-21T19:41:00Z",
+            "excerpt_redacted": "db.query(\"SELECT * FROM users WHERE id = \" + req.params.id)",
+            "limitations": [],
+            "base_sha": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678"
+          }
+        ],
+        "component": "src/db/users.ts",
+        "change_redacted": "Use parameterized query: db.query('SELECT * FROM users WHERE id = $1', [req.params.id])",
+        "pre_checks": [
+          "Confirm pg driver placeholder syntax matches $1."
+        ],
+        "impact": "Eliminates SQL injection vector in user lookup.",
+        "risk": "Low risk; preserves query output shape.",
+        "rollback": [
+          "Revert commit containing src/db/users.ts patch."
+        ],
+        "manual_verification": [
+          "Run integration query test with quoted input."
+        ],
+        "status": "proposed",
+        "artifact_digest": "d1"
+      },
+      {
+        "id": "prop-host-1",
+        "kind": "host_instruction",
+        "finding_ids": [
+          "f-infra-1"
+        ],
+        "evidence_refs": [
+          {
+            "id": "ev-infra-1",
+            "source_agent": "inspector",
+            "source_type": "port_observation",
+            "ref_id": "insp-001",
+            "captured_at": "2026-12-21T19:42:05Z",
+            "excerpt_redacted": "LISTEN 0.0.0.0:9090 (admin-metrics)",
+            "limitations": [
+              "Firewall ACL rules could not be read under unprivileged scope."
+            ],
+            "target_id": "target-a"
+          }
+        ],
+        "component": "target-a:admin-metrics",
+        "change_redacted": "Inert manual proposal: update admin-metrics bind address to 127.0.0.1 and reload service during a maintenance window.",
+        "pre_checks": [
+          "Verify monitoring scraper connects via local tunnel or loopback."
+        ],
+        "impact": "Removes external exposure of admin port 9090.",
+        "risk": "Medium risk if remote scraper depends on 0.0.0.0 binding.",
+        "rollback": [
+          "Restore previous bind configuration and reload service."
+        ],
+        "manual_verification": [
+          "Confirm port 9090 is only bound to 127.0.0.1 on target-a."
+        ],
+        "status": "proposed",
+        "artifact_digest": "d-host-1"
+      }
+    ],
+    "reviews": [
+      {
+        "artifact_digest": "d1",
+        "finding_ids": [
+          "f-app-1"
+        ],
+        "verdict": "approved",
+        "issues": [],
+        "summary_redacted": "Approved candidate d1 after static review; waiting on all required checks before verification."
+      }
+    ],
+    "checks": [
+      {
+        "id": "check-d1-unit",
+        "finding_ids": [
+          "f-app-1"
+        ],
+        "proposal_ids": [
+          "prop-repo-1"
+        ],
+        "artifact_digest": "d1",
+        "required": true,
+        "applicable": true,
+        "status": "passed",
+        "evidence_refs": [
+          {
+            "id": "ev-check-1",
+            "source_agent": "tester",
+            "source_type": "check_log",
+            "ref_id": "unit-users",
+            "captured_at": "2026-12-21T19:43:30Z",
+            "excerpt_redacted": "12 passed, 0 failed",
+            "limitations": [],
+            "artifact_digest": "d1"
+          }
+        ]
+      },
+      {
+        "id": "check-d1-sec-regression",
+        "finding_ids": [
+          "f-app-1"
+        ],
+        "proposal_ids": [
+          "prop-repo-1"
+        ],
+        "artifact_digest": "d1",
+        "required": true,
+        "applicable": true,
+        "status": "not_performed",
+        "reason": "Required security regression check did not run (missing required check proof for candidate d1).",
+        "evidence_refs": []
+      },
+      {
+        "id": "check-d1-lint",
+        "finding_ids": [
+          "f-app-1"
+        ],
+        "proposal_ids": [
+          "prop-repo-1"
+        ],
+        "artifact_digest": "d1",
+        "required": false,
+        "applicable": true,
+        "status": "passed",
+        "evidence_refs": [
+          {
+            "id": "ev-check-2",
+            "source_agent": "tester",
+            "source_type": "check_log",
+            "ref_id": "lint-check",
+            "captured_at": "2026-12-21T19:43:45Z",
+            "excerpt_redacted": "0 errors, 0 warnings",
+            "limitations": [],
+            "artifact_digest": "d1"
+          }
+        ]
+      }
+    ],
+    "outcomes": [
+      {
+        "finding_id": "f-app-1",
+        "status": "unresolved",
+        "reason": "C3: Approved candidate d1 has 1 required check passed and 1 missing required check (not_performed); cannot be marked fixed_verified.",
+        "evidence_refs": [
+          {
+            "id": "ev-check-1",
+            "source_agent": "tester",
+            "source_type": "check_log",
+            "ref_id": "unit-users",
+            "captured_at": "2026-12-21T19:43:30Z",
+            "excerpt_redacted": "12 passed, 0 failed",
+            "limitations": [],
+            "artifact_digest": "d1"
+          }
+        ]
+      },
+      {
+        "finding_id": "f-app-2",
+        "status": "unresolved",
+        "reason": "No remediation proposal submitted in this run.",
+        "evidence_refs": []
+      },
+      {
+        "finding_id": "f-infra-1",
+        "status": "unresolved",
+        "reason": "Inert host instruction proposal requires manual operator execution and re-inspection on target-a.",
+        "evidence_refs": []
+      }
+    ]
+  },
+  "execution_history": [
+    {
+      "schema_version": "1.0.0",
+      "run_id": "run-a",
+      "seq": 1,
+      "at": "2026-12-21T19:40:00Z",
+      "type": "transition",
+      "state": "scanning_app",
+      "summary_redacted": "Entered application scanning phase for repo-a.",
+      "agent_id": "scanner",
+      "agent_status": "running",
+      "evidence_refs": []
+    },
+    {
+      "schema_version": "1.0.0",
+      "run_id": "run-a",
+      "seq": 2,
+      "at": "2026-12-21T19:41:20Z",
+      "type": "agent_end",
+      "state": "scanning_app",
+      "summary_redacted": "Scanner completed with incomplete SAST coverage (21/24 files inspected).",
+      "agent_id": "scanner",
+      "agent_status": "incomplete",
+      "evidence_refs": []
+    },
+    {
+      "schema_version": "1.0.0",
+      "run_id": "run-a",
+      "seq": 3,
+      "at": "2026-12-21T19:42:10Z",
+      "type": "agent_end",
+      "state": "inspecting_infra",
+      "summary_redacted": "Read-only inspector observed port 9090 on target-a; firewall rules unavailable.",
+      "agent_id": "inspector",
+      "agent_status": "incomplete",
+      "evidence_refs": []
+    },
+    {
+      "schema_version": "1.0.0",
+      "run_id": "run-a",
+      "seq": 4,
+      "at": "2026-12-21T19:43:15Z",
+      "type": "decision",
+      "state": "reviewing",
+      "summary_redacted": "Reviewer approved candidate d1 for finding f-app-1.",
+      "agent_id": "reviewer",
+      "agent_status": "completed",
+      "evidence_refs": []
+    },
+    {
+      "schema_version": "1.0.0",
+      "run_id": "run-a",
+      "seq": 5,
+      "at": "2026-12-21T19:43:50Z",
+      "type": "agent_end",
+      "state": "testing",
+      "summary_redacted": "Candidate d1 check-d1-unit passed; required check check-d1-sec-regression not_performed.",
+      "agent_id": "tester",
+      "agent_status": "incomplete",
+      "evidence_refs": []
+    },
+    {
+      "schema_version": "1.0.0",
+      "run_id": "run-a",
+      "seq": 6,
+      "at": "2026-12-21T19:44:30Z",
+      "type": "transition",
+      "state": "awaiting_approval",
+      "summary_redacted": "Run waiting with unresolved C3 verification gap; host proposal remains inert.",
+      "evidence_refs": []
+    }
+  ],
+  "executive_summary": {
+    "overall_risk": "high",
+    "counts_by_severity": {
+      "critical": 0,
+      "high": 2,
+      "medium": 1,
+      "low": 0,
+      "info": 0
+    },
+    "counts_by_status": {
+      "observed": 1,
+      "suspected": 0,
+      "confirmed": 1,
+      "unresolved": 1,
+      "fixed_verified": 0
+    },
+    "coverage_gaps": [
+      "sast_typescript: 3 generated files skipped due to parser timeout (21/24 inspected).",
+      "host_firewall: Read-only unprivileged identity lacks firewall rule read permission on target-a."
+    ],
+    "missing_evidence_warnings": [
+      "Candidate d1 (f-app-1) is missing required check evidence for check-d1-sec-regression (status: not_performed); outcome remains unresolved.",
+      "target-a firewall ACL evidence is missing; network reachability of port 9090 could not be verified."
+    ]
+  }
+}
