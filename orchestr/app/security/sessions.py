@@ -69,8 +69,11 @@ async def load_session(sid: str) -> Session | None:
     if not sid:
         return None
     s = SESSIONS.get(sid)
-    if s is None and _REDIS is not None:
+    if _REDIS is not None:
         raw = await _REDIS.get(f"session:{sid}")
+        if not raw:
+            SESSIONS.pop(sid, None)
+            return None
         if raw:
             s = _deserialize_session(raw)
             if s is not None:

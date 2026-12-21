@@ -12,5 +12,8 @@ conduit-*/
 .conduit.patch
 coverage/
 workspaces/
+.vitest-cache/
+.vite-preview-cache/
+*.egg-info/
 
 .env

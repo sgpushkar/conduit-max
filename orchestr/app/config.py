@@ -7,7 +7,7 @@ if _env.exists():
         _l = _l.strip()
         if _l and not _l.startswith("#") and "=" in _l:
             _k, _v = _l.split("=", 1)
-            os.environ[_k.strip()] = _v.strip().strip('"')
+            os.environ.setdefault(_k.strip(), _v.strip().strip('"'))
 
 def _b(name, default):
     return os.getenv(name, str(default)).lower() in ("1", "true", "yes")
@@ -33,7 +33,8 @@ GITHUB_TOKEN = os.getenv("GITHUB_TOKEN", "")
 OAUTH_REDIRECT_URI = os.getenv("OAUTH_REDIRECT_URI", "http://localhost:8000/auth/github/callback")
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173")
 PRODUCTION = os.getenv("ENV", "dev") == "production"
-ALLOW_HOST_TESTS = _b("ALLOW_HOST_TESTS", not PRODUCTION)
+ALLOW_HOST_TESTS = _b("ALLOW_HOST_TESTS", False)
+TARGET_RECORDS = os.getenv("CONDUIT_TARGET_RECORDS", "")
 SESSION_TTL = int(os.getenv("SESSION_TTL_SECONDS", "28800"))
 MAX_ATTEMPTS = int(os.getenv("MAX_ATTEMPTS", "6"))
 GITHUB_CONFIGURED = bool(GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET)

@@ -98,13 +98,13 @@ def test_mixed_tree(root, monkeypatch):
 
 
 @pytest.mark.parametrize("directory", [True, False])
-def test_outside_link(root, directory, monkeypatch):
+def test_outside_link(root, directory, monkeypatch, outside_link):
     outside = root.parent / "outside"
     outside.mkdir()
     target = outside / "index.txt"
     target.write_bytes(b"SYNTHETIC_CANARY")
     link = root / "linked"
-    link.symlink_to(outside if directory else target, target_is_directory=directory)
+    outside_link(link, outside if directory else target, directory)
     name = "linked/index.txt" if directory else "linked"
     (root / "large").write_bytes(b"x" * 65)
     original = Path.lstat

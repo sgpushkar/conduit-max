@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app import config
 from app.api import auth, repos, runs
 from app.services.orchestrator import orchestrator
+from app.security.sessions import set_session_redis
 
 @asynccontextmanager
 async def lifespan(_):
@@ -14,7 +15,6 @@ async def lifespan(_):
         from sqlalchemy import text
         from app.db.store import PgStore, make_engine, make_sessionmaker
         from app.security import crypto
-        from app.security.sessions import set_session_redis
         crypto.encrypt("check")  # fail fast without TOKEN_ENCRYPTION_KEY
         engine = make_engine(config.DATABASE_URL)
         pool = await create_pool(RedisSettings.from_dsn(config.REDIS_URL))
@@ -22,11 +22,13 @@ async def lifespan(_):
         runs.run_limiter.set_redis(pool)
         orchestrator.store, orchestrator.queue = PgStore(make_sessionmaker(engine), pool), pool
         app.state.ping = lambda: _ping(engine, pool, text)
-    yield
-    set_session_redis(None)
-    runs.run_limiter.set_redis(None)
-    if pool: await pool.aclose()
-    if engine: await engine.dispose()
+    try:
+        yield
+    finally:
+        set_session_redis(None)
+        runs.run_limiter.set_redis(None)
+        if pool: await pool.aclose()
+        if engine: await engine.dispose()
 
 
 async def _ping(engine, pool, text):

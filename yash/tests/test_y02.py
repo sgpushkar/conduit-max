@@ -315,13 +315,13 @@ def test_multiple_manifests_are_distinct_from_duplicate_paths(tmp_path):
     assert {p.root for p in result.packages} == {"."}
 
 
-def test_mixed_tree_with_outside_link(tmp_path, monkeypatch):
+def test_mixed_tree_with_outside_link(tmp_path, monkeypatch, outside_link):
     root = tmp_path / "approved"
     root.mkdir()
     outside = tmp_path / "outside"
     outside.mkdir()
     (outside / "package.json").write_bytes(b"SYNTHETIC_CANARY")
-    (root / "linked").symlink_to(outside, target_is_directory=True)
+    outside_link(root / "linked", outside, True)
     paths = CASES["mixed"]["paths"]
     for path in paths:
         (root / path).parent.mkdir(parents=True, exist_ok=True)

@@ -1,3 +1,5 @@
+# Install from orchestr/ so the editable workspace package resolves.
+-e ..
 fastapi>=0.110,<0.116
 uvicorn[standard]>=0.29
 pydantic>=2.6

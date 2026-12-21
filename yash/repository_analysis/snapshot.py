@@ -129,7 +129,7 @@ def _metadata(root: Path, parts: list[str]) -> int | str:
     for index, part in enumerate(parts):
         path = path / part
         info = path.lstat()
-        if _link(info):
+        if _link(info) or (stat.S_ISREG(info.st_mode) and info.st_nlink > 1):
             return "link"
         if index < len(parts) - 1:
             if not stat.S_ISDIR(info.st_mode):

@@ -105,7 +105,8 @@ def _freshness(stamp: str | None, policy: Policy) -> tuple[str, str | None]:
     if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z", stamp):
         return "invalid", None
     try:
-        age = policy.at - datetime.fromisoformat(stamp)
+        # The validated UTC suffix is accepted directly only from Python 3.11.
+        age = policy.at - datetime.fromisoformat(stamp[:-1] + "+00:00")
     except ValueError:
         return "invalid", None
     if age < timedelta(0):

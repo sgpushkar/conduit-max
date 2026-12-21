@@ -123,8 +123,8 @@ def legacy():
                 from app import config
             if config.USE_QUEUE or config.WORKSPACE_DIR != Path(directory):
                 raise RuntimeError("unexpected backend configuration")
-            paths = [str(backend / "tests" / f"test_{name}.py") for name in ("conduit", "store", "v2")]
-            code = pytest.main(["-q", "-p", "no:cacheprovider", "--tb=short", *paths])
+            code = pytest.main(["-q", "-p", "no:cacheprovider", "--tb=short",
+                                "-o", "asyncio_default_fixture_loop_scope=function", str(backend / "tests")])
             from app.main import app, lifespan
 
             async def shutdown():
