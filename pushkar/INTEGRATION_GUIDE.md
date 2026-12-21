@@ -68,6 +68,14 @@ Run `..\orchestr\.venv\Scripts\python.exe -B -m pytest -q -p no:cacheprovider te
 * In services/events.py notify only after commit. Use a shared EventBus per loop with an injected async Redis client for multiple processes. Broker failures leave polling active. In api/runs.py revalidate session and ownership on every authorization callback and close the iterator on disconnect. Reject malformed Last-Event-ID and handle history gaps with authorized snapshot refresh. Keep legacy run snapshots available separately from the proposed run_event stream.
 * Coordinate viewr/src/lib/api.ts, App.tsx and components/PipelineBoard.tsx to resume per run, refresh on silence, close on logout and display pending cancellation until confirmed. Test live multi-worker reconnects and old clients before switching traffic.
 
+## P07 bounded graph
+
+From pushkar/ create an ignored environment with `py -3.10 -m venv .venv`. Install the local test subset with `.venv\Scripts\python.exe -m pip install langgraph==1.2.25 langgraph-checkpoint==4.3.2 fastapi==0.115.14 arq==0.28.0 asyncpg==0.32.0 sqlalchemy==2.0.59 pydantic==2.14.4 cryptography httpx pytest==9.2.0 pytest-asyncio==1.5.0`. Run `.venv\Scripts\python.exe -B -m pytest -q -o asyncio_default_fixture_loop_scope=function -p no:cacheprovider tests/test_p07.py` and repeat with tests. Full production dependency resolution and Python 3.11+ remain integration gates.
+
+At orchestr/app/services/orchestrator.py::_execute bind one Port per authorized run. Wrap Pipeline.clone/head_sha, scan, patch, review and test. Pass only redacted frame fields into build and keep evidence, credentials, workspace and P03 feedback in trusted adapters. Require guard to recheck P06 claims, scope, policy and cancellation at entry, exit and inside each adapter before effects. Emit accepted transitions through the existing store. Permit retries only after verifying restore against the previous pinned tree or retaining the partially corrected candidate for residual findings.
+
+Use a persistent saver across calls and inspect snapshot.next for the static approval interrupt. Resume with None only through a server-controlled reconciler. The receipt adapter reads P05 decisions bound to run, attempt and digest. It cannot publish. Drain legacy jobs before cutover.
+
 ## Module boundary
 
 Accept an owner-bound RunCreate projection with a pinned repository, optional selected target and policy snapshot. Emit ordered transitions, independent agent outcomes, a per-finding decision ledger and a pause or terminal Run projection. Reject conflicting evidence IDs and unknown registry entries. Never treat a graph resume as consent.

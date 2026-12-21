@@ -1,5 +1,13 @@
 # Pushkar · Implementation log
 
+## 2026-12-22 · P07 · Locally tested, review pending
+
+Added coordination/{state,nodes,edges,builder}.py and tests/test_p07.py. The Python 3.10 dynamic interrupt lost runnable context. Switched to a static approval interrupt and checked the pending node after an empty resume. Ran the P07 guide commands with 19 focused and 228 cumulative passes. Scripted traces use corrected expected outcomes, including rejection, retries, missing proof, failed integrity, cancellation and timeout. Live Pipeline parity and integration review remain pending.
+
+## 2026-12-22 · P07 · In progress
+
+Reviewed Orchestrator._execute and Pipeline in orchestr/app/services/orchestrator.py and the scripted cases in orchestr/tests/test_conduit.py. Keep clone/head_sha, scan, patch, review and test injected. Replace only control flow locally, reuse P03 retry and verdict gates, and reconcile P05 receipts after an interrupt. Keep worker claims and policy checks in a trusted adapter. Install graph tooling only in an ignored pushkar/.venv.
+
 ## 2026-12-22 · P06 · Locally tested, review pending
 
 Added coordination/claims.py, coordination/events.py, tests/test_p06.py and 0003_PROPOSAL.md. From pushkar/ ran `..\orchestr\.venv\Scripts\python.exe -B -m pytest -q -p no:cacheprovider --tb=short tests/test_p06.py` and repeated with `tests`. Both returned 0 with 19 focused and 209 cumulative passes. Covered competing SQLite connections, restart, retry isolation, lease fencing, cancellation, revocation, simulated Redis gaps, local fan-out and logout. PostgreSQL, arq, live Redis and legacy SSE integration remain pending.

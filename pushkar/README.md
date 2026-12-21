@@ -4,7 +4,7 @@ Read the [preservation policy](../TEAM_IMPLEMENTATION_OVERVIEW.md#existing-appli
 
 Own the typed LangGraph workflow, integration adapters, shared contracts and end-to-end release gates. Carry the unassigned backend safety, verification, identity and delivery work through coordinated integration. Other owners implement and test their own modules.
 
-**Current state** — P01–P06 are locally tested on `feat/pushkar-agent-orchestration-integration`. See the [run instructions](INTEGRATION_GUIDE.md) and [test log](IMPLEMENTATION_LOG.md). P05 models manual approval with simulated provider effects. P06 tests durable coordination with SQLite and a fake broker. [0002](0002_PROPOSAL.md) and [0003](0003_PROPOSAL.md) are proposals for review. Live integration, Y03 compatibility and team review remain pending.
+**Current state** — P01–P07 are locally tested on `feat/pushkar-agent-orchestration-integration`. See the [run instructions](INTEGRATION_GUIDE.md) and [test log](IMPLEMENTATION_LOG.md). P05 models manual approval with simulated provider effects. P06 tests durable coordination with SQLite and a fake broker. P07 uses an injected LangGraph pipeline. [0002](0002_PROPOSAL.md) and [0003](0003_PROPOSAL.md) are proposals for review. Live integration, Y03 compatibility and team review remain pending.
 
 ## First handoff
 
