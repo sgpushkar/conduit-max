@@ -174,3 +174,39 @@ When independent tasks pass review and tests, Pushkar wires them into existing s
   2. `preview/main.tsx`: Fixed React `border` / `borderColor` shorthand conflict warning and separated `Sign in as Alice (with data)` from `Switch to Bob (clean)` so account clearing is unmistakable.
   3. `ApprovalPanel.tsx`: Added `id` / `name` attributes to form inputs (0 DevTools form issues).
 - **Result:** **ALL U01 + U02 browser checks PASSED**, Vitest **13/13 passed**, `tsc` **0 errors**.
+
+### 2026-12-22 — U03 Complete (Vitest + tsc + Live Chrome QA Passed)
+- **Stage:** `locally tested` (mock/unit + live Chrome QA; not yet wired into `viewr/`).
+- **What we built:**
+  - `sukant/console/events.ts` — pure sequence-aware reducer (`applyPipelineEvent`, `requestCancellation`, `detectSilentStream`, `reconcileFromSnapshot`) covering deduplication, gap detection, non-regression on out-of-order/late updates, pending/confirmed cancellation, and terminal lock.
+  - `sukant/console/PipelineStatus.tsx` — live 7-agent board (`repo_analyzer`, `scanner`, `inspector`, `infra_analyzer`, `coder`, `reviewer`, `tester`) with distinct text labels (`unvisited`, `queued`, `running`, `completed`, `incomplete`, `unavailable`, `failed`, `skipped`, `cancelled`), stream health badge, gap warning banner, `Reconcile Now`, and pending/confirmed cancellation banners.
+  - `sukant/tests/U03.test.tsx` — 5 unit/component tests covering **C4**, dedup, gap detection, silent stream, and pending cancellation.
+  - Wired **U03** into `sukant/preview/main.tsx` for visual verification.
+- **Browser QA quirk caught & fixed:** Sandbox `Reconcile Now` mock previously hardcoded `last_seq: Math.max(prev.last_seq, 5)`, jumping mid-stream from 2 → 5. Fixed to preserve `prev.last_seq`.
+- **Verification:** Vitest **3/3 files, 18/18 tests passed** · `tsc` **0 errors** · All 9 Chrome QA checks **PASS** (0 React console errors/warnings).
+- **Next step:** Start **U04** (Authorized target UI: `TargetManagerModal.tsx`, `TargetSelector.tsx`, `tests/U04.test.tsx`).
+
+### 2026-12-22 — U04 Complete (Vitest + tsc + Live Chrome QA Passed)
+- **Stage:** `locally tested` (mock/unit + live Chrome QA; not yet wired into `viewr/`).
+- **What we built:**
+  - `sukant/fixtures/s01_targets.json` — synthetic `S01` targets (`target-a` active, `target-pending`, `target-revoked`).
+  - `sukant/console/TargetSelector.tsx` — code-only default (**C1** omits `target_id`), `read_only`-only selectable list, guest/demo block, auto-clear on target revocation, preserves `repo_url` and `ref`.
+  - `sukant/console/TargetManagerModal.tsx` — owner-only enrollment with locked `read_only` mode, ephemeral one-use setup token (cleared on close), heartbeat, token rotation, and revocation.
+  - `sukant/tests/U04.test.tsx` — 4 tests covering all U04 gates.
+  - Plugged **U04** into `sukant/preview/main.tsx`.
+- **Verification:** Vitest **4/4 files, 22/22 tests passed** · `tsc` **0 errors** · All **7/7** Chrome QA checks **PASS** (0 React console errors/warnings).
+- **Next step:** Start **U05** (Findings, evidence, checks & inert host proposals: `EvidencePanel.tsx`, `InspectionFeed.tsx`, `VerificationTable.tsx`, `tests/U05.test.tsx`).
+
+### 2026-12-22 — U05–U08 Complete + Full U01–U08 End-to-End QA Passed!
+- **Stage:** `locally tested` across ALL **U01–U08** tasks (Vitest + `tsc` + **C1–C4** scenario suite + live Chrome QA across every section; not yet wired into `viewr/`).
+- **What we built (via parallel swarm inside `sukant/`):**
+  - **U05:** `fixtures/u05_evidence.json`, `console/EvidencePanel.tsx`, `console/InspectionFeed.tsx`, `console/VerificationTable.tsx`, `tests/U05.test.tsx` (all 5 check states as text, no host apply button, copy/download bound to active attempt, **C2** disconnect gap, **C3** `unresolved` warning).
+  - **U06:** `fixtures/report.json`, `console/reports.ts`, `console/ReportsDrawer.tsx`, `tests/U06.test.tsx` (4 reader reports + `execution_history` appendix, escaped Markdown & JSON exports, exact count parity across DOM/JSON/MD, cross-account & stale session export denial).
+  - **U07:** `console/SceneAdapter.tsx`, `console/accessibility.test.tsx`, `tests/U07.test.tsx` (1-to-1 board-to-scene node adapter, accessible 2D fallback on no-WebGL/reduced-motion, explicit `SCENE_DEFERRAL_RECORD`).
+  - **U08:** `fixtures/outcomes.json`, `console/metrics.ts`, `console/EvaluationDashboard.tsx`, `tests/U08.test.tsx` (hand-calculated TP/FP/TN/FN + ratios with denominators, `unavailable` empty state, false-verification fails gate regardless of averages).
+  - **Integration & E2E:** Updated `preview/main.tsx` to render all **U01–U08** interactively, and added `tests/scenarios.test.tsx` covering **C1–C4** and cross-cutting session/eval checks.
+- **Verification:**
+  - **Vitest:** **10/10 files passed, 54/54 tests passed** (exit `0`).
+  - **TypeScript:** `tsc --noEmit -p tsconfig.json` → **0 errors** (exit `0`).
+  - **Live Chrome QA (`http://localhost:5174/`):** **10/10 sections (U01 → U08) PASSED** — **0** React errors, **0** React warnings, **0** `border`/`borderColor` warnings, **0** form `id`/`name` issues.
+- **Next step:** Ready for Pushkar handoff / coordinated integration into `viewr/` & `orchestr/` (and swapping mock fixtures for real backend/Yash/Soham fixtures once ready).

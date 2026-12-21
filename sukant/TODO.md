@@ -101,15 +101,15 @@
 **Depends on:** U01  
 **Files:** `console/events.ts`, `console/PipelineStatus.tsx`, `tests/U03.test.tsx`
 
-- [ ] Build pure sequence-aware reducer keyed by `run_id` and strictly increasing `seq`:
-  - [ ] Deduplicate repeated events.
-  - [ ] Detect missing sequence gaps and trigger replay/refetch (`GET /api/runs/{id}`).
-  - [ ] Ignore late/out-of-order updates that would regress state.
-- [ ] Handle silent/idle SSE streams with reconciliation/polling fallback.
-- [ ] Render all 7 agents plus lifecycle controls (`queued` → `cloning` → `analyzing_repo` → `scanning_app` → optional `inspecting_infra` ↔ `analyzing_infra` → `patching` → `reviewing` → `testing` → `awaiting_approval` → `completed` / `failed` / `rejected` / `cancelled`).
-- [ ] Show **pending cancellation** after cancel request until the authoritative terminal event arrives; discard late results after cancellation.
-- [ ] Keep failed, skipped, incomplete, or unvisited phases visually and textually distinct (never show them as successful).
-- [ ] **Pass gate:** **C4** (replay seq 2, drop 3, receive 4 after cancel), reconnect, and late updates do not regress state; failed/unvisited phases never appear successful.
+- [x] Build pure sequence-aware reducer keyed by `run_id` and strictly increasing `seq`:
+  - [x] Deduplicate repeated events.
+  - [x] Detect missing sequence gaps and trigger replay/refetch (`GET /api/runs/{id}`).
+  - [x] Ignore late/out-of-order updates that would regress state.
+- [x] Handle silent/idle SSE streams with reconciliation/polling fallback.
+- [x] Render all 7 agents plus lifecycle controls (`queued` → `cloning` → `analyzing_repo` → `scanning_app` → optional `inspecting_infra` ↔ `analyzing_infra` → `patching` → `reviewing` → `testing` → `awaiting_approval` → `completed` / `failed` / `rejected` / `cancelled`).
+- [x] Show **pending cancellation** after cancel request until the authoritative terminal event arrives; discard late results after cancellation.
+- [x] Keep failed, skipped, incomplete, or unvisited phases visually and textually distinct (never show them as successful).
+- [x] **Pass gate:** **C4** (replay seq 2, drop 3, receive 4 after cancel), reconnect, and late updates do not regress state; failed/unvisited phases never appear successful. (`5/5` tests passed + Chrome QA passed)
 
 ---
 
@@ -118,20 +118,20 @@
 **Depends on:** U01 and S01 fixture  
 **Files:** `console/TargetManagerModal.tsx`, `console/TargetSelector.tsx`, `tests/U04.test.tsx`
 
-- [ ] Owner target management UI:
-  - [ ] Register target
-  - [ ] One-use setup
-  - [ ] Heartbeat / connectivity status
-  - [ ] Credential/token rotation
-  - [ ] Revocation
-- [ ] Deliberate per-run target selection:
-  - [ ] Default to **code-only** (no target selected).
-  - [ ] Offer `read_only` mode only.
-  - [ ] Block **guest** and **demo** users from selecting a target.
-  - [ ] Revoking a target immediately invalidates any pending selection.
-  - [ ] Ensure **C1** (code-only run) sends **no `target_id`**.
-- [ ] Preserve `repo_url` and `ref` handling alongside optional `target_id`.
-- [ ] **Pass gate:** Guest/demo cannot select; revoked targets invalidate pending selection; C1 sends no `target_id`.
+- [x] Owner target management UI:
+  - [x] Register target
+  - [x] One-use setup
+  - [x] Heartbeat / connectivity status
+  - [x] Credential/token rotation
+  - [x] Revocation
+- [x] Deliberate per-run target selection:
+  - [x] Default to **code-only** (no target selected).
+  - [x] Offer `read_only` mode only.
+  - [x] Block **guest** and **demo** users from selecting a target.
+  - [x] Revoking a target immediately invalidates any pending selection.
+  - [x] Ensure **C1** (code-only run) sends **no `target_id`**.
+- [x] Preserve `repo_url` and `ref` handling alongside optional `target_id`.
+- [x] **Pass gate:** Guest/demo cannot select; revoked targets invalidate pending selection; C1 sends no `target_id`. (`4/4` tests passed + Chrome QA passed)
 
 ---
 
@@ -140,16 +140,16 @@
 **Depends on:** U02–U04 and Y06/S07 fixtures  
 **Files:** `console/EvidencePanel.tsx`, `console/InspectionFeed.tsx`, `console/VerificationTable.tsx`, `tests/U05.test.tsx`
 
-- [ ] Show repository context (languages, frameworks, manifests, entry points, routes, declared ports, configs, test roots).
-- [ ] Show coverage status and explicit reasons for every coverage gap (never equate zero findings with safety when coverage is incomplete).
-- [ ] Show masked infrastructure observations (`InspectionFeed`) and linked evidence refs.
-- [ ] Show findings with layer (`code` / `infrastructure`), severity, confidence (kept separate), affected resource, status, impact, and remediation direction.
-- [ ] Show patch attempts, independent reviewer verdicts (`approved`, `changes_requested`, `rejected`), and review issues.
-- [ ] Show per-finding check table (`VerificationTable`) rendering **all 5 check states as text**: `passed`, `failed`, `skipped`, `not_performed`, `inconclusive` (plus reasons for all non-passes).
-- [ ] Show host remediation proposals (`host_instruction`) as **inert, export-only** advice — **no host apply button**.
-- [ ] Bind copy and download actions strictly to the currently displayed attempt.
-- [ ] Verify **C2** (zero code findings + `target-a` observation + disconnect gap → shows gap, no host action) and **C3** (1 pass + 1 missing required check → stays `unresolved`, shows gap & evidence links).
-- [ ] **Pass gate:** All 5 check states render as text; no host apply action; C2 and C3 expose gaps and evidence links.
+- [x] Show repository context (languages, frameworks, manifests, entry points, routes, declared ports, configs, test roots).
+- [x] Show coverage status and explicit reasons for every coverage gap (never equate zero findings with safety when coverage is incomplete).
+- [x] Show masked infrastructure observations (`InspectionFeed`) and linked evidence refs.
+- [x] Show findings with layer (`code` / `infrastructure`), severity, confidence (kept separate), affected resource, status, impact, and remediation direction.
+- [x] Show patch attempts, independent reviewer verdicts (`approved`, `changes_requested`, `rejected`), and review issues.
+- [x] Show per-finding check table (`VerificationTable`) rendering **all 5 check states as text**: `passed`, `failed`, `skipped`, `not_performed`, `inconclusive` (plus reasons for all non-passes).
+- [x] Show host remediation proposals (`host_instruction`) as **inert, export-only** advice — **no host apply button**.
+- [x] Bind copy and download actions strictly to the currently displayed attempt.
+- [x] Verify **C2** (zero code findings + `target-a` observation + disconnect gap → shows gap, no host action) and **C3** (1 pass + 1 missing required check → stays `unresolved`, shows gap & evidence links).
+- [x] **Pass gate:** All 5 check states render as text; no host apply action; C2 and C3 expose gaps and evidence links. (`5/5` tests passed + Chrome QA passed)
 
 ---
 
@@ -158,18 +158,18 @@
 **Depends on:** U05  
 **Files:** `console/reports.ts`, `console/ReportsDrawer.tsx`, `fixtures/report.json`, `tests/U06.test.tsx`
 
-- [ ] Build pure projections from `ReportBundle` for all **4 reader views**:
-  - [ ] Executive Security Summary (`executive_summary`)
-  - [ ] Repository Security Report (`application_security`)
-  - [ ] Infrastructure Security Report (`infrastructure_security`)
-  - [ ] Remediation and Verification Report (`remediation`)
-- [ ] Preserve chronological `execution_history` as an exportable shared appendix.
-- [ ] Implement **JSON** download and properly **escaped Markdown** download.
-- [ ] Preserve missing-evidence warnings and coverage gaps in UI, JSON, and Markdown.
-- [ ] Ensure counts and **C3** outcomes match identically across DOM, JSON, and Markdown.
-- [ ] Use owner-authorized data only; **deny stale cross-account exports**.
-- [ ] Produce golden expected JSON/Markdown export examples for Pushkar's backend parity check (`orchestr/app/api/runs.py::report`).
-- [ ] **Pass gate:** JSON, Markdown, and visible counts match; stale cross-account exports are denied; missing-evidence warnings preserved.
+- [x] Build pure projections from `ReportBundle` for all **4 reader views**:
+  - [x] Executive Security Summary (`executive_summary`)
+  - [x] Repository Security Report (`application_security`)
+  - [x] Infrastructure Security Report (`infrastructure_security`)
+  - [x] Remediation and Verification Report (`remediation`)
+- [x] Preserve chronological `execution_history` as an exportable shared appendix.
+- [x] Implement **JSON** download and properly **escaped Markdown** download.
+- [x] Preserve missing-evidence warnings and coverage gaps in UI, JSON, and Markdown.
+- [x] Ensure counts and **C3** outcomes match identically across DOM, JSON, and Markdown.
+- [x] Use owner-authorized data only; **deny stale cross-account exports**.
+- [x] Produce golden expected JSON/Markdown export examples for Pushkar's backend parity check (`orchestr/app/api/runs.py::report`).
+- [x] **Pass gate:** JSON, Markdown, and visible counts match; stale cross-account exports are denied; missing-evidence warnings preserved. (`6/6` tests passed + Chrome QA passed)
 
 ---
 
@@ -178,12 +178,12 @@
 **Depends on:** U06  
 **Files:** `console/accessibility.test.tsx`, `console/SceneAdapter.tsx`, `tests/U07.test.tsx`
 
-- [ ] Verify responsive tables at narrow widths.
-- [ ] Verify accessible labels, readable status text, and live status announcements (no color-only meaning).
-- [ ] Verify full **keyboard-only** flow: enrollment, target selection, revoke, stale approval, and export — with proper focus return.
-- [ ] Verify complete **2D / no-WebGL / reduced-motion** path (users can finish every action).
-- [ ] Adapt optional `PipelineScene` via `SceneAdapter.tsx` to real board events **only after 2D parity** — OR record an explicit 3D deferral in the log.
-- [ ] **Pass gate:** No-WebGL and reduced-motion users complete all actions; scene events match board traces (or explicit 3D deferral recorded).
+- [x] Verify responsive tables at narrow widths.
+- [x] Verify accessible labels, readable status text, and live status announcements (no color-only meaning).
+- [x] Verify full **keyboard-only** flow: enrollment, target selection, revoke, stale approval, and export — with proper focus return.
+- [x] Verify complete **2D / no-WebGL / reduced-motion** path (users can finish every action).
+- [x] Adapt optional `PipelineScene` via `SceneAdapter.tsx` to real board events **only after 2D parity** — OR record an explicit 3D deferral in the log.
+- [x] **Pass gate:** No-WebGL and reduced-motion users complete all actions; scene events match board traces (or explicit 3D deferral recorded). (`9/9` tests passed + Chrome QA passed)
 
 ---
 
@@ -192,39 +192,39 @@
 **Depends on:** U06, Y08 & S09 labeled fixtures  
 **Files:** `console/metrics.ts`, `console/EvaluationDashboard.tsx`, `fixtures/outcomes.json`, `tests/U08.test.tsx`
 
-- [ ] Write pure metric functions using independently labeled fixtures (never invent zeros for missing data):
-  - [ ] True Positives (TP), False Positives (FP), True Negatives (TN), False Negatives (FN)
-  - [ ] Precision: `TP / (TP + FP)`
-  - [ ] Recall: `TP / (TP + FN)`
-  - [ ] False-positive rate: `FP / (FP + TN)`
-  - [ ] Verification share (with numerator & denominator)
-  - [ ] Regressions
-  - [ ] Unsupported coverage
-  - [ ] Attempts and duration per finding
-  - [ ] False verification count against independently adjudicated negative cases
-- [ ] Always display **both numerator and denominator**.
-- [ ] Show `unavailable` for empty denominators (never `0` or `NaN` or "passed").
-- [ ] Render evaluation dashboard separately from live run execution.
-- [ ] **Pass gate:** Hand-calculate a mixed fixture to confirm exact math; empty denominators show `unavailable`; **any falsely verified case fails the gate regardless of average**.
+- [x] Write pure metric functions using independently labeled fixtures (never invent zeros for missing data):
+  - [x] True Positives (TP), False Positives (FP), True Negatives (TN), False Negatives (FN)
+  - [x] Precision: `TP / (TP + FP)`
+  - [x] Recall: `TP / (TP + FN)`
+  - [x] False-positive rate: `FP / (FP + TN)`
+  - [x] Verification share (with numerator & denominator)
+  - [x] Regressions
+  - [x] Unsupported coverage
+  - [x] Attempts and duration per finding
+  - [x] False verification count against independently adjudicated negative cases
+- [x] Always display **both numerator and denominator**.
+- [x] Show `unavailable` for empty denominators (never `0` or `NaN` or "passed").
+- [x] Render evaluation dashboard separately from live run execution.
+- [x] **Pass gate:** Hand-calculate a mixed fixture to confirm exact math; empty denominators show `unavailable`; **any falsely verified case fails the gate regardless of average**. (`6/6` tests passed + Chrome QA passed)
 
 ---
 
 ## 10. Cross-Cutting Acceptance Tests (All 4 Suites)
 
-- [ ] **Session suite:** Log out mid-run with delayed fetch, sign in as different user → no old token, attempt, history, approval, or stream data leaks.
-- [ ] **Interaction suite:** Keyboard-only enrollment, selection, revoke, stale approval, export at narrow widths; focus return; readable status text; reduced motion + no WebGL.
-- [ ] **Stream suite:** Duplicate, missing, and out-of-order events + silent heartbeat → poll/reconcile to committed state; cancel stays pending until confirmed.
-- [ ] **Evidence suite:** Compare **C3** across DOM, JSON, and Markdown; mixed outcomes stay partial; empty benchmark shows `unavailable`; known false verification fails gate.
-- [ ] **Scenario suite (`C1`–`C4`):**
-  - [ ] C1 — Code-only, zero findings, complete coverage (no inspector/coder/delivery)
-  - [ ] C2 — `target-a` (`read_only`), zero code findings, 1 observation, disconnect gap (gap shown, no host action)
-  - [ ] C3 — Approved `d1`, 1 required pass + 1 missing (`unresolved`, no push, consistent across DOM/JSON/MD)
-  - [ ] C4 — Replay seq 2, drop 3, receive 4 after cancel (reconciled, no duplicate effects, no resumed work)
-- [ ] **Security checks across all modules:**
-  - [ ] No credentials/tokens in URLs, logs, persistent storage, replay events, or reports.
-  - [ ] Typed, redacted errors with `request_id` (no silent retry on denial, no invented evidence, no hidden coverage gap).
-  - [ ] Never infer verification from color, HTTP 200, or completed stage.
-  - [ ] Uninvoked stages marked uninvoked; unavailable environments marked untested.
+- [x] **Session suite:** Log out mid-run with delayed fetch, sign in as different user → no old token, attempt, history, approval, or stream data leaks.
+- [x] **Interaction suite:** Keyboard-only enrollment, selection, revoke, stale approval, export at narrow widths; focus return; readable status text; reduced motion + no WebGL.
+- [x] **Stream suite:** Duplicate, missing, and out-of-order events + silent heartbeat → poll/reconcile to committed state; cancel stays pending until confirmed.
+- [x] **Evidence suite:** Compare **C3** across DOM, JSON, and Markdown; mixed outcomes stay partial; empty benchmark shows `unavailable`; known false verification fails gate.
+- [x] **Scenario suite (`C1`–`C4`):** (`tests/scenarios.test.tsx` — `6/6` passed)
+  - [x] C1 — Code-only, zero findings, complete coverage (no inspector/coder/delivery)
+  - [x] C2 — `target-a` (`read_only`), zero code findings, 1 observation, disconnect gap (gap shown, no host action)
+  - [x] C3 — Approved `d1`, 1 required pass + 1 missing (`unresolved`, no push, consistent across DOM/JSON/MD)
+  - [x] C4 — Replay seq 2, drop 3, receive 4 after cancel (reconciled, no duplicate effects, no resumed work)
+- [x] **Security checks across all modules:**
+  - [x] No credentials/tokens in URLs, logs, persistent storage, replay events, or reports.
+  - [x] Typed, redacted errors with `request_id` (no silent retry on denial, no invented evidence, no hidden coverage gap).
+  - [x] Never infer verification from color, HTTP 200, or completed stage.
+  - [x] Uninvoked stages marked uninvoked; unavailable environments marked untested.
 
 ---
 

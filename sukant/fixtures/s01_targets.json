@@ -1,0 +1,38 @@
+[
+  {
+    "target_id": "target-a",
+    "label": "staging-web-01 (mock)",
+    "mode": "read_only",
+    "status": "active",
+    "allowed_domains": ["staging.example.internal"],
+    "allowed_ports": [80, 443, 8080],
+    "allowed_config_paths": ["/etc/nginx/sites-enabled"],
+    "last_heartbeat_at": "2026-12-22T01:00:00Z",
+    "policy_revision": 1,
+    "token_generation": 1
+  },
+  {
+    "target_id": "target-pending",
+    "label": "canary-api-02 (mock)",
+    "mode": "read_only",
+    "status": "pending_setup",
+    "allowed_domains": ["canary.example.internal"],
+    "allowed_ports": [443],
+    "allowed_config_paths": ["/etc/nginx/conf.d"],
+    "last_heartbeat_at": null,
+    "policy_revision": 1,
+    "token_generation": 1
+  },
+  {
+    "target_id": "target-revoked",
+    "label": "old-worker-03 (mock)",
+    "mode": "read_only",
+    "status": "revoked",
+    "allowed_domains": ["old.example.internal"],
+    "allowed_ports": [443],
+    "allowed_config_paths": [],
+    "last_heartbeat_at": "2026-12-20T09:00:00Z",
+    "policy_revision": 2,
+    "token_generation": 2
+  }
+]
