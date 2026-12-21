@@ -2,7 +2,7 @@
 
 **Before every task**, record the current implementation, reuse decision and exact intended integration point. Treat proposed files as conditional on a real gap. Apply the [preservation policy](../TEAM_IMPLEMENTATION_OVERVIEW.md#existing-application-preservation-policy) before changing behavior.
 
-P01–P03 are locally tested and awaiting review. P03 uses synthetic scanner outcomes pending Y03 compatibility testing. P04–P12 remain planned. Follow the linked task gates in [the full plan](IMPLEMENTATION_PLAN.md). Cross-team fixture dependencies permit local development but require a real compatibility test before release.
+P01–P04 are locally tested and awaiting review. P03 uses synthetic scanner outcomes pending Y03 compatibility testing. P04 has a [migration proposal](0002_PROPOSAL.md) with no live schema changes. P05–P12 remain planned. Follow the linked task gates in [the full plan](IMPLEMENTATION_PLAN.md). Cross-team fixture dependencies permit local development but require a real compatibility test before release.
 
 | Task | Roadmap | Deliverable | Depends on | Evidence for handoff |
 |---|---|---|---|---|

@@ -4,7 +4,7 @@ Read the [preservation policy](../TEAM_IMPLEMENTATION_OVERVIEW.md#existing-appli
 
 Own the typed LangGraph workflow, integration adapters, shared contracts and end-to-end release gates. Carry the unassigned backend safety, verification, identity and delivery work through coordinated integration. Other owners implement and test their own modules.
 
-**Current state** — P01–P03 are locally tested on `feat/pushkar-agent-orchestration-integration`. See the [run instructions](INTEGRATION_GUIDE.md) and [test log](IMPLEMENTATION_LOG.md). P03 checks per-finding evidence and bounds retry history using synthetic scanner cases. The fixture harness has no live target, graph worker or publishing capability. Y03 compatibility and team review are pending.
+**Current state** — P01–P04 are locally tested on `feat/pushkar-agent-orchestration-integration`. See the [run instructions](INTEGRATION_GUIDE.md) and [test log](IMPLEMENTATION_LOG.md). P04 adds versioned display projections, legacy history reads and protected patch handling. The [0002 proposal](0002_PROPOSAL.md) is for review only. Live integration, Y03 compatibility and team review remain pending.
 
 ## First handoff
 

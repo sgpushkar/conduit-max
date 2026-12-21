@@ -1,5 +1,17 @@
 # Pushkar · Implementation log
 
+## 2026-12-22 · P04 · Locally tested, review pending
+
+Added `coordination/evidence.py`, `coordination/projections.py`, `tests/test_p04.py` and [0002_PROPOSAL.md](0002_PROPOSAL.md). Updated the local guide, queue and README. Shared contracts, dependency manifests, schemas and production files are unchanged.
+
+From pushkar/ on Python 3.10.6, `..\orchestr\.venv\Scripts\python.exe -B -m pytest -q -p no:cacheprovider --tb=short tests/test_p04.py` returned 0 with 38 passes. The same command with `tests` returned 0 with 150 passes. Mock storage, SSE, log and prompt outputs withheld synthetic secret markers. Tests also covered legacy status translation, quarantine, immutable evidence IDs, byte-exact encrypted patch recovery, expiry, substitution and tampering.
+
+Open gates include dedicated key management, retention, authenticated storage, real database migration and restore, service-level canary tests and team review. No live database, agent, provider or production boundary was exercised. P05 is next for manual delivery binding.
+
+## 2026-12-22 · P04 · In progress
+
+Reviewed `36a6f68`, P01 EvidenceRef/Candidate and P03 Requirements. Both `orchestr/app/db/store.py::PgStore.save` and `services/events.py::RunEventBus.publish/subscribe` serialize entire runs. `models/schemas.py::Run` includes raw diffs, snapshots, free-form policy, errors and history. Keep the existing Run validator for legacy reads. Add an independent, versioned display projection for future snapshot and telemetry adapters, with narrower inputs for logs and `services/llm.py::complete`. Keep exact artifacts separate using injected encryption. Document a proposed migration after 0001 without editing the production schema, stores or entry points.
+
 ## 2026-12-22 · P03 · Locally tested, Y03 compatibility pending
 
 Added `coordination/verdict.py`, `coordination/retries.py`, `fixtures/p03_rescans.json` and `tests/test_p03.py`. Updated the local guide, queue and README. No shared contract, dependency or production changes.

@@ -42,6 +42,16 @@ From pushkar/ run `..\orchestr\.venv\Scripts\python.exe -B -m pytest -q -p no:ca
 
 `fixtures/p03_rescans.json` contains synthetic normalized cases matching Yash’s Y03 task description. Repeat with actual Y03 outputs before integration. No scanner parser is duplicated here.
 
+## P04 independent projection checks
+
+From pushkar/ run `..\orchestr\.venv\Scripts\python.exe -B -m pytest -q -p no:cacheprovider --tb=short tests/test_p04.py`. The suite uses the existing backend Run model and cryptography package with ephemeral test keys. No database, service credentials or network are needed.
+
+* Build Scope from the authenticated row owner and trusted run ID after authorization. Never derive caller authority from the request payload. The scope tag prevents accidental cross-run reuse. It is neither an authorization token nor a signature.
+* Use project_candidate for an already scoped P01 Candidate. The projection covers a single finding during testing. Keep P03 evaluation and approval decisions separate. read_history accepts authorized (Scope, JSON object) pairs plus the backend Run.model_validate callback. It returns either a strict display Snapshot or a Quarantined marker per row. The caller must isolate invalid rows in protected storage.
+* Use project with storage, sse, log or prompt as the explicit destination. Storage receives a minimized display record. SSE excludes the private artifact reference. Logs retain only scope tag, revision and state. The mock prompt receives structured check and finding metadata. Raw source, excerpts, history notes, diagnostics and arbitrary nested keys are withheld. mask_excerpt is a separate line-preserving helper for preapproved snippets. Pattern matching cannot guarantee removal of arbitrary secrets.
+* Inject dedicated authenticated encryption and decryption callbacks into seal_patch and open_patch. Follow the existing text interface of orchestr/app/security/crypto.py with a separate artifact key. The encrypted payload must go to a protected artifact service separately from the serializable reference. Verify authorization again before opening. Exact bytes remain independent of display masking. P05 must bind the reviewed proposal bundle and delivery action separately.
+* See the [migration proposal](0002_PROPOSAL.md) before adapting PgStore, MemoryStore, both SSE paths, report output and provider requests. Do not replace the current executable Run document with this display projection. The production paths still need coordinated changes and real canary checks.
+
 ## Module boundary
 
 Accept an owner-bound RunCreate projection with a pinned repository, optional selected target and policy snapshot. Emit ordered transitions, independent agent outcomes, a per-finding decision ledger and a pause or terminal Run projection. Reject conflicting evidence IDs and unknown registry entries. Never treat a graph resume as consent.
