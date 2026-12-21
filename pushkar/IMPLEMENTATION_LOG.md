@@ -1,5 +1,13 @@
 # Pushkar · Implementation log
 
+## 2026-12-22 · P10 · Locally tested, review pending
+
+Added coordination/{target_port,routing}.py and tests/test_p10.py and extended state, nodes and builder. Ran the P07 commands with tests/test_p10.py and tests. All 25 focused and 293 cumulative tests passed. C1 sent no operations. C2 retained an observation across a simulated disconnect. Tested duplicate requests, stale evidence, conflicting IDs, revocation, restart, substituted observations and mixed runs. No live broker or target used.
+
+## 2026-12-22 · P10 · In progress
+
+P09 verified at cfcfd60. Reviewed C1/C2, P07 node guards, P09 scan routing, the S08 plan and Soham’s remote inspection/policy.py through S04. Inject a recording broker for the os_info and services_list subset only. Keep authorization and raw observation storage outside graph state. No live target or production agent changes.
+
 ## 2026-12-22 · P09 · Locally tested, review pending
 
 Added coordination/{repository_port,review_gate}.py, extended state, nodes and builder and added tests/test_p09.py. Ran the P07 commands with tests/test_p09.py and tests. All 21 focused and 268 cumulative tests passed. Covered changed baseline, changed review records, missing proof, deterministic rejection despite model approval and optional gaps. Used synthetic validator outputs and scripted repository calls.

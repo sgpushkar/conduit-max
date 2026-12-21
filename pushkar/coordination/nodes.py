@@ -8,6 +8,8 @@ from .evidence import Digest
 from .contracts import Record
 from .retries import History
 from .repository_port import RepositoryPort
+from .routing import inspect, correlate
+from .target_port import TargetPort
 from .state import Frame, Flow
 from .verdict import Decision, evaluate
 
@@ -81,12 +83,17 @@ def assess(f: Frame, run_id: str, expected: frozenset[str], proofs: tuple[Proof,
 
 
 async def step(port: Port, f: Frame) -> Frame:
+    selected = port.selected if isinstance(port, TargetPort) else None
+    pin = selected.pin if selected else None
+    if f.route != "clone" and pin != f.target_pin:
+        return stop(f)
     if f.repository_required and not isinstance(port, RepositoryPort):
         return stop(f)
     if f.route == "clone":
         if await port.clone(f) == f.base:
             enabled = isinstance(port, RepositoryPort)
-            return update(f, state="cloning", repository_required=enabled, route="analyze" if enabled else "scan")
+            return update(f, state="cloning", repository_required=enabled, target_pin=pin,
+                          route="analyze" if enabled else "scan")
     elif f.route == "analyze" and isinstance(port, RepositoryPort):
         await port.analyze(f)
         return update(f, state="analyzing_repo", route="scan")
@@ -96,10 +103,17 @@ async def step(port: Port, f: Frame) -> Frame:
             f = update(f, baseline_pin=pin)
         else:
             result = await port.scan(f)
+        if selected and result in ("empty", "findings"):
+            return update(f, state="scanning_app", route="inspect", pending=selected.operations[0],
+                          has_findings=result == "findings")
         if result == "empty":
             return stop(f, "completed")
         if result == "findings":
             return update(f, state="scanning_app", route="patch")
+    elif f.route == "inspect" and selected:
+        return await inspect(port, f)
+    elif f.route == "correlate" and selected:
+        return await correlate(port, f)
     elif f.route == "patch" and f.attempt < f.budget:
         f = update(f, state="patching", attempt=f.attempt + 1, digest=None, review_pin=None)
         patch = await port.patch(f)
@@ -154,5 +168,6 @@ def node(name, port, clock):
         except Exception:
             # Never persist provider exception text in checkpoint error channels.
             result = stop(f)
-        return {"frame": result.model_dump(), "trace": [f"{name}/{result.attempt}"]}
+        index = result.steps if name in ("inspect", "correlate") else result.attempt
+        return {"frame": result.model_dump(), "trace": [f"{name}/{index}"]}
     return execute

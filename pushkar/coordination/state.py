@@ -20,9 +20,18 @@ class Frame(Record):
     review_pin: Digest | None = None
     repository_required: bool = False
     baseline_pin: Digest | None = None
+    target_pin: Digest | None = None
+    pending: Literal["os_info", "services_list"] | None = None
+    has_findings: bool = False
+    steps: int = Field(default=0, ge=0, le=12)
+    loops: int = Field(default=0, ge=0, le=3)
+    requests: list[Digest] = Field(default_factory=list, max_length=12)
+    reply_pins: list[Digest] = Field(default_factory=list, max_length=12)
+    gap: Literal["step_limit", "loop_limit", "duplicate", "denied", "timeout",
+                 "disconnected", "no_progress"] | None = None
     previous: Digest | None = None
     seen: list[Digest] = Field(default_factory=list, max_length=12)
-    route: Literal["clone", "analyze", "scan", "patch", "restore", "review", "test", "approval",
+    route: Literal["clone", "analyze", "scan", "inspect", "correlate", "patch", "restore", "review", "test", "approval",
                    "end"] = "clone"
 
 

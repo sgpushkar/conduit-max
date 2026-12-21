@@ -90,6 +90,14 @@ Run the P07 commands with tests/test_p09.py and tests. Wrap the existing P07 wor
 
 In agents/reviewer.py pass masked evidence and diff without coder reasoning. The injected prepare operation must bind this verdict to separate trusted path, secret, syntax and risky-change checks and predeclare applicable suites before agents/tester.py runs. Use P03 verification for integrity, rescan and nonempty behavioral tests. Load frozen records on restart, include gates in the P05 delivery recheck and keep old jobs on their original executor. Real Y07 normalization, validator execution, mixed-domain parity and production wiring remain review gates.
 
+## P10 selected target and bounded feedback
+
+Run the P07 commands with tests/test_p10.py and tests. At orchestr/app/api/runs.py bind optional target selection to the authenticated owner, run and policy revision. In services/orchestrator.py use TargetPort as the P09 wrapper. Pass selected=None for code-only runs. The first selected operation is initial inventory. The independent harness supports only os_info and services_list without arguments. Inputs and observations are synthetic. No network, shell, host changes or Docker access.
+
+Map the broker to the future services/agent_broker.py and S08 inspector and analyzer. Require fresh authorization at dispatch, agent execution, atomic acceptance and follow-up. Use unique durable request IDs, immutable accepted results, short expiry, target-side redaction and no offline replay. The graph retains request IDs and observation hashes. Record coverage gaps separately from run completion. Inspection alone cannot verify remediation. Preserve independent repository gates for mixed runs.
+
+The ceiling of 64 graph steps allows twelve four-node patch attempts plus setup, inspection and approval. Target selection is separately capped at twelve steps and three follow-up loops. Require real S08 compatibility, durable execution claims, disconnect and revocation tests before integration.
+
 ## Module boundary
 
 Accept an owner-bound RunCreate projection with a pinned repository, optional selected target and policy snapshot. Emit ordered transitions, independent agent outcomes, a per-finding decision ledger and a pause or terminal Run projection. Reject conflicting evidence IDs and unknown registry entries. Never treat a graph resume as consent.

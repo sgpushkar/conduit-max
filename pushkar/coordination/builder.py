@@ -15,10 +15,11 @@ def initial(frame: Frame) -> Flow:
 
 def build(port: Port, saver, *, clock=time.time, pause_after=None):
     graph = StateGraph(Flow)
-    names = ["clone", "analyze", "scan", "patch", "review", "test", "restore", "approval"]
+    names = ["clone", "analyze", "scan", "inspect", "correlate",
+             "patch", "review", "test", "restore", "approval"]
     for name in names:
         graph.add_node(name, node(name, port, clock))
         graph.add_conditional_edges(name, route, names + [END])
     graph.add_edge(START, "clone")
     return graph.compile(checkpointer=saver, interrupt_before=["approval"], interrupt_after=pause_after).with_config(
-        {"recursion_limit": 56})
+        {"recursion_limit": 64})
