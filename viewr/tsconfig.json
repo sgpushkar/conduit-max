@@ -1,3 +1,7 @@
 { "compilerOptions": { "target": "ES2020", "lib": ["ES2020","DOM","DOM.Iterable"], "module": "ESNext",
   "moduleResolution": "bundler", "jsx": "react-jsx", "strict": true, "noEmit": true, "skipLibCheck": true,
-  "types": ["vite/client"] }, "include": ["src"] }
+  "resolveJsonModule": true, "baseUrl": ".", "paths": {
+    "react": ["node_modules/@types/react/index.d.ts"],
+    "react/*": ["node_modules/@types/react/*"],
+    "lucide-react": ["node_modules/lucide-react/dist/lucide-react.d.ts"]
+  }, "types": ["vite/client"] }, "include": ["src"] }

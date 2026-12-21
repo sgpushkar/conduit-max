@@ -47,7 +47,7 @@ function Approval({ run, onDone }: { run: Run; onDone: (r: Run) => void }) {
       <p className="muted">Approving pushes only to this branch and opens a pull request. Tests re-run before the push. The default branch is never modified.</p>
       {run.demo && <p className="muted">Demo run: pull request creation is disabled. Download the patch instead.</p>}
       <div className="row">
-        <button disabled={busy || run.demo} onClick={() => act(() => approve(run.id, branch, message))}>Approve &amp; Create Pull Request</button>
+        <button disabled={busy || run.demo} onClick={() => act(() => approve(run.id, "pr", branch, message, undefined, run))}>Approve &amp; Create Pull Request</button>
         <a className="cta alt" href={`${API}/api/runs/${run.id}/diff?download=true`}>Download Patch</a>
         <button className="ghost" disabled={busy} onClick={() => act(() => reject(run.id))}>Reject Changes</button></div>
       {err && <p className="error" role="alert">{err}</p>}</div>

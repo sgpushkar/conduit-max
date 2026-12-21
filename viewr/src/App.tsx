@@ -6,6 +6,7 @@ import PipelineBoard from "./components/PipelineBoard";
 import RemediationWorkspace from "./components/RemediationWorkspace";
 import ArchitecturePrinciples from "./components/ArchitecturePrinciples";
 import RunHistoryPanel from "./components/RunHistoryPanel";
+import RunReports from "./components/RunReports";
 import {
   Me,
   Run,
@@ -47,6 +48,8 @@ export default function App() {
   };
 
   const initUser = async () => {
+    setActiveRun(null);
+    setRecentRuns([]);
     try {
       const u = await me();
       setUser(u);
@@ -98,25 +101,32 @@ export default function App() {
     }
 
     let closed = false;
+    const reconcile = async () => {
+      try {
+        const latest = await getRun(activeRun.id);
+        if (closed) return;
+        setActiveRun(latest);
+        upsertRecentRun(latest);
+      } catch {
+        if (closed) return;
+        setActiveRun(null);
+        setRecentRuns([]);
+        setGlobalError("Run unavailable. Refresh your session and check access.");
+      }
+    };
     const startPolling = () => {
       if (closed) return;
       setLiveMode("poll");
       window.clearInterval(pollTimer.current);
-      pollTimer.current = window.setInterval(async () => {
-        try {
-          const latest = await getRun(activeRun.id);
-          setActiveRun(latest);
-          upsertRecentRun(latest);
-        } catch {
-          window.clearInterval(pollTimer.current);
-        }
-      }, 1500);
+      pollTimer.current = window.setInterval(reconcile, 1500);
     };
 
     setLiveMode("sse");
+    pollTimer.current = window.setInterval(reconcile, 10000);
     const unsub = subscribeRunEvents(
       activeRun.id,
       (latest) => {
+        if (closed) return;
         setActiveRun(latest);
         upsertRecentRun(latest);
       },
@@ -135,7 +145,8 @@ export default function App() {
     branch: string,
     autoPr: boolean,
     patToken?: string,
-    generateRegressionTest = false
+    generateRegressionTest = false,
+    targetId?: string
   ) => {
     setBusy(true);
     setGlobalError("");
@@ -145,7 +156,7 @@ export default function App() {
         const u = await tokenLogin(patToken);
         setUser(u);
       }
-      const newRun = await createRun(repoUrl, branch || null, autoPr, generateRegressionTest);
+      const newRun = await createRun(repoUrl, branch || null, autoPr, generateRegressionTest, targetId);
       setActiveRun(newRun);
       upsertRecentRun(newRun);
     } catch (err) {
@@ -194,6 +205,9 @@ export default function App() {
                 upsertRecentRun(updated);
               }}
             />
+            {user?.user_id && (TERMINAL.includes(activeRun.state) || activeRun.state === "awaiting_approval") &&
+              <RunReports key={JSON.stringify([user.user_id, activeRun.id, activeRun.state, activeRun.attempts])}
+                run={activeRun} owner={user.user_id} />}
             <RemediationWorkspace
               run={activeRun}
               onRunUpdate={(updated) => {

@@ -90,7 +90,7 @@ export default function RemediationWorkspace({ run, onRunUpdate, onReset, onOpen
       if (action === "discard") {
         await reject(run.id);
       } else {
-        await approve(run.id, action, branch, commitMsg, patToken.trim() || undefined);
+        await approve(run.id, action, branch, commitMsg, patToken.trim() || undefined, run);
       }
       const refreshed = await getRun(run.id);
       onRunUpdate(refreshed);

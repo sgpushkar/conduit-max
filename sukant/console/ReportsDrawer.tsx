@@ -19,6 +19,7 @@ export interface ReportsDrawerProps {
   open?: boolean;
   onClose?: () => void;
   onExport?: (result: ExportSuccess) => void;
+  authorizeExport?: () => Promise<boolean>;
 }
 
 type ReportTabId =
@@ -118,6 +119,7 @@ export default function ReportsDrawer({
   open = true,
   onClose,
   onExport,
+  authorizeExport,
 }: ReportsDrawerProps) {
   const [activeTab, setActiveTab] = useState<ReportTabId>("executive_summary");
   const [exportStatus, setExportStatus] = useState<{
@@ -135,7 +137,11 @@ export default function ReportsDrawer({
 
   if (!open) return null;
 
-  const handleExport = (format: "json" | "markdown") => {
+  const handleExport = async (format: "json" | "markdown") => {
+    if (authorizeExport && !(await authorizeExport().catch(() => false))) {
+      setExportStatus({kind: "denied", message: "The session or report changed. Reload the run."});
+      return;
+    }
     const result =
       format === "json"
         ? serializeReportJson(bundle, authContext)

@@ -1,3 +1,6 @@
+import type { ReportBundle } from "../../../sukant/console/contracts";
+import type { DeploymentTarget } from "../../../sukant/console/TargetSelector";
+
 export const API = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
 export type State =
@@ -48,6 +51,9 @@ export interface PatchAttempt {
 }
 
 export interface Run {
+  artifact_digest?: string | null;
+  target_id?: string | null;
+  inventory?: { status: string; languages?: string[]; manifest_count?: number };
   id: string;
   repo_url: string;
   base_sha: string;
@@ -180,7 +186,8 @@ export const createRun = async (
   repo_url: string,
   ref: string | null,
   auto_pr: boolean,
-  generate_regression_test = false
+  generate_regression_test = false,
+  target_id?: string
 ) => {
   if (!csrf) {
     try {
@@ -191,8 +198,12 @@ export const createRun = async (
       csrf = g.csrf;
     }
   }
-  return post<Run>("/api/runs", { repo_url, ref, auto_pr, generate_regression_test });
+  return post<Run>("/api/runs", { repo_url, ref, auto_pr, generate_regression_test, target_id });
 };
+
+export const listTargets = () => f<(DeploymentTarget & { repo_url: string })[]>("/api/runs/targets");
+export const reportBundle = (id: string) =>
+  f<ReportBundle>(`/api/runs/${encodeURIComponent(id)}/report?version=1.0.0`);
 
 export const listRuns = (limit = 20) => f<Run[]>(`/api/runs?limit=${limit}`);
 export const getRun = (id: string) => f<Run>(`/api/runs/${id}`);
@@ -227,7 +238,8 @@ export const approve = (
   actionOrBranch: "pr" | "branch" | "local" | "discard" | string = "pr",
   branchOrMessage?: string,
   messageOrToken?: string,
-  token?: string
+  token?: string,
+  reviewed?: Pick<Run, "base_sha" | "attempts" | "artifact_digest">
 ) => {
   let action: "pr" | "branch" | "local" | "discard" = "pr";
   let branch: string | undefined = undefined;
@@ -248,7 +260,8 @@ export const approve = (
 
   return post<{ pr_url?: string; branch?: string; status?: string; local_path?: string; pushed?: boolean }>(
     `/api/runs/${id}/approve`,
-    { confirm: true, action, branch, message, token: customToken }
+    { confirm: true, action, branch, message, token: customToken,
+      commit_sha: reviewed?.base_sha, attempt: reviewed?.attempts, diff_hash: reviewed?.artifact_digest }
   );
 };
 

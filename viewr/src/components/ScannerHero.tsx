@@ -15,7 +15,8 @@ import {
   HardDrive,
   Globe,
 } from "lucide-react";
-import { branchesByUrl, Me, Repo } from "../lib/api";
+import { branchesByUrl, listTargets, Me, Repo } from "../lib/api";
+import TargetSelector from "../../../sukant/console/TargetSelector";
 import RepoExplorerModal from "./RepoExplorerModal";
 
 interface ScannerHeroProps {
@@ -25,7 +26,8 @@ interface ScannerHeroProps {
     branch: string,
     autoPr: boolean,
     patToken?: string,
-    generateRegressionTest?: boolean
+    generateRegressionTest?: boolean,
+    targetId?: string
   ) => Promise<void>;
   busy: boolean;
   onOpenAuth: () => void;
@@ -43,15 +45,23 @@ export default function ScannerHero({ user, onLaunch, busy, onOpenAuth, serverTo
   const [repoUrl, setRepoUrl] = useState("https://github.com/sgpushkar/Vulnerability-repo_test");
   const [branch, setBranch] = useState("main");
   const [branchesList, setBranchesList] = useState<string[]>(["main"]);
-  const hasPushCreds = Boolean(user?.has_token || serverTokenConfigured);
-  const [autoPr, setAutoPr] = useState(hasPushCreds);
+  const [autoPr, setAutoPr] = useState(false);
+  const [targets, setTargets] = useState<Awaited<ReturnType<typeof listTargets>>>([]);
+  const [targetId, selectTarget] = useState<string | null>(null);
+  const available = targets.filter(t => t.repo_url === repoUrl.trim());
   const [generateRegressionTest, setGenerateRegressionTest] = useState(false);
 
   useEffect(() => {
-    if (user?.has_token || serverTokenConfigured) {
-      setAutoPr(true);
+    let active = true;
+    selectTarget(null);
+    setTargets([]);
+    setAutoPr(false);
+    if (user?.has_token && !user.demo) {
+      listTargets().then(rows => { if (active) setTargets(rows); }).catch(() => {});
     }
-  }, [user?.has_token, serverTokenConfigured]);
+    return () => { active = false; };
+  }, [user?.user_id, user?.has_token, user?.demo]);
+  useEffect(() => { selectTarget(null); }, [repoUrl, branch]);
   const [fetchingBranches, setFetchingBranches] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [customPat, setCustomPat] = useState("");
@@ -83,8 +93,10 @@ export default function ScannerHero({ user, onLaunch, busy, onOpenAuth, serverTo
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!repoUrl.trim() || busy) return;
-    const canAutoPr = autoPr && Boolean(user?.has_token || customPat.trim() || serverTokenConfigured);
-    onLaunch(repoUrl.trim(), branch, canAutoPr, customPat.trim() || undefined, generateRegressionTest);
+    const canAutoPr = !targetId && autoPr && Boolean(user?.has_token || customPat.trim());
+    const args = [repoUrl.trim(), branch, canAutoPr, customPat.trim() || undefined, generateRegressionTest] as const;
+    if (targetId) onLaunch(...args, targetId);
+    else onLaunch(...args);
   };
 
   const selectPreset = (p: typeof PRESETS[number]) => {
@@ -191,6 +203,12 @@ export default function ScannerHero({ user, onLaunch, busy, onOpenAuth, serverTo
         </div>
 
         <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          {available.length > 0 && <>
+            <span>Use recorded observations only. Selecting a target requires manual delivery.</span>
+            <TargetSelector repoUrl={repoUrl} refName={branch} targets={available}
+              selectedTargetId={targetId} onSelectTarget={id => { selectTarget(id); setAutoPr(false); }}
+              isGuest={!user?.has_token} isDemo={Boolean(user?.demo)} />
+          </>}
           <div className="input-grid">
             <div className="input-group">
               <label className="input-label" htmlFor="repo-url-input">
@@ -264,8 +282,8 @@ export default function ScannerHero({ user, onLaunch, busy, onOpenAuth, serverTo
                     id="check-auto-pr"
                     type="checkbox"
                     checked={autoPr}
+                    disabled={busy || !!targetId}
                     onChange={(e) => setAutoPr(e.target.checked)}
-                    disabled={busy}
                   />
                   <div className="checkbox-text">
                     <b>Autonomous Pull Request</b>
@@ -328,8 +346,8 @@ export default function ScannerHero({ user, onLaunch, busy, onOpenAuth, serverTo
               <input
                 type="checkbox"
                 checked={autoPr}
+                disabled={busy || !!targetId}
                 onChange={(e) => setAutoPr(e.target.checked)}
-                disabled={busy}
                 style={{ accentColor: "#ededef" }}
               />
               <span>Auto-raise PR to <code>{branch || "main"}</code> when verified</span>
