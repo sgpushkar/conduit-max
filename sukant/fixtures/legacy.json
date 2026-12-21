@@ -1,0 +1,67 @@
+{
+  "id": "run-legacy-001",
+  "repo_url": "https://github.com/example/legacy-app",
+  "base_sha": "1111222233334444",
+  "attempts": 1,
+  "max_attempts": 6,
+  "files": ["src/index.js"],
+  "demo": false,
+  "policy": {
+    "auto_pr": true,
+    "actions": ["pr"]
+  },
+  "state": "scanning",
+  "verified": true,
+  "error": "",
+  "pr_url": null,
+  "created_at": "2026-12-01T10:00:00Z",
+  "history": [
+    { "state": "queued", "at": "2026-12-01T10:00:00Z", "note": "Run queued" },
+    { "state": "scanning", "at": "2026-12-01T10:00:05Z", "note": "Semgrep scanning with token=ghp_1234567890abcdefghijklmnop" }
+  ],
+  "scan": {
+    "status": "ok",
+    "note": "",
+    "findings": [
+      {
+        "id": "F-LEGACY-1",
+        "rule": "js.security.eval",
+        "severity": "high",
+        "file": "src/index.js",
+        "line": 12,
+        "message": "Avoid eval on untrusted input"
+      }
+    ]
+  },
+  "patch": {
+    "status": "ok",
+    "diff": "--- a/src/index.js\n+++ b/src/index.js\n",
+    "explanation": "Legacy patch",
+    "note": ""
+  },
+  "review": {
+    "status": "ok",
+    "verdict": "approved",
+    "approved": true,
+    "issues": [],
+    "summary": "Legacy approval"
+  },
+  "tests": {
+    "checks": [
+      {
+        "name": "security rescan",
+        "command": "semgrep scan",
+        "status": "passed",
+        "exit_code": 0,
+        "output": "0 findings"
+      },
+      {
+        "name": "unit tests",
+        "command": "npm test",
+        "status": "unavailable",
+        "exit_code": null,
+        "output": "Docker unavailable"
+      }
+    ]
+  }
+}

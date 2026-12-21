@@ -19,3 +19,37 @@ Before coding, log the inspected revision, current behavior, reused symbols, unc
 ## Recording future work
 
 Append dated entries with task ID, author, revision, files, contract version, setup changes and rationale. Include expected vs actual results, exact test commands, exit status, redacted evidence location, outstanding blockers and next owner. Label each entry planned, in progress, blocked, locally tested or integration accepted. Preserve superseded decisions and link corrective entries.
+
+## 2026-12-22 · U01 · Contract and identity adapters (branch: sukant)
+
+**Status** — `locally tested` (no production files edited; no backend integration yet).
+
+**Branch note** — Team agreed to work on individual branches first; local work is on branch `sukant`.
+
+**Inspected baseline (read-only)** — `viewr/tsconfig.json`, `viewr/vite.config.ts`, `viewr/src/lib/api.ts`, `viewr/src/App.tsx`, `viewr/src/__tests__/components.test.tsx`. Confirmed existing `viewr` uses `scanning` state, `unavailable` check status, credentialed SSE with polling fallback, `csrf` auto-recovery that falls back to `/auth/guest` on 403 POST, and no identity-generation guard on late fetches.
+
+**Proposed reuse → production mapping** — `sukant/console/contracts.ts` and `sukant/console/session.ts` will integrate into `viewr/src/lib/api.ts` and `viewr/src/App.tsx` under Pushkar’s coordination.
+
+**Files added (all inside `sukant/`)** — `vitest.config.ts`, `tsconfig.json`, `console/contracts.ts`, `console/session.ts`, `fixtures/legacy.json`, `tests/U01.test.tsx`, `TODO.md`, `WALKTHROUGH.md`.
+
+**Contract version** — `1.0.0` (no breaking changes proposed).
+
+**Verification commands (run from `sukant/`)**
+- `..\viewr\node_modules\.bin\vitest.cmd run --config vitest.config.ts` → exit `0`, `1 passed (1)`, `7 passed (7)` (Vitest v2.1.9, jsdom, Node `v26.12.0`).
+- `..\viewr\node_modules\.bin\tsc.cmd --noEmit -p tsconfig.json` → exit `0`, no errors.
+
+**Notes / blockers** — `vitest.config.ts` uses plain `export default` and is excluded from `tsconfig.json` because `@types/node` is not in `viewr/node_modules`. Local Node is `v26.12.0` vs documented Node 22. Still pending real teammate fixtures (Pushkar snapshots/SSE/approval conflict responses; Yash & Soham fixtures).
+
+**Next owner / item** — Sukant · U02 (Bound approval interaction) and U03 (Event reducer and live board).
+
+## 2026-12-22 · U02 · Bound approval interaction + test-only sandbox (branch: sukant)
+
+**Status** — `locally tested` (no production files edited).
+
+**Files added (all inside `sukant/`)** — `console/intent.ts`, `console/ApprovalPanel.tsx`, `tests/U02.test.tsx`, `preview/vite.config.ts`, `preview/index.html`, `preview/main.tsx`.
+
+**Proposed reuse → production mapping** — `console/ApprovalPanel.tsx` and `console/intent.ts` will extend `viewr/src/components/RemediationWorkspace.tsx` and `viewr/src/lib/api.ts::approve` under Pushkar’s coordination. `preview/` is strictly a local dev/test sandbox and must not be shipped.
+
+**Verification** — Vitest `2 passed (2)`, `13 passed (13)` (exit `0`).
+
+**Next owner / item** — Sukant · U03 (Event reducer and live board).
