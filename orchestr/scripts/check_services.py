@@ -43,6 +43,12 @@ async def exercise():
             await execute_run(ctx, run.id)
             assert (await orchestrator.store.get(run.id)).history == stored.history
             assert not await orchestrator.store.list_runs("other")
+            competing = await orchestrator.store.get(run.id)
+            claims = await asyncio.gather(*(
+                orchestrator.store.claim_delivery(candidate, "pr", "conduit/test", False)
+                for candidate in (stored, competing)
+            ))
+            assert sorted(claims) == [False, True]
             scope = Scope(run_id=run.id, owner_id="test")
             journal = Journal()
             journal.enqueue(scope)
