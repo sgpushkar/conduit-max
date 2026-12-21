@@ -55,3 +55,56 @@ Test-Path .venv/Scripts/python.exe returned False. py -0p lists 3.13 and 3.10 on
 ```
 
 Expected all assertions passing and completed C1 inventory. Actual collection, passes, failures, skips and exit codes unavailable. All runtime cases untested. No reviewer sign-off or production coordination yet. Next owner Yash with Pushkar for reviewed pins and interpreter, then run the guide setup and these checks before Y02. No integration acceptance.
+
+## 2026-12-21 · Y01 · Independent runtime preflight · blocked
+
+Yash Desai · feat/yash-repository-analysis-security-scanner · 89a21c01745fbcfd42d3db4f311da8c93756f936 · contract 1.0.0. Reviewed the committed reader, tree.json, C1 demo, tests and eight local guides. No runtime defect established. No source, test, dependency or contract changes.
+
+From the repository root, py -0p listed only 3.13 and 3.10. py -3.13 -I -V and py -3.13 -I -m pip --version reported 3.13.3 and 25.0.1. Equivalent -3.10 commands reported 3.10.0 and 21.2.3 (below Python minimum). Python 3.13 imports venv and ensurepip successfully. Get-ChildItem -Path . -Filter pyvenv.cfg -Recurse -Force found no project environment. Test-Path yash/.venv/Scripts/python.exe and Test-Path yash/requirements-dev.txt both returned False. git check-ignore -v confirmed .venv site-packages, .pytest_cache and __pycache__ are excluded by existing rules.
+
+Proposed for review only: CPython 3.13.3, pydantic==2.12.5 and pytest==8.4.2. The backend lower bounds do not establish local pin approval. No additional direct dependency needed for Y01. Compatibility and pin sign-off absent from the checkout. No installation attempted.
+
+Static check from yash/ (exit 0). Four Python sources compiled, 14 JSON entries, 15 test functions and 51 expected parameterized cases. This count is not pytest collection.
+
+```powershell
+py -3.13 -I -S -c "import ast,json,math,pathlib; P=pathlib.Path; files=[*P('repository_analysis').glob('*.py'),*P('tests').glob('*.py')]; [compile(p.read_bytes(),str(p),'exec') for p in files]; print(len(files),len(json.loads(P('fixtures/tree.json').read_bytes()))); nodes=ast.parse(P('tests/test_y01.py').read_bytes()).body; n=next(len(t.value.keywords) for t in nodes if isinstance(t,ast.Assign) and t.targets[0].id=='LIMITS'); counts={t.name:math.prod(n if isinstance(d.args[1],ast.Name) and d.args[1].id=='LIMITS' else len(d.args[1].elts) for d in t.decorator_list) for t in nodes if isinstance(t,ast.FunctionDef) and t.name.startswith('test_')}; print(counts,len(counts),sum(counts.values()))"
+```
+
+The focused, full and C1 commands recorded above remain unexecuted. No exit codes or collection, pass, failure or skip counts. Runtime evidence pending for stable mixed Python/Node paths, duplicate names, zero outside reads through links, oversized files, count/depth/byte bounds, coverage gaps, sanitized errors, read-only behavior, identity, policy, expiry, cancellation and deadlines. C1 should inventory tree.json alone with no target work. Scanner diagnostics, line-level masking, rescan, C2–C4 and integrated regressions remain uninvoked at this stage. No acceptance sign-off. Resolve interpreter and dependency review with Pushkar before setup and runtime validation. Y02 remains pending.
+
+## 2026-12-21 · Y01 · Runtime validation · blocked on Windows symlink privilege
+
+Yash Desai · feat/yash-repository-analysis-security-scanner · 89a21c01745fbcfd42d3db4f311da8c93756f936 · contract 1.0.0. The user confirmed completed project review for CPython 3.13.3, Pydantic 2.12.5 and pytest 8.4.2 exclusively for independent Y01 work in yash/. This supersedes the pending dependency review above. Added requirements-dev.txt with the two approved package pins. No changes to the reader, demo, fixture, test suite or shared contracts.
+
+Commands from yash/ in PowerShell:
+
+```powershell
+py -3.13 -m venv .venv
+git check-ignore -v .venv/Scripts/python.exe
+.\.venv\Scripts\python.exe -I -m pip --isolated install --disable-pip-version-check --no-cache-dir --only-binary=:all: -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m pip list --disable-pip-version-check
+.\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe -m pytest tests/test_y01.py -v
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe -m repository_analysis.demo --scenario C1
+.\.venv\Scripts\python.exe -m pytest -v .venv/y01_extra_checks.py
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+Initial sandbox attempts failed at ensurepip and proxy access (exit 1). Authorized retries succeeded (exit 0). Verified isolated CPython 3.13.3, system site packages disabled, pip 25.0.1, pydantic 2.12.5, pytest 8.4.2. Installed dependencies include pydantic-core 2.41.5, annotated-types 0.8.0, typing-extensions 4.16.0, typing-inspection 0.4.5, colorama 0.4.6, iniconfig 2.3.1, packaging 26.4, pluggy 1.7.0 and Pygments 2.21.0. pip check passed twice (exit 0). Git ignores the environment and caches.
+
+Expected 51 passes. Sandbox focused run collected 51 with 23 passes and 28 temporary fixture access errors (WinError 5, exit 1). With permitted temporary access, focused run collected 51, 49 passed and 2 failed in 0.54 s. Full suite and final rerun each reported 49 passed, 2 failed, 0 skipped, 0 errors (0.40 s and 0.41 s). All three returned exit 1. Same cases across runs.
+
+Both test_outside_link variants failed at tests/test_y01.py:107 before inventory ran. Windows refused file and directory symlink creation (WinError 1314). No reader defect demonstrated. No skips, relaxed assertions or machine policy changes. Four supplementary diagnostics in the ignored local environment passed in 0.22 s (exit 0). A real Windows junction, a hard link and simulated file and directory symlink metadata yielded incomplete coverage with no opens or bytes read. These local diagnostics are outside the committed suite and do not satisfy the two real symlink cases.
+
+Passed Y01 checks include mixed Python/Node inventory, duplicate names, ordering, exclusions, oversized entries, byte/count/depth limits, invalid inputs, missing and unreadable entries, sanitized output, read-only behavior, no execution, identity, policy, expiry, cancellation and deadlines. C1 exited 0 with run-a, schema 1.0.0, completed snapshot coverage 1/1, tree.json 515 bytes matching disk, no gaps, errors, truncation or target work. C1 inventories the JSON file itself. Mixed-tree behavior is tested separately. No scanner, rescan, C2–C4 or production integration claims.
+
+Independent acceptance remains blocked. Rerun both suites in the approved environment with permission to create real Windows symlinks. Require both outside-link assertions and the entire suite to pass before Y02. No Y02 work started.
+
+## 2026-12-22 · Y01 · LOCALLY TESTED
+
+Yash Desai · feat/yash-repository-analysis-security-scanner · 89a21c0 · contract 1.0.0. Developer Mode enabled by the user resolved WinError 1314 (manual run 51 passed in 0.35 s). Both real outside-link tests now pass. This supersedes the prior blocker.
+
+From yash/, .\.venv\Scripts\python.exe -m pytest -q with PYTEST_ADDOPTS pointing --basetemp to a fresh directory under .venv collected 51, passed 51, failed 0, skipped 0 in 0.29 s (exit 0). The initial sandbox attempt hit WinError 5 on pytest temporary storage (exit 1). Authorized retry succeeded with unchanged tests. All 28 categories passed, including inventory and ordering, exclusions, resource boundaries, access errors, scope and path validation, deadlines, cancellation, coverage, privacy, read-only behavior and no execution.
+
+.\.venv\Scripts\python.exe -m repository_analysis.demo --scenario C1 completed (exit 0), tree.json 515 bytes, 1/1 covered, no gaps, errors, truncation or target work. Python 3.13.3, pydantic 2.12.5 and pytest 8.4.2 verified. Pins match requirements-dev.txt, pip check passed and environment and caches are ignored. Ready for independent review and Y02. No Y02 work or production integration performed.
