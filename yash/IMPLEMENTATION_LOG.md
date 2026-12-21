@@ -374,3 +374,9 @@ Yash Desai · feat/yash-repository-analysis-security-scanner · 23feca2 · contr
 - **Real-tool compatibility:** Recorded real-Semgrep JSON (`version`, `time`, `end`, `extra.metadata`, `paths.skipped`, `skipped_rules`, `errors`, unknown severity) adapted safely via `compatibility.adapt_real_semgrep_output`; live Semgrep/OSV/Gitleaks execution remains unverified.
 - **C2/C4 blockers:** C2 blocked on Soham (`read_only target-a`) + Pushkar broker; C4 blocked on Pushkar event-bus sequence reconciliation.
 - **Acceptance gates:** A–M satisfied within independent scope; Gate N (Pushkar review) `PENDING`. Next owner: **Pushkar** for label/contract review and Stages A–H production wiring.
+
+## 2026-12-22 · Y10 · Integrated validation & audit on main · LOCALLY TESTED
+
+Yash Desai · `main` · `1b849f4c263fe6fb28bb0819425f6cfbc09e983c` · contract 1.0.0. Revalidated 380-test baseline (`6.32 s`, exit 0), added `tests/test_y10.py` (`12 passed in 0.86 s`), combined `392 passed in 12.49 s`, `pip check` passed, C1 demo passed (`531` bytes, `1/1`). Created `yash/Y10_INTEGRATION_TEST_REPORT.md`.
+
+Audited merged production code (`team.py`, `reports.py`, `scanner.py`, `tester.py`, `schemas.py`): `Y01`/`Y02` (`run_inventory`) are **INTEGRATED** in `team.py` and consumed by Soham (`correlate`) and Sukant (`reports.py`); `Y03`–`Y07` scan/rescan/aggregation remain **NOT INTEGRATED** in `orchestr/app/`. Live `semgrep`, `gitleaks`, `orchestr/.venv`, and E2E smoke test are **BLOCKED** (tools/venv not installed). Logged 3 defects (`DEF-Y10-01` P1 unmasked/unknown-sev in `scanner.parse_semgrep`, `DEF-Y10-02` P1 legacy `verify_rescan`, `DEF-Y10-03` P2 silent inventory fallback in `team.py::analyze`). No production or teammate files modified.
