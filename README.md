@@ -1,12 +1,14 @@
 # CONDUIT
 **Find the Flaw. Prove the Fix.**
 
+See [team integration and test results](INTEGRATION_STATUS.md) for the workspace install, API changes and remaining release gates.
+
 ## Problem
 Scanners produce findings, not fixes, and AI-generated fixes are often accepted without anyone checking them. CONDUIT runs a vulnerable repository through four agents and only marks a patch verified when an independent review and isolated tests both back it up.
 
 ## Architecture
 ```
-GitHub repo -> Scanner -> Coder -> Reviewer -> Tester -> Verified patch
+Clone -> Inventory -> Scan -> Optional recorded inspection -> Patch -> Review -> Test -> Approval
 ```
 The Scanner must finish before the Coder starts, because the Coder needs the findings. Review and testing are separate stages over the same diff.
 
@@ -17,7 +19,7 @@ The Scanner must finish before the Coder starts, because the Coder needs the fin
 | Reviewer | Separate LLM call with findings + diff only. Can reject. |
 | Tester | Applies the diff and runs pytest or `npm test` in a Docker container with no network. If Docker is unavailable, nothing is executed and the check is `unavailable`. |
 
-States: `queued -> scanning -> patching -> reviewing -> testing -> completed`, with `failed` and `rejected` terminal. Illegal transitions raise errors. A run is `verified` only if the review approved it, at least one check passed, and none failed or were unavailable.
+The bounded LangGraph workflow requires an approved review, patch integrity, a clean security rescan and a passing supported test suite for verification. Skipped, failed or unavailable checks prevent verification.
 
 ## Implemented (v2)
 - GitHub OAuth, server-side: state check (single use), PKCE S256, token kept in server memory only, HTTP-only SameSite=Lax session cookie (Secure when `ENV=production`), CSRF header on every state-changing call, sign-out, session expiry
@@ -25,11 +27,11 @@ States: `queued -> scanning -> patching -> reviewing -> testing -> completed`, w
 - States: `queued, cloning, scanning, patching, reviewing, testing, awaiting_approval, completed, rejected, failed, cancelled`
 - Bounded correction loop (`MAX_ATTEMPTS`, default 2): reviewer `changes_requested` or failing tests feed back to the Coder
 - Reviewer verdicts: `approved | changes_requested | rejected`
-- Manual approval (default): checks the base branch SHA is unchanged, re-clones, re-applies the patch, re-runs tests, pushes only a `conduit/*` branch, opens a PR. Refuses default/base branches
+- Manual approval binds the current attempt, base SHA and reviewed artifact digest. Remote delivery checks the branch and candidate before pushing.
 - Opt-in automation per run (`auto_pr`): only for verified runs, needs push permission, logged in the run policy, revocable. Never for failed/unverified patches
 - Demo mode (only when OAuth is not configured): bundled fixture repo, real pipeline, no GitHub operations, approve is refused (download the patch)
 - Frontend: landing scene, sign-in, repo and branch selection, live monitor, findings, diff, review, tests, approval panel, PR result
-- 20 backend tests (GitHub and LLM mocked)
+- Account-scoped report tabs, JSON export and optional selection of authorized target recordings
 
 ## GitHub setup and permissions
 Create an OAuth App, callback `http://localhost:8000/auth/github/callback`, and put the id/secret in `orchestr/.env`. Scopes requested: `repo` (clone private repos, push a branch, open PRs) and `read:user`. `repo` is broader than ideal; a GitHub App with per-repo contents + pull-requests write is the better production choice and is not implemented.
@@ -48,10 +50,10 @@ GitHub tokens are Fernet-encrypted before they enter a Redis job. Cancel works t
 Note: this uses Python equivalents (SQLAlchemy 2 + asyncpg + Alembic, arq) rather than Drizzle/BullMQ, which are Node libraries.
 
 ## Not implemented
-GitHub App installation flow, persistent storage (runs and sessions are in memory, single process), rate limiting, frontend automated tests, a separate security rescan check (the Tester runs the project's tests only), targeted regression test generation, per-run workspace resource quotas beyond Docker limits, branch-protection awareness.
+GitHub App installation flow, automatic recovery of interrupted delivery, live target enrollment and per-run workspace quotas beyond Docker limits.
 
 ## Structure
-`viewr/` frontend, `orchestr/` backend, this README.
+`viewr/` frontend and `orchestr/` backend share modules from `sukant/`, `pushkar/`, `yash/` and `soham/`. Keep these directories together.
 
 ## Prerequisites
 Python 3.11+, Node 18+, git, Docker (for sandboxed tests and optional Postgres/Redis). Optional but needed for real runs: Semgrep, Docker, an LLM API key.
@@ -83,7 +85,4 @@ Set `VITE_API_URL` if the backend isn't at `http://localhost:8000`.
 Start both servers, open the frontend, click Start demo mode (or sign in with GitHub), pick a repo, press Scan. In demo mode the run uses the fixture repo. If Semgrep is not installed the run fails at the scan step and says so; without an LLM key it fails at the Coder step.
 
 ## Security notes
-Repo content is treated as untrusted and wrapped in prompts as data. Tests run only in Docker with `--network none`, dropped capabilities, and memory/CPU/pid limits. Semgrep runs on the host as static analysis only. Git hooks are disabled for clones. Known gaps: no auth on the API, no rate limiting, in-memory storage, prompt injection is mitigated but not eliminated, and dependency-installing test suites will fail without network.
-
-## Future scope
-PR creation with least-privilege GitHub auth, persistence, streaming status, private repos, a fixtures mode.
+Treat repository content as untrusted. Keep `ALLOW_HOST_TESTS=false`. Docker test containers use `--network none`, dropped capabilities and resource limits. Semgrep runs on the worker host. Prompt injection remains a risk and tests requiring network installs may be unavailable. Keep the deployment agent separate from Docker permissions. Host proposals require independent review and have no execution route.
