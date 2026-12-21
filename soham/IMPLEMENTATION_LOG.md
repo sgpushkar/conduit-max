@@ -197,6 +197,26 @@ Before coding, log the inspected revision, current behavior, reused symbols, unc
 
 **Next step** — Optionally commit S07 on `feat/soham-infra-inspection` (explicit `soham/` paths only, excluding `.venv/`), then proceed to **S08 · Inspection graph port** (`soham/inspection/adapter.py`, `soham/inspection/followup.py`, `soham/tests/test_s08.py`) after user confirmation.
 
+## 2026-12-22 · S08 · Inspection graph port (written, awaiting local test run)
+
+**Status** — Written (awaiting local Python 3.11 pytest + `demo --scenario C2` execution by Soham; sandbox blocks `WindowsApps` Python).
+
+**Branch** — `feat/soham-infra-inspection` (S07 verified `72 passed in 0.67s`).
+
+**Files created / updated (strictly inside `soham/`)**
+- `soham/inspection/followup.py` — `FollowupBudget`, `BudgetDecision`, and `normalize_operation_key` enforcing normalized request deduplication and the shared remaining step/loop budget (capped at `12` steps and `3` loops). Counts invalid and duplicate attempts toward step budget; provides pure `filter_followups` for non-mutating analyzer suppression.
+- `soham/inspection/adapter.py` — thin `InspectionPortAdapter` returning Contract `1.0.0` `AgentOutput` records for `inspector` and `infra_analyzer` (zero `capabilities` on wire). Skips target work when `target_id` is absent; gates dispatch on cancellation, deadline, and budget; routes target execution through `AgentBroker`; surfaces disconnects/revocations/expired leases as explicit `unavailable`/`incomplete` coverage gaps with zero retries or fabricated observations. Pushkar retains LangGraph recursion and production wiring ownership.
+- `soham/inspection/demo.py` — added `--scenario C2` (`run_c2`) exercising enrolled `target-a`, `read_only`, zero code findings → 1 masked observation → disconnect past 60s TTL on follow-up → explicit gap and zero host/coder/delivery actions. Kept `C1` unchanged.
+- `soham/tests/test_s08.py` — tests covering C2, normalized duplicate suppression, invalid operation counting, 12-step / 3-loop exhaustion, code-only bypass with zero broker calls, duplicate pre-dispatch suppression, cancellation, and expired deadline.
+- `soham/inspection/__init__.py` — exported S08 symbols.
+
+**Verification status** — Pending Soham running locally from `soham/`:
+- `.\.venv\Scripts\python.exe -m inspection.demo --scenario C2`
+- `.\.venv\Scripts\python.exe -m pytest -q tests`
+- Expected: `demo --scenario C2` exits 0 with `observations_returned: 1`, `followup_status: "unavailable"`, `host_action_invoked: false`; all S01–S07 (72) + S08 tests pass.
+
+**Next step** — Append S08 test results here, then proceed to **S09 · Inert host advice** (`soham/inspection/proposals.py`, `soham/fixtures/labels.json`, `soham/tests/test_s09.py`).
+
 ## Recording future work
 
 Append dated entries with task ID, author, revision, files, contract version, setup changes and rationale. Include expected vs actual results, exact test commands, exit status, redacted evidence location, outstanding blockers and next owner. Label each entry planned, in progress, blocked, locally tested or integration accepted. Preserve superseded decisions and link corrective entries.

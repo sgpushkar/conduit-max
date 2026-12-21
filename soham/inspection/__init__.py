@@ -3,6 +3,7 @@
 No production code, backend imports, or host operations belong in this package.
 """
 
+from inspection.adapter import ADAPTER_VERSION, InspectionPortAdapter
 from inspection.analyzer import (
     ALL_DOMAINS,
     AffectedResource,
@@ -44,6 +45,13 @@ from inspection.enrollment import (
     LifecycleOutcome,
     TargetView,
     compute_install_proof,
+)
+from inspection.followup import (
+    DEFAULT_MAX_INSPECTION_LOOPS,
+    DEFAULT_MAX_INSPECTION_STEPS,
+    BudgetDecision,
+    FollowupBudget,
+    normalize_operation_key,
 )
 from inspection.executor import (
     COMMAND_SPECS,
@@ -122,6 +130,7 @@ from inspection.redactor import (
 )
 
 __all__ = [
+    "ADAPTER_VERSION",
     "ALL_DOMAINS",
     "AcceptedResult",
     "ActorContext",
@@ -136,6 +145,7 @@ __all__ = [
     "BrokerAuditRecord",
     "BrokerEnqueueOutcome",
     "BrokerResultOutcome",
+    "BudgetDecision",
     "COMMAND_SPECS",
     "Cancellation",
     "ClaimOutcome",
@@ -146,6 +156,8 @@ __all__ = [
     "Coverage",
     "DEFAULT_ENROLLMENT_TTL_SECONDS",
     "DEFAULT_HEARTBEAT_TTL_SECONDS",
+    "DEFAULT_MAX_INSPECTION_LOOPS",
+    "DEFAULT_MAX_INSPECTION_STEPS",
     "EgressCheckOutcome",
     "EnqueueLeaseOutcome",
     "EnrollmentAuditEvent",
@@ -160,8 +172,10 @@ __all__ = [
     "FindingConfidence",
     "FindingSeverity",
     "FindingStatus",
+    "FollowupBudget",
     "FollowupRequest",
     "HeartbeatOutcome",
+    "InspectionPortAdapter",
     "LeaseStatus",
     "LeaseStore",
     "LifecycleOutcome",
@@ -214,6 +228,7 @@ __all__ = [
     "load_linux_fixture",
     "load_targets_fixture",
     "minimize_fields",
+    "normalize_operation_key",
     "redact_and_minimize",
     "redact_error_message",
     "redact_text",
