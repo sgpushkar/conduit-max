@@ -1,0 +1,32 @@
+{
+  "paths": [
+    "demo/main.py",
+    "other/main.py",
+    "demo/example.env",
+    "demo/pyproject.toml",
+    "demo/fixture.lock",
+    "other/pyproject.toml",
+    "other/fixture.lock"
+  ],
+  "rules": ["demo.one", "demo.two", "synthetic-demo"],
+  "ruleset_id": "rules-a",
+  "ruleset_revision": "rev-1",
+  "advisory_revision": "fixture-1",
+  "c1": {
+    "run_id": "run-a",
+    "repo_id": "repo-a",
+    "ref": "refs/heads/main",
+    "base_sha": "fixture-a",
+    "target_id": null
+  },
+  "c3": {
+    "run_id": "run-a",
+    "repo_id": "repo-a",
+    "ref": "refs/heads/main",
+    "baseline_sha": "base-a",
+    "candidate_sha": "d1",
+    "required_providers": ["semgrep", "advisories"],
+    "missing_provider": "advisories"
+  },
+  "canary": "SYNTHETIC_CANARY_TOKEN_DO_NOT_EXPOSE"
+}

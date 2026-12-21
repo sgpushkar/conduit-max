@@ -292,3 +292,33 @@ Existing .venv, fresh --basetemp inside .venv via PYTEST_ADDOPTS. First 18 focus
 - .\.venv\Scripts\python.exe -m pip check — no broken requirements.
 
 Y07 handoff: retain scoped identity fields, ruleset and tool versions, advisory revisions, locations, coverage and omissions. Per-run IDs alone cannot establish cross-run equivalence. Pushkar must coordinate trusted input binding, shared Finding and EvidenceRef translation, authoritative execution metadata, conflict handling and legacy ScanResult mapping before production integration. These are local projections, not complete AgentOutput envelopes. Real-tool integration and production regression remain untested. Y07 not started.
+
+## 2026-12-22 · Y07 · Preservation record and locally tested — offline graph and rescan port
+
+Yash Desai · feat/yash-repository-analysis-security-scanner · 1af462b · contract 1.0.0. Clean baseline 326 passed in 8.96 s. Preserved all production files (`orchestr/app/agents/{scanner,tester}.py`, `orchestr/app/models/schemas.py`, `orchestr/app/services/orchestrator.py`) and Y01–Y06 modules untouched. No new dependencies added. Existing Python 3.13.3, Pydantic 2.12.5, and pytest 8.4.2.
+
+### Implemented interfaces and reuse
+
+Created `repository_analysis/adapter.py`, `repository_analysis/rescan.py`, `fixtures/rescan.json`, and `tests/test_y07.py`. Reused Y01 `snapshot.inventory`, Y02 `inventory.summarize`, Y03 `semgrep_adapter`, Y04 `dependencies`, Y05 `secrets_adapter`, and Y06 `normalize.aggregate` and `coverage.Check`.
+
+- **Inventory port (`adapter.run_inventory` / `InventoryPort`)**: Accepts `Request`, `Snapshot`, `ref`, `declarations`, `now`, `cancelled`, `attempt`, `target_id`. Returns `InventoryEnvelope` (local `AgentOutput` projection for `repo_analyzer`) preserving `run_id`, `request_id`, `repo_context`, `packages`, `coverage`, `warnings`, `errors`, and `execution`.
+- **Scan-result port (`adapter.process_scan_results` / `ScanPort`)**: Accepts `Request`, `Inventory`, `ContextResult`, Y03–Y05 `outputs`, `max_findings`, `now`, `attempt`, `artifact_digest`, `ruleset_id`, `advisory_revision`. Returns `ScanEnvelope` (local `AgentOutput` projection for `scanner`) with Y06 `Finding`s, masked `EvidenceRefProjection`s, `LegacyFindingProjection`, and `to_legacy_scan_result` (which never downcasts `incomplete` or `cancelled` to `ok`).
+- **Injectable bundle (`adapter.RepositoryAnalysisPorts`)**: Wraps `inventory_fn`, `scan_fn`, and `rescan_fn` (`invoke_inventory`, `invoke_scan`, `invoke_rescan`). Missing (`None`) required adapters return typed `unavailable` or `inconclusive` (`missing_adapter`) outputs without raising.
+- **Rescan port (`rescan.compare_scans` / `RescanPort`)**: Accepts `baseline: ScanSnapshot | None`, `candidate: ScanSnapshot | None`, `policy: RescanPolicy`, and `now`. Validates repository identity, expected snapshot relationship, cancellation/deadline/expiry, truncation, ruleset identity/revision, advisory revision/freshness, required/optional provider coverage, unsupported roots, and evidence references. Matches findings in two tiers: exact `(category, rule, file, line, package)` then 1-to-1 moved-line `(category, rule, file, package)` (ambiguous multi-line moves become `uncomparable` with `ambiguous_match`). Outputs `RescanResult` with `remaining_findings`, `newly_observed_findings`, `no_longer_observed_findings`, `uncomparable_findings`, `coverage_differences`, `comparison_limitations`, `warnings`, `errors`, and `comparison_status`. Issues no final patch verification verdict.
+
+### Test results and acceptance gates
+
+All commands from `yash/` exited 0 with zero failures or skips:
+
+- `.\.venv\Scripts\python.exe -m pytest tests/test_y07.py -q` — 21 passed in 1.80 s.
+- `.\.venv\Scripts\python.exe -m pytest -q` — 347 passed in 9.61 s (326 existing + 21 Y07).
+- `.\.venv\Scripts\python.exe -m repository_analysis.demo --scenario C1` — completed, `tree.json` 515 bytes, 1/1 covered.
+- `.\.venv\Scripts\python.exe -m pip check` — No broken requirements found.
+
+Gates A–L verified: remaining visible (A), new distinguishable (B), missing/failed/partial/truncated rescans cannot clear baseline findings (C), changed rules produce `inconclusive` (D), moved findings matched as `remaining` (`moved_line`) and never fixed (E), incompatible coverage produces `inconclusive` (F), separate package versions/roots stay distinct (G), `[masked]` evidence and canary exclusion survive (H), ports injectable with missing-adapter handling (I), C1 and C3 fixture scenarios verified (J), 326 regression tests intact (K), no verification decision issued (L).
+
+### Pushkar handoff and remaining limitations
+
+- **Production wiring pending**: Pushkar wires `RepositoryAnalysisPorts` into `orchestr/app/agents/repo_analyzer.py` (proposed), `orchestr/app/agents/scanner.py::scan`, and `orchestr/app/agents/tester.py::verify_rescan` / `run_tests`, translating `LegacyFindingProjection` / `LegacyScanResultProjection` at the boundary while keeping `orchestr/tests/test_improvements.py` green.
+- **Contract gaps**: Shared `AgentInput`/`AgentOutput` in `schemas.py` does not yet carry `ScanSnapshot` metadata (`ruleset_revision`, `advisory_revision`, `advisory_freshness`, `unsupported_roots`); `rescan.py` uses local projections until coordinated contract alignment.
+- **Independent scope only**: All Y07 tests use offline synthetic fixtures; no live Semgrep/OSV/Gitleaks, GitHub clones, or production orchestrator runs were executed. Y08 not started.
