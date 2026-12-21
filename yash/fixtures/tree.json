@@ -1,0 +1,16 @@
+{
+  "service/pyproject.toml": "[project]",
+  "service/src/main.py": "# SYNTHETIC_CANARY",
+  "service/src/index.txt": "python",
+  "web/package.json": "{}",
+  "web/src/index.txt": "node",
+  "empty": "",
+  "large": {"kind": "oversized", "bytes": 65},
+  "asset": {"kind": "binary"},
+  ".git/config": "metadata",
+  "vendor/lib": "vendor",
+  "web/node_modules/pkg/index.js": "dependency",
+  "linked/index.txt": {"kind": "outside_directory_link"},
+  "special": {"kind": "directory"},
+  "private": {"kind": "unapproved"}
+}

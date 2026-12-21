@@ -1,0 +1,14 @@
+{
+  "benign": {
+    "demo/example.env": "MODE=demo\nPORT=8000",
+    "demo/Dockerfile": "EXPOSE 8080",
+    "demo/compose.yaml": "{\"ports\":[8080,8000]}",
+    "demo/proxy.conf": "listen 8080;",
+    "demo/settings.json": "{\"debug\":false,\"port\":8000}"
+  },
+  "markers": {
+    "demo/example.env": "MODE=demo\nDEMO_VALUE=SYNTHETIC_CANARY",
+    "demo/settings.json": "{\"nested\":[{\"example\":\"SYNTHETIC_CANARY\"}]}"
+  },
+  "unsupported": {"demo/settings.yaml":"example: synthetic"}
+}
