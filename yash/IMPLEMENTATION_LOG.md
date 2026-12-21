@@ -252,3 +252,22 @@ Initial focused run 63 passed, one failed (exit 1). A malformed neighboring vers
 ### Handoff and limits
 
 Pushkar receives local evidence, source slots, revision, timestamp, provider and coverage records. Bind immutable source and provider provenance to the authorized request before integration. Agree freshness policy, reviewed format parsers, integrity checks, evidence references and future normalization and rescan mapping. No full AgentOutput or shared schema extension. Soham may consume approved declared package and manifest metadata only, never as runtime installation evidence. Sukant can replay exact, range, stale and unavailable separately. Broader Y02 discovery, real package resolution, real provider formats, integrated regression and production review remain untested. No live requests, scanning, target execution or remediation. Y05 depends on Y02 and needs separate authorization, fixture scope and safe configuration parser review where applicable. No Y05–Y08 work.
+
+## 2026-12-22 · Y05 · Preservation record · in progress
+
+Yash Desai · feat/yash-repository-analysis-security-scanner · a826c31 · contract 1.0.0. Clean baseline 270 passed in 4.88 s (exit 0). Reuse Y01 approved inventory and typed errors, Y02 context, duplicate-key and inventory checks and Y03 ScanCoverage following Y04 optional-provider handling. Y02 recognizes Dockerfile, Compose and explicit proxy declarations. Bind additional fictional environment and JSON references to approved Y01 paths. No approved YAML dependency. Use normalized Compose metadata, flag raw YAML unsupported. Add repository_analysis/{secrets_adapter,config_checks}.py, fixtures/{secrets,configurations}.json and tests/test_y05.py. Keep recorded provider and declared intent separate. No production scanner edits.
+
+## 2026-12-22 · Y05 · Locally tested — synthetic offline scope
+
+Yash Desai · a826c31 · feat/yash-repository-analysis-security-scanner · contract 1.0.0. Created repository_analysis/secrets_adapter.py, repository_analysis/config_checks.py, fixtures/secrets.json, fixtures/configurations.json and tests/test_y05.py. Modified only this log. Existing Python 3.13.3, Pydantic 2.12.5 and pytest 8.4.2 preserved.
+
+evaluate accepts paired Y01/Y02 records, request, fixed time, recorded Gitleaks projection and inert configuration examples. Only allowlisted fictional rules and demo paths retain positive line locations. Fixed local severity and confidence labels are separate. Exact duplicate evidence within a source collapses deterministically. Raw fields and diagnostics are discarded. Configuration markers produce masked locations. Supported examples cover environment assignments, Dockerfile EXPOSE, proxy listen, single-line JSON and pre-projected Compose ports. Outputs describe declarations only. Unknown directives, malformed metadata and unavailable providers retain visible limitations. No environment files, external scanners, package installation, network, target execution or production edits.
+
+From yash/ with fresh ignored pytest temporary fixtures via PYTEST_ADDOPTS=--basetemp=.venv/y05-check-<GUID>. First 31 focused cases passed. Review tightened configuration path checks, raw Compose handling and JSON constants. Final commands all exited 0:
+
+- .\.venv\Scripts\python.exe -m pytest tests/test_y05.py -q — 34 passed in 0.73 s.
+- .\.venv\Scripts\python.exe -m pytest -q — 304 passed in 5.89 s, including all previous 270. No failures or skips.
+- .\.venv\Scripts\python.exe -m repository_analysis.demo --scenario C1 — completed 515 bytes, 1/1, zero gaps or errors, 0.56 s.
+- .\.venv\Scripts\python.exe -m pip check — No broken requirements found, 1.10 s.
+
+All seven local gates passed. Synthetic markers absent from returned fields, JSON and captured logs. Masked locations retained. Benign inputs recognized, unknown directives qualified, unavailable provider gap visible, prior suite intact and dependencies unchanged. No raw YAML support pending parser approval. Real Gitleaks compatibility, trusted resolver binding, non-fixture parsing, shared evidence mapping and application regression remain untested. Pushkar coordinates production review. Local Y06 fixture work can follow review and authorization. No Y06 work performed.
