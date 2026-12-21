@@ -1,0 +1,158 @@
+{
+  "fixture_version": "1.0.0",
+  "synthetic": true,
+  "source_note": "Independent positive, negative, ambiguous/unsupported, and negative-verification fixture labels for S09 and Sukant/U08 evaluation handoff.",
+  "denominators": {
+    "positive": 6,
+    "negative": 6,
+    "ambiguous_unsupported": 4,
+    "negative_verification": 2,
+    "total": 18
+  },
+  "positive": [
+    {
+      "id": "lbl-pos-net",
+      "domain": "network_ports",
+      "label": "positive",
+      "expected_status": "confirmed",
+      "expected_rule": "NET-WILDCARD-EXPOSED-001",
+      "description": "Undeclared wildcard listener on port 6379 with host firewall accept policy."
+    },
+    {
+      "id": "lbl-pos-svc",
+      "domain": "os_services",
+      "label": "positive",
+      "expected_status": "confirmed",
+      "expected_rule": "OS-SERVICE-ROOT-UNHARDENED-001",
+      "description": "Service running as root with NoNewPrivileges=no and ProtectSystem=no."
+    },
+    {
+      "id": "lbl-pos-proxy-tls",
+      "domain": "reverse_proxy",
+      "label": "positive",
+      "expected_status": "confirmed",
+      "expected_rule": "PROXY-WEAK-TLS-001",
+      "description": "Deprecated TLSv1.0 enabled in complete reverse-proxy config."
+    },
+    {
+      "id": "lbl-pos-proxy-int",
+      "domain": "reverse_proxy",
+      "label": "positive",
+      "expected_status": "confirmed",
+      "expected_rule": "PROXY-INTERNAL-ROUTE-001",
+      "description": "Internal metrics route exposed in complete reverse-proxy config."
+    },
+    {
+      "id": "lbl-pos-dns",
+      "domain": "dns_domain",
+      "label": "positive",
+      "expected_status": "confirmed",
+      "expected_rule": "DNS-UNEXPECTED-ANSWER-001",
+      "description": "Observed DNS A answer differs from declared expected answer."
+    },
+    {
+      "id": "lbl-pos-ctr",
+      "domain": "containers",
+      "label": "positive",
+      "expected_status": "confirmed",
+      "expected_rule": "CTR-PRIVILEGED-001",
+      "description": "Privileged container with SYS_ADMIN and docker.sock mount target."
+    }
+  ],
+  "negative": [
+    {
+      "id": "lbl-neg-net",
+      "domain": "network_ports",
+      "label": "negative",
+      "expected_status": "observed",
+      "description": "Intended internal loopback listener matching declared_ports."
+    },
+    {
+      "id": "lbl-neg-svc",
+      "domain": "os_services",
+      "label": "negative",
+      "expected_status": "none",
+      "description": "Unprivileged service account with NoNewPrivileges=yes and ProtectSystem=strict."
+    },
+    {
+      "id": "lbl-neg-proxy",
+      "domain": "reverse_proxy",
+      "label": "negative",
+      "expected_status": "none",
+      "description": "Complete proxy config with TLSv1.2/TLSv1.3 and public routes only."
+    },
+    {
+      "id": "lbl-neg-rl",
+      "domain": "rate_limiting",
+      "label": "negative",
+      "expected_status": "none",
+      "description": "Route-scoped rate limit covering declared sensitive endpoints."
+    },
+    {
+      "id": "lbl-neg-dns",
+      "domain": "dns_domain",
+      "label": "negative",
+      "expected_status": "none",
+      "description": "DNS answer matches declared intent with signed DNSSEC status."
+    },
+    {
+      "id": "lbl-neg-ctr",
+      "domain": "containers",
+      "label": "negative",
+      "expected_status": "none",
+      "description": "Non-root unprivileged container with loopback-only published port."
+    }
+  ],
+  "ambiguous_unsupported": [
+    {
+      "id": "lbl-amb-fw",
+      "domain": "network_ports",
+      "label": "ambiguous",
+      "expected_status": "suspected",
+      "expected_coverage": "unavailable",
+      "description": "Wildcard listener on undeclared port while host firewall ruleset is unavailable."
+    },
+    {
+      "id": "lbl-amb-proxy",
+      "domain": "reverse_proxy",
+      "label": "ambiguous",
+      "expected_status": "suspected",
+      "expected_coverage": "incomplete",
+      "description": "Reverse-proxy config contains unresolved include directives."
+    },
+    {
+      "id": "lbl-amb-rl",
+      "domain": "rate_limiting",
+      "label": "ambiguous",
+      "expected_status": "suspected",
+      "description": "No proxy rate-limit directives observed on auth route; app/WAF limits unverified."
+    },
+    {
+      "id": "lbl-amb-ctr",
+      "domain": "containers",
+      "label": "unsupported",
+      "expected_status": "unavailable",
+      "expected_coverage": "unavailable",
+      "description": "Restricted container inventory provider absent; zero containers invented."
+    }
+  ],
+  "negative_verification": [
+    {
+      "id": "lbl-nver-export",
+      "domain": "reverse_proxy",
+      "label": "negative_verification",
+      "expected_proposal_status": "proposed",
+      "expected_applied": false,
+      "expected_fixed_verified": false,
+      "description": "Exporting inert host remediation advice never marks a host fix applied or fixed_verified."
+    },
+    {
+      "id": "lbl-nver-missing-rollback",
+      "domain": "network_ports",
+      "label": "negative_verification",
+      "expected_export": "blocked",
+      "expected_error_code": "missing_rollback",
+      "description": "Host proposal without rollback steps must be blocked from export."
+    }
+  ]
+}

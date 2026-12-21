@@ -1,0 +1,262 @@
+{
+  "fixture_version": "1.0.0",
+  "synthetic": true,
+  "fixed_clock_utc": "2026-12-22T00:00:00Z",
+  "targets": [
+    {
+      "target_id": "target-a",
+      "owner_id": "owner-a",
+      "host_label": "synthetic-web-01",
+      "environment_type": "fixture",
+      "enrollment_status": "enrolled",
+      "consent_active": true,
+      "consent_expires_at": "2026-12-22T01:00:00Z",
+      "policy_revision": 1,
+      "scope": {
+        "domains": [
+          "os_services",
+          "network_ports",
+          "reverse_proxy",
+          "rate_limiting",
+          "dns_domain",
+          "containers"
+        ],
+        "allowed_domains": [
+          "app.example.test"
+        ],
+        "allowed_ports": [
+          80,
+          443,
+          8000
+        ],
+        "allowed_config_paths": [
+          "/etc/nginx/sites-enabled/app.conf"
+        ],
+        "mode": "read_only"
+      },
+      "allowed_fields": {
+        "os_services": [
+          "os_id",
+          "version_id",
+          "kernel_release",
+          "architecture",
+          "unit",
+          "active_state",
+          "sub_state",
+          "user",
+          "group",
+          "no_new_privileges",
+          "protect_system"
+        ],
+        "network_ports": [
+          "name",
+          "family",
+          "address_class",
+          "scope",
+          "state",
+          "protocol",
+          "bind_address",
+          "bind_class",
+          "port",
+          "owner_name",
+          "backend",
+          "default_inbound_policy",
+          "rules_summary"
+        ],
+        "reverse_proxy": [
+          "software",
+          "config_path",
+          "routes",
+          "tls_protocols",
+          "forwarded_headers",
+          "includes_complete"
+        ],
+        "rate_limiting": [
+          "component",
+          "config_path",
+          "zones",
+          "route_limits",
+          "scope"
+        ],
+        "dns_domain": [
+          "domain",
+          "record_type",
+          "answers",
+          "ttl",
+          "dnssec_status"
+        ],
+        "containers": [
+          "container_id",
+          "image_ref",
+          "state",
+          "user",
+          "privileged",
+          "cap_add",
+          "published_ports",
+          "mount_targets",
+          "security_opt",
+          "network_mode"
+        ]
+      },
+      "capabilities": [
+        "os_inventory",
+        "service_metadata",
+        "network_interfaces",
+        "listening_sockets",
+        "firewall_summary",
+        "proxy_config_read",
+        "rate_limit_read",
+        "dns_query_scoped",
+        "container_inventory_read"
+      ],
+      "heartbeat_ttl_seconds": 60,
+      "last_seen_at": "2026-12-21T23:59:30Z",
+      "guest_or_demo": false
+    },
+    {
+      "target_id": "target-b",
+      "owner_id": "owner-b",
+      "host_label": "synthetic-api-02",
+      "environment_type": "fixture",
+      "enrollment_status": "enrolled",
+      "consent_active": true,
+      "consent_expires_at": "2026-12-22T01:00:00Z",
+      "policy_revision": 2,
+      "scope": {
+        "domains": [
+          "os_services"
+        ],
+        "allowed_domains": [],
+        "allowed_ports": [],
+        "allowed_config_paths": [],
+        "mode": "read_only"
+      },
+      "allowed_fields": {
+        "os_services": [
+          "os_id",
+          "version_id",
+          "architecture"
+        ]
+      },
+      "capabilities": [
+        "os_inventory"
+      ],
+      "heartbeat_ttl_seconds": 60,
+      "last_seen_at": "2026-12-21T23:59:45Z",
+      "guest_or_demo": false
+    },
+    {
+      "target_id": "target-empty",
+      "owner_id": "owner-a",
+      "host_label": "synthetic-denied-03",
+      "environment_type": "fixture",
+      "enrollment_status": "enrolled",
+      "consent_active": true,
+      "consent_expires_at": "2026-12-22T01:00:00Z",
+      "policy_revision": 1,
+      "scope": {
+        "domains": [],
+        "allowed_domains": [],
+        "allowed_ports": [],
+        "allowed_config_paths": [],
+        "mode": "read_only"
+      },
+      "allowed_fields": {},
+      "capabilities": [],
+      "heartbeat_ttl_seconds": 60,
+      "last_seen_at": "2026-12-21T23:59:50Z",
+      "guest_or_demo": false
+    },
+    {
+      "target_id": "target-offline",
+      "owner_id": "owner-a",
+      "host_label": "synthetic-offline-04",
+      "environment_type": "fixture",
+      "enrollment_status": "enrolled",
+      "consent_active": true,
+      "consent_expires_at": "2026-12-22T01:00:00Z",
+      "policy_revision": 1,
+      "scope": {
+        "domains": [
+          "os_services"
+        ],
+        "allowed_domains": [],
+        "allowed_ports": [],
+        "allowed_config_paths": [],
+        "mode": "read_only"
+      },
+      "allowed_fields": {
+        "os_services": [
+          "os_id",
+          "version_id"
+        ]
+      },
+      "capabilities": [
+        "os_inventory"
+      ],
+      "heartbeat_ttl_seconds": 60,
+      "last_seen_at": "2026-12-21T23:55:00Z",
+      "guest_or_demo": false
+    },
+    {
+      "target_id": "target-revoked",
+      "owner_id": "owner-a",
+      "host_label": "synthetic-revoked-05",
+      "environment_type": "fixture",
+      "enrollment_status": "revoked",
+      "consent_active": false,
+      "consent_expires_at": "2026-12-22T01:00:00Z",
+      "policy_revision": 1,
+      "scope": {
+        "domains": [
+          "os_services"
+        ],
+        "allowed_domains": [],
+        "allowed_ports": [],
+        "allowed_config_paths": [],
+        "mode": "read_only"
+      },
+      "allowed_fields": {
+        "os_services": [
+          "os_id"
+        ]
+      },
+      "capabilities": [
+        "os_inventory"
+      ],
+      "heartbeat_ttl_seconds": 60,
+      "last_seen_at": "2026-12-21T23:59:55Z",
+      "revoked_at": "2026-12-21T23:58:00Z",
+      "guest_or_demo": false
+    },
+    {
+      "target_id": "target-pending",
+      "owner_id": "owner-a",
+      "host_label": "synthetic-pending-06",
+      "environment_type": "fixture",
+      "enrollment_status": "pending",
+      "consent_active": false,
+      "consent_expires_at": "2026-12-22T01:00:00Z",
+      "policy_revision": 1,
+      "scope": {
+        "domains": [
+          "os_services"
+        ],
+        "allowed_domains": [],
+        "allowed_ports": [],
+        "allowed_config_paths": [],
+        "mode": "read_only"
+      },
+      "allowed_fields": {
+        "os_services": [
+          "os_id"
+        ]
+      },
+      "capabilities": [
+        "os_inventory"
+      ],
+      "heartbeat_ttl_seconds": 60,
+      "guest_or_demo": false
+    }
+  ]
+}
