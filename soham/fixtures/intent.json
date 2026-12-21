@@ -1,0 +1,64 @@
+{
+  "fixture_version": "1.0.0",
+  "synthetic": true,
+  "source_note": "Synthetic RepoContext stand-ins for Yash's upstream repository declarations.",
+  "scenarios": {
+    "benign": {
+      "repo_context": {
+        "repo_id": "repo-benign",
+        "ref": "main",
+        "base_sha": "7777777777777777777777777777777777777777",
+        "languages": ["python"],
+        "frameworks": ["fastapi"],
+        "manifests": ["requirements.txt"],
+        "entry_points": ["app/main.py"],
+        "routes": ["/health", "/api/items"],
+        "declared_ports": [8000],
+        "configs": ["nginx.conf"],
+        "test_roots": ["tests"]
+      },
+      "expected_dns_answers": {
+        "app.example.test": ["93.184.216.34"]
+      },
+      "sensitive_routes": []
+    },
+    "ambiguous": {
+      "repo_context": {
+        "repo_id": "repo-ambiguous",
+        "ref": "main",
+        "base_sha": "8888888888888888888888888888888888888888",
+        "languages": ["python"],
+        "frameworks": ["fastapi"],
+        "manifests": ["requirements.txt"],
+        "entry_points": ["app/main.py"],
+        "routes": ["/auth/login", "/api/runs"],
+        "declared_ports": [8000],
+        "configs": ["nginx.conf"],
+        "test_roots": ["tests"]
+      },
+      "expected_dns_answers": {
+        "app.example.test": ["93.184.216.34"]
+      },
+      "sensitive_routes": ["/auth/login", "/api/runs"]
+    },
+    "risky_six_domain": {
+      "repo_context": {
+        "repo_id": "repo-risky",
+        "ref": "main",
+        "base_sha": "9999999999999999999999999999999999999999",
+        "languages": ["python"],
+        "frameworks": ["fastapi"],
+        "manifests": ["requirements.txt"],
+        "entry_points": ["app/main.py"],
+        "routes": ["/auth/login", "/api/runs", "/internal/metrics"],
+        "declared_ports": [8000],
+        "configs": ["nginx.conf", "docker-compose.yml"],
+        "test_roots": ["tests"]
+      },
+      "expected_dns_answers": {
+        "app.example.test": ["93.184.216.34"]
+      },
+      "sensitive_routes": ["/auth/login", "/api/runs"]
+    }
+  }
+}

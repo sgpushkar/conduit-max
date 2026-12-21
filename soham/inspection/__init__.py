@@ -3,6 +3,18 @@
 No production code, backend imports, or host operations belong in this package.
 """
 
+from inspection.analyzer import (
+    ALL_DOMAINS,
+    AffectedResource,
+    AnalysisResult,
+    Finding,
+    FindingConfidence,
+    FindingSeverity,
+    FindingStatus,
+    FollowupRequest,
+    analyze_infrastructure,
+    load_intent_fixture,
+)
 from inspection.broker import (
     AcceptedResult,
     AgentBroker,
@@ -110,12 +122,15 @@ from inspection.redactor import (
 )
 
 __all__ = [
+    "ALL_DOMAINS",
     "AcceptedResult",
     "ActorContext",
+    "AffectedResource",
     "AgentBroker",
     "AgentError",
     "AgentInput",
     "AgentOutput",
+    "AnalysisResult",
     "BackoffPolicy",
     "BoundedExecutor",
     "BrokerAuditRecord",
@@ -141,6 +156,11 @@ __all__ = [
     "ExecutionRequest",
     "ExecutionResult",
     "FakeClock",
+    "Finding",
+    "FindingConfidence",
+    "FindingSeverity",
+    "FindingStatus",
+    "FollowupRequest",
     "HeartbeatOutcome",
     "LeaseStatus",
     "LeaseStore",
@@ -166,6 +186,7 @@ __all__ = [
     "SCHEMA_VERSION",
     "TargetRecord",
     "TargetView",
+    "analyze_infrastructure",
     "authorize_target_request",
     "build_fake_transport",
     "build_fixed_argv",
@@ -189,6 +210,7 @@ __all__ = [
     "contains_secret",
     "dispatch_target_request",
     "drain_bounded_chunks",
+    "load_intent_fixture",
     "load_linux_fixture",
     "load_targets_fixture",
     "minimize_fields",

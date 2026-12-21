@@ -176,8 +176,26 @@ Before coding, log the inspected revision, current behavior, reused symbols, unc
 
 **Verification status** — Locally tested on 2026-12-22 by Soham from `soham/` using `.\.venv\Scripts\python.exe -m pytest -q tests` (Python 3.11):
 - Exit status `0`. **`68 passed in 0.76s`**.
+- S05 + S06 being committed and pushed to `origin/feat/soham-infra-inspection` (explicit `soham/` paths only, excluding `.venv/`).
 
-**Next step** — Optionally commit S05 + S06 on `feat/soham-infra-inspection` (explicit `soham/` paths only, excluding `.venv/`), then proceed to **S07 · Six-domain correlation** (`soham/inspection/analyzer.py`, `soham/fixtures/intent.json`, `soham/tests/test_s07.py`) after user confirmation.
+**Next step** — Proceed to **S07 · Six-domain correlation** (`soham/inspection/analyzer.py`, `soham/fixtures/intent.json`, `soham/tests/test_s07.py`) after user confirmation.
+
+## 2026-12-22 · S07 · Six-domain correlation (locally tested)
+
+**Status** — Locally tested (`72 passed in 0.67s` covering S01–S07).
+
+**Branch** — `feat/soham-infra-inspection` (S05 + S06 verified `68 passed in 0.76s` and being committed/pushed by Soham).
+
+**Files created / updated (strictly inside `soham/`)**
+- `soham/inspection/analyzer.py` — Contract `1.0.0` `AffectedResource`, `Finding` (validator rejects `suspected`/`confirmed` without `evidence_refs`), `FollowupRequest`, `AnalysisResult`, `analyze_infrastructure`, and `load_intent_fixture`. Deterministically correlates all six domains (`os_services`, `network_ports`, `reverse_proxy`, `rate_limiting`, `dns_domain`, `containers`) against declared `RepoContext` intent; ignores foreign target observations/evidence refs; preserves unavailable/incomplete coverage records; reports specific gaps and scoped deduplicated `inspection_requests[]`; scores `severity` and `confidence` independently; emits no `capabilities` field.
+- `soham/fixtures/intent.json` — synthetic `RepoContext` stand-in scenarios (`benign`, `ambiguous`, `risky_six_domain`) for Yash's upstream repository declarations (fixture-only; real compatibility test pending integration).
+- `soham/tests/test_s07.py` — tests covering mandatory evidence validator, benign fixture remaining `observed`, ambiguous fixture staying `observed`/`suspected` with unavailable coverage & gaps & follow-ups, risky six-domain fixture promoting only evidence-backed rules (`rate_limiting` staying `suspected`), foreign observation dropping, valid target-scoped `evidence_refs`, and independent severity/confidence pairs.
+- `soham/inspection/__init__.py` — exported S07 symbols.
+
+**Verification status** — Locally tested on 2026-12-22 by Soham from `soham/` using `.\.venv\Scripts\python.exe -m pytest -q tests` (Python 3.11):
+- Exit status `0`. **`72 passed in 0.67s`**.
+
+**Next step** — Optionally commit S07 on `feat/soham-infra-inspection` (explicit `soham/` paths only, excluding `.venv/`), then proceed to **S08 · Inspection graph port** (`soham/inspection/adapter.py`, `soham/inspection/followup.py`, `soham/tests/test_s08.py`) after user confirmation.
 
 ## Recording future work
 
