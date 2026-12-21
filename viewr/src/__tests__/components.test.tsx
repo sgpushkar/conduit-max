@@ -1,0 +1,165 @@
+import "@testing-library/jest-dom/vitest";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import PipelineBoard from "../components/PipelineBoard";
+import RemediationWorkspace from "../components/RemediationWorkspace";
+import RunHistoryPanel from "../components/RunHistoryPanel";
+import ScannerHero from "../components/ScannerHero";
+import { Run } from "../lib/api";
+
+afterEach(() => {
+  cleanup();
+});
+
+function makeRun(overrides: Partial<Run> = {}): Run {
+  return {
+    id: "run-12345678",
+    repo_url: "https://github.com/sgpushkar/Vulnerability-repo_test",
+    base_sha: "abc123456789",
+    attempts: 2,
+    files: ["server/app.js"],
+    demo: false,
+    policy: { auto_pr: false, actions: [] },
+    state: "awaiting_approval",
+    verified: true,
+    error: "",
+    pr_url: null,
+    history: [
+      { state: "queued", at: "2026-12-05T10:00:00Z", note: "" },
+      { state: "scanning", at: "2026-12-05T10:00:05Z", note: "" },
+      { state: "patching", at: "2026-12-05T10:00:10Z", note: "" },
+      { state: "reviewing", at: "2026-12-05T10:00:15Z", note: "" },
+      { state: "testing", at: "2026-12-05T10:00:20Z", note: "" },
+    ],
+    scan: {
+      status: "ok",
+      note: "",
+      findings: [
+        {
+          id: "F1",
+          rule: "javascript.express.security.audit.eval",
+          severity: "high",
+          file: "server/app.js",
+          line: 42,
+          message: "Avoid eval with user input",
+        },
+      ],
+    },
+    patch: {
+      status: "ok",
+      diff: "--- a/server/app.js\n+++ b/server/app.js\n@@ -42,1 +42,1 @@\n-eval(req.body.code)\n+JSON.parse(req.body.code)\n",
+      explanation: "Replaced eval with JSON.parse",
+      note: "",
+      changes: [
+        {
+          file: "server/app.js",
+          before: "eval(req.body.code)",
+          after: "JSON.parse(req.body.code)",
+        },
+      ],
+    },
+    patch_history: [
+      {
+        attempt: 1,
+        diff: "--- a/server/app.js\n+++ b/server/app.js\n@@ -42,1 +42,1 @@\n-eval(req.body.code)\n+// attempt 1\n",
+        explanation: "Initial draft",
+        files: ["server/app.js"],
+        review_verdict: "changes_requested",
+        review_summary: "Did not parse payload",
+      },
+      {
+        attempt: 2,
+        diff: "--- a/server/app.js\n+++ b/server/app.js\n@@ -42,1 +42,1 @@\n-eval(req.body.code)\n+JSON.parse(req.body.code)\n",
+        explanation: "Replaced eval with JSON.parse",
+        files: ["server/app.js"],
+        review_verdict: "approved",
+        review_summary: "Minimal fix verified",
+        tests_passed: true,
+      },
+    ],
+    review: {
+      status: "ok",
+      verdict: "approved",
+      approved: true,
+      issues: [],
+      summary: "Minimal fix verified",
+    },
+    tests: {
+      checks: [
+        { name: "security rescan", command: "semgrep scan", status: "passed", exit_code: 0, output: "1 resolved" },
+        { name: "npm test", command: "npm test --silent", status: "skipped", exit_code: 127, output: "Skipped" },
+      ],
+    },
+    ...overrides,
+  };
+}
+
+describe("CONDUIT viewr components", () => {
+  it("renders PipelineBoard live SSE badge for active run", () => {
+    const active = makeRun({ state: "patching", verified: false });
+    render(<PipelineBoard run={active} liveMode="sse" />);
+    expect(screen.getByText("LIVE SSE")).toBeInTheDocument();
+    expect(screen.getByText("Cancel")).toBeInTheDocument();
+    expect(screen.getByText("Scanner")).toBeInTheDocument();
+    expect(screen.getByText("Tester")).toBeInTheDocument();
+  });
+
+  it("switches between multi-attempt diffs and sandbox test checks in RemediationWorkspace", () => {
+    const run = makeRun();
+    render(
+      <RemediationWorkspace
+        run={run}
+        onRunUpdate={vi.fn()}
+        onReset={vi.fn()}
+      />
+    );
+
+    fireEvent.click(screen.getByText("Before / After"));
+    expect(screen.getByText(/Replaced eval with JSON\.parse/)).toBeInTheDocument();
+    expect(screen.getByText("Before (Original)")).toBeInTheDocument();
+    expect(screen.getByText("After (Coder Edit)")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText(/Attempt #1/));
+    expect(screen.getByText(/Initial draft/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByText("Sandbox Tests"));
+    expect(screen.getByText("security rescan")).toBeInTheDocument();
+    expect(screen.getByText("skipped")).toBeInTheDocument();
+  });
+
+  it("renders RunHistoryPanel and selects a clicked run", () => {
+    const r1 = makeRun({ id: "r1" });
+    const r2 = makeRun({ id: "r2", repo_url: "https://github.com/pallets/flask", state: "failed", verified: false });
+    const onSelect = vi.fn();
+
+    render(<RunHistoryPanel runs={[r1, r2]} activeRunId="r1" onSelectRun={onSelect} />);
+    expect(screen.getByText("Recent Remediation Runs (2)")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("pallets/flask"));
+    expect(onSelect).toHaveBeenCalledWith(r2);
+  });
+
+  it("submits generateRegressionTest option from ScannerHero", () => {
+    const onLaunch = vi.fn().mockResolvedValue(undefined);
+    render(
+      <ScannerHero
+        user={{ login: "analyst", csrf: "c", demo: false, has_token: false }}
+        onLaunch={onLaunch}
+        busy={false}
+        onOpenAuth={vi.fn()}
+      />
+    );
+
+    fireEvent.click(screen.getByText("Options & Credentials"));
+    const checkbox = screen.getByLabelText(/Generate Regression Test/i);
+    fireEvent.click(checkbox);
+    fireEvent.click(screen.getByRole("button", { name: /Launch Remediation/i }));
+
+    expect(onLaunch).toHaveBeenCalledWith(
+      "https://github.com/sgpushkar/Vulnerability-repo_test",
+      "main",
+      false,
+      undefined,
+      true
+    );
+  });
+});
