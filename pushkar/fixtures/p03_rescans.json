@@ -1,0 +1,8 @@
+[
+  {"case": "complete_zero", "exit": 0, "status": "completed", "remaining": [], "expected": "verified"},
+  {"case": "missing_executable", "exit": null, "status": "unavailable", "remaining": null, "expected": "unresolved"},
+  {"case": "partial", "exit": 0, "status": "incomplete", "remaining": [], "expected": "unresolved"},
+  {"case": "malformed", "exit": 0, "status": "failed", "remaining": null, "expected": "unresolved"},
+  {"case": "timeout", "exit": 124, "status": "failed", "remaining": null, "expected": "unresolved"},
+  {"case": "non_success_with_results", "exit": 2, "status": "completed", "remaining": [], "expected": "unresolved"}
+]

@@ -1,5 +1,19 @@
 # Pushkar · Implementation log
 
+## 2026-12-22 · P03 · Locally tested, Y03 compatibility pending
+
+Added `coordination/verdict.py`, `coordination/retries.py`, `fixtures/p03_rescans.json` and `tests/test_p03.py`. Updated the local guide, queue and README. No shared contract, dependency or production changes.
+
+From pushkar/ on Python 3.10.6, `..\orchestr\.venv\Scripts\python.exe -B -m pytest -q -p no:cacheprovider --tb=short tests/test_p03.py` returned 0 with 43 passes. Repeating with `tests` returned 0 with 112 passes. Negative tests blocked false passes on reverse failure, missing or reduced scan coverage, changed rule identity, duplicate evidence, empty suites and stale candidates. Retry cases covered restoration failure, terminal rejection, no progress, budget exhaustion and residual findings.
+
+The legacy production failures recorded in P01 remain unchanged. Actual Y03 results and live runner facts have not been validated. Review the execution mapping with Yash before integration. P04 is next for versioned state and redaction.
+
+## 2026-12-22 · P03 · In progress
+
+At `899d39e` with local P01–P02, reviewed `orchestr/app/agents/tester.py::run_tests`, `orchestr/app/services/orchestrator.py::compute_verdict` and `Orchestrator._execute`. A failed reverse check can become passed, a missing rescan can disappear, and generation retries can hit a forbidden transition. Reuse P01 Candidate, Check, Review and Coverage. Model the missing independent evidence gate in `coordination/verdict.py` and bounded attempt history in `coordination/retries.py`. The future adapter takes the actual test exits before legacy normalization and supplies retry decisions to graph edges. No production integration or change to ALLOWED.
+
+Yash’s remote branch currently contains Y01 only. Use synthetic normalized Y03 cases from `yash/TASK_BREAKDOWN.md` locally. Real scanner compatibility and reviewer sign-off remain open.
+
 ## 2026-12-22 · P02 · Locally tested, review pending
 
 Added `coordination/admission.py`, `coordination/workspace.py` and `tests/test_p02.py`. Updated the guide, README and queue. No dependencies or shared wire contracts changed.

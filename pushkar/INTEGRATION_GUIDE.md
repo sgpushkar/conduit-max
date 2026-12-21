@@ -31,6 +31,17 @@ From pushkar/ run `..\orchestr\.venv\Scripts\python.exe -B -m pytest -q tests/te
 * Supply Snapshot from trusted, bounded Git blob reads. Check actual file types, sizes and revision before materializing content. Only regular blob modes are accepted. The local guard rejects path aliases, unsafe names and over-budget inputs. It never opens files or creates mounts. The adapter must also handle secret filtering before export and verify the backing artifact.
 * Inject a trusted Runner that reports actual isolation capabilities, enforces Budget limits while executing a fixed suite and cleans up on cancellation. The model enforces deadlines and input limits. Real CPU, memory, PID and output enforcement require the future runner. Map missing isolation to not_performed and never retry on the host. Discard late results. Raw exit codes alone cannot verify a fix.
 
+## P03 independent verification and retry decisions
+
+From pushkar/ run `..\orchestr\.venv\Scripts\python.exe -B -m pytest -q -p no:cacheprovider --tb=short tests/test_p03.py`. No additional dependencies are needed.
+
+1. Build one immutable Requirements per repository finding and attempt from the trusted pinned base, reviewed candidate, expected file count, rule identity and applicable suite IDs. Reserve integrity and rescan. Use at least one behavioral suite. Keep the expected coverage independent of the scanner output.
+2. Feed evaluate the P01 Candidate and Results from the same attempt. The integrity execution records the actual reverse-check exit before legacy normalization. The rescan exit records the scanner process outcome. A successful process with remaining findings still fails the rescan check. Preserve exact candidate tree identifiers, suite counts, evidence times and IDs. Never infer missing facts from the legacy verified flag.
+3. Start History with the saved positive attempt limit for that finding. Record generation_failed or assessed once per attempt. A restore route requires comparing the independently pinned checkpoint tree with the restored tree via restored before another patch. Use remaining IDs only after a complete residual-only rescan failure. A suite retry currently requires an executed suite with an explicit failed check and exit 1. Other failure codes stop conservatively pending runner-specific mapping.
+4. The local awaiting_approval route is a single-finding simulation. Production must aggregate all required findings, recheck cancellation and authority, and require separate artifact-bound approval. No fixture can publish. The gate trusts the upstream adapter for tree measurement, versioned review, identity and timestamps.
+
+`fixtures/p03_rescans.json` contains synthetic normalized cases matching Yash’s Y03 task description. Repeat with actual Y03 outputs before integration. No scanner parser is duplicated here.
+
 ## Module boundary
 
 Accept an owner-bound RunCreate projection with a pinned repository, optional selected target and policy snapshot. Emit ordered transitions, independent agent outcomes, a per-finding decision ledger and a pause or terminal Run projection. Reject conflicting evidence IDs and unknown registry entries. Never treat a graph resume as consent.
