@@ -98,6 +98,12 @@ Map the broker to the future services/agent_broker.py and S08 inspector and anal
 
 The ceiling of 64 graph steps allows twelve four-node patch attempts plus setup, inspection and approval. Target selection is separately capped at twelve steps and three follow-up loops. Require real S08 compatibility, durable execution claims, disconnect and revocation tests before integration.
 
+## P11 inert advice and report assembly
+
+Run the P07 commands with tests/test_p11.py and tests. Attach report_port.export behind an explicitly versioned option in orchestr/app/api/runs.py::report after review. Preserve Orchestrator.report for existing clients. The loader must supply a consistent owner-scoped revision from P04–P10 with protected bytes opened only on the server. Recheck current session, target access and revision in authorize. Never source Records, confirmations of control connectivity or finding classifications from the browser.
+
+Map S09 confirmed findings to accepted P10 evidence. Validate host proposals before freezing the ordered P05 bundle and again for export. Keep host-only advice outside Delivery and agent execution. Only repository artifacts go through existing coder, reviewer and tester. Map JSON sections to U06 and use indented JSON for the independent Markdown export. Missing risk labels and incomplete host coverage remain visible. Production content negotiation, rich report UI, repository proposal mapping and real S09/U06 compatibility are pending.
+
 ## Module boundary
 
 Accept an owner-bound RunCreate projection with a pinned repository, optional selected target and policy snapshot. Emit ordered transitions, independent agent outcomes, a per-finding decision ledger and a pause or terminal Run projection. Reject conflicting evidence IDs and unknown registry entries. Never treat a graph resume as consent.

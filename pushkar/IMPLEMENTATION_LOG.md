@@ -1,5 +1,13 @@
 # Pushkar · Implementation log
 
+## 2026-12-22 · P11 · Locally tested, review pending
+
+Added coordination/{proposal_gate,report_port}.py and tests/test_p11.py. P07 commands with tests/test_p11.py and tests returned 20 focused and 313 cumulative passes. Host-only graph skipped patch and receipt. Mixed graph yielded one verified repository finding and one proposed host change. Checked evidence links, owner changes, digest drift, safety fields, rollback, missing proof, ordered history and export parity. No production exports or provider calls.
+
+## 2026-12-22 · P11 · In progress
+
+Reviewed orchestr/app/api/runs.py::report, Orchestrator.report, P04 display projections, P05 bundle_digest, P09 gates, P10 accepted evidence and contract 1.0.0. Preserve the legacy endpoint. Implement local inert proposal validation and read-only report assembly. S09 and U06 are absent on the fetched teammate branches. Use synthetic inputs with no provider or operation dispatch.
+
 ## 2026-12-22 · P10 · Locally tested, review pending
 
 Added coordination/{target_port,routing}.py and tests/test_p10.py and extended state, nodes and builder. Ran the P07 commands with tests/test_p10.py and tests. All 25 focused and 293 cumulative tests passed. C1 sent no operations. C2 retained an observation across a simulated disconnect. Tested duplicate requests, stale evidence, conflicting IDs, revocation, restart, substituted observations and mixed runs. No live broker or target used.
