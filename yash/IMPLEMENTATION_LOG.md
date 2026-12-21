@@ -322,3 +322,37 @@ Gates A–L verified: remaining visible (A), new distinguishable (B), missing/fa
 - **Production wiring pending**: Pushkar wires `RepositoryAnalysisPorts` into `orchestr/app/agents/repo_analyzer.py` (proposed), `orchestr/app/agents/scanner.py::scan`, and `orchestr/app/agents/tester.py::verify_rescan` / `run_tests`, translating `LegacyFindingProjection` / `LegacyScanResultProjection` at the boundary while keeping `orchestr/tests/test_improvements.py` green.
 - **Contract gaps**: Shared `AgentInput`/`AgentOutput` in `schemas.py` does not yet carry `ScanSnapshot` metadata (`ruleset_revision`, `advisory_revision`, `advisory_freshness`, `unsupported_roots`); `rescan.py` uses local projections until coordinated contract alignment.
 - **Independent scope only**: All Y07 tests use offline synthetic fixtures; no live Semgrep/OSV/Gitleaks, GitHub clones, or production orchestrator runs were executed. Y08 not started.
+
+## 2026-12-22 · Y08 · Evaluation handoff · LOCALLY TESTED
+
+Yash Desai · feat/yash-repository-analysis-security-scanner · 1e09bc7 · contract 1.0.0. Clean baseline 347 passed in 9.67 s. Created `fixtures/labels.json`, `tests/test_y08.py`, and `handoff.md`; updated `IMPLEMENTATION_LOG.md`. No production files or shared contracts modified. Existing Python 3.13.3, Pydantic 2.12.5, and pytest 8.4.2.
+
+### Evaluation outcomes and test results
+
+- `.\.venv\Scripts\python.exe -m pytest tests/test_y08.py -q` — 26 passed in 1.69 s (exit 0).
+- `.\.venv\Scripts\python.exe -m pytest -q` — 373 passed in 10.22 s (exit 0; 347 existing + 26 Y08; zero failures/skips).
+- `.\.venv\Scripts\python.exe -m repository_analysis.demo --scenario C1` — completed, `tree.json` 515 bytes, 1/1 covered (exit 0).
+- `.\.venv\Scripts\python.exe -m pip check` — No broken requirements found (exit 0).
+
+Evaluated 23 independent scenarios in `fixtures/labels.json`: 5 benign, 7 positive, 11 unsupported/incomplete. All 23 matched expected outcomes, finding counts, severity/confidence separation, `[masked]` evidence provenance, and explicit coverage gap reasons. Synthetic benign/positive classification: TP=7, FP=0, TN=5, FN=0 (precision 1.0, recall 1.0; unsupported/inconclusive kept separate; not real-world scanner accuracy). C1 and C3 verified at module boundary; C2 (Soham infra inspection) and C4 (Pushkar event reconciliation) remain blocked.
+
+### Acceptance gates and status
+
+- **Independent implementation:** `LOCALLY TESTED` (Gates A–K passed).
+- **Independent review (Gate L — Pushkar cross-check):** `PENDING` (awaiting Pushkar review).
+- **Production integration:** `PENDING` (blocked on coordinated wiring).
+
+### Unresolved requirements (out of independent scope)
+
+- Broader Y02 real-source metadata discovery.
+- Real Semgrep compatibility.
+- Real advisory provider compatibility.
+- Native dependency resolution limitations.
+- Raw YAML dependency approval.
+- Real Gitleaks compatibility.
+- Shared evidence translation.
+- `ScanSnapshot` contract alignment.
+- Pushkar-coordinated production wiring (`orchestr/app/agents/{repo_analyzer,scanner,tester}.py`, `orchestr/app/graph/nodes.py`).
+- End-to-end production regression testing (`orchestr/tests/test_improvements.py` and worker/memory modes).
+
+Next responsible owner: **Pushkar** for independent label cross-check (Gate L) and coordinated production wiring.
