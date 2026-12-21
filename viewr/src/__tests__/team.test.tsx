@@ -34,3 +34,10 @@ it("binds approval to the exact attempt on screen", async () => {
     attempt: 2, diff_hash: run.artifact_digest,
   });
 });
+
+it("never replays a denied approval or switches to a guest", async () => {
+  const request = vi.fn(async () => new Response(JSON.stringify({detail:"Denied"}), {status:403}));
+  vi.stubGlobal("fetch", request);
+  await expect(approve(run.id,"pr","conduit/test",undefined,undefined,run)).rejects.toThrow("Denied");
+  expect(request).toHaveBeenCalledTimes(1);
+});

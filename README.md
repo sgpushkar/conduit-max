@@ -3,6 +3,16 @@
 
 See [team integration and test results](INTEGRATION_STATUS.md) for the workspace install, API changes and remaining release gates.
 
+## Using the security console
+
+Start the API and Vite from the same checkout. Open the [local workspace](http://localhost:5173). Use `npm run dev -- --strictPort` in `viewr/` to catch a second server holding that port.
+
+- **Run workspace** opens the repository form. Expand **Deployment targets** to select an authorized recording for the repository. Signed-in owners can view their recordings through **Manage Targets**. Provisioning and revocation remain operator-managed.
+- Select a run to see the seven-agent pipeline or the pipeline map. These views use run snapshots. The map uses Sukant's scene adapter with a reduced-motion fallback.
+- After a run finishes or reaches approval, open **Evidence**, **Inspection**, **Verification** or **View security reports**. Inspection displays recorded evidence summaries. Host proposals are manual only. The existing diff and test tabs remain below these controls.
+- The approval panel binds a decision to the current attempt, base commit and artifact. A rejected approval requires a fresh decision. The local and discard actions do not publish.
+- **Evaluation dashboard** shows labeled synthetic benchmark datasets from `sukant/fixtures/outcomes.json`. These scores do not measure your current repository.
+
 ## Problem
 Scanners produce findings, not fixes, and AI-generated fixes are often accepted without anyone checking them. CONDUIT runs a vulnerable repository through four agents and only marks a patch verified when an independent review and isolated tests both back it up.
 

@@ -1,4 +1,8 @@
 import { useEffect, useRef, useState } from "react";
+import EvaluationDashboard from "../../sukant/console/EvaluationDashboard";
+import type { EvaluationDataset } from "../../sukant/console/metrics";
+import outcomes from "../../sukant/fixtures/outcomes.json";
+import "./console.css";
 import Navbar from "./components/Navbar";
 import TokenModal from "./components/TokenModal";
 import ScannerHero from "./components/ScannerHero";
@@ -18,11 +22,16 @@ import {
   getRun,
   listRuns,
   subscribeRunEvents,
+  session,
   TERMINAL,
   API,
 } from "./lib/api";
 
+const datasets = Object.values(outcomes.datasets) as EvaluationDataset[];
+
 export default function App() {
+  const [evaluation, setEvaluation] = useState(false);
+  const [dataset, setDataset] = useState(datasets[0]);
   const [user, setUser] = useState<Me | null | undefined>(undefined);
   const [config, setConfig] = useState({ github_configured: false, pat_supported: true, server_token_configured: false });
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
@@ -35,9 +44,10 @@ export default function App() {
   const pollTimer = useRef<number>();
 
   const refreshHistory = async () => {
+    const guard = session.beginRequest(null);
     try {
       const rows = await listRuns(15);
-      setRecentRuns(rows);
+      session.applyIfCurrent(guard, () => setRecentRuns(rows));
     } catch {
       // ignore if not signed in yet
     }
@@ -47,7 +57,11 @@ export default function App() {
     setRecentRuns((prev) => [run, ...prev.filter((r) => r.id !== run.id)].slice(0, 15));
   };
 
+  const initializing = useRef(false);
   const initUser = async () => {
+    if (initializing.current) return;
+    initializing.current = true;
+    setUser(undefined);
     setActiveRun(null);
     setRecentRuns([]);
     try {
@@ -64,6 +78,8 @@ export default function App() {
         setUser(null);
         setGlobalError(`Unable to reach CONDUIT backend at ${API}. Ensure orchestr server is running.`);
       }
+    } finally {
+      initializing.current = false;
     }
   };
 
@@ -100,22 +116,23 @@ export default function App() {
       return;
     }
 
+    const guard = session.beginRequest(null);
     let closed = false;
     const reconcile = async () => {
       try {
         const latest = await getRun(activeRun.id);
-        if (closed) return;
+        if (closed || !session.isCurrentRequest(guard)) return;
         setActiveRun(latest);
         upsertRecentRun(latest);
       } catch {
-        if (closed) return;
+        if (closed || !session.isCurrentRequest(guard)) return;
         setActiveRun(null);
         setRecentRuns([]);
         setGlobalError("Run unavailable. Refresh your session and check access.");
       }
     };
     const startPolling = () => {
-      if (closed) return;
+      if (closed || !session.isCurrentRequest(guard)) return;
       setLiveMode("poll");
       window.clearInterval(pollTimer.current);
       pollTimer.current = window.setInterval(reconcile, 1500);
@@ -126,7 +143,7 @@ export default function App() {
     const unsub = subscribeRunEvents(
       activeRun.id,
       (latest) => {
-        if (closed) return;
+        if (closed || !session.isCurrentRequest(guard)) return;
         setActiveRun(latest);
         upsertRecentRun(latest);
       },
@@ -154,9 +171,14 @@ export default function App() {
       // If a custom token was entered in this run, authenticate session first
       if (patToken) {
         const u = await tokenLogin(patToken);
+        setActiveRun(null);
+        setRecentRuns([]);
         setUser(u);
+        await refreshHistory();
       }
+      const launchGuard = session.beginRequest(null);
       const newRun = await createRun(repoUrl, branch || null, autoPr, generateRegressionTest, targetId);
+      if (!session.isCurrentRequest(launchGuard)) return;
       setActiveRun(newRun);
       upsertRecentRun(newRun);
     } catch (err) {
@@ -166,6 +188,13 @@ export default function App() {
     }
   };
 
+  const currentSession = session.beginRequest(null);
+  const updateRun = (updated: Run) => {
+    session.applyIfCurrent(currentSession, () => {
+      setActiveRun(current => current?.id === updated.id ? updated : current);
+      upsertRecentRun(updated);
+    });
+  };
   return (
     <div className="app-root">
       <Navbar
@@ -181,7 +210,18 @@ export default function App() {
           </div>
         )}
 
-        <ScannerHero
+        <nav className="console-switch" aria-label="Security console">
+          <button aria-pressed={!evaluation} onClick={() => setEvaluation(false)}>Run workspace</button>
+          <button aria-pressed={evaluation} onClick={() => setEvaluation(true)}>Evaluation dashboard</button>
+        </nav>
+        {evaluation && <div className="console-stack">
+          <p>Benchmark fixtures only. These scores describe labeled examples, not your repository or live runs.</p>
+          <EvaluationDashboard dataset={dataset} datasets={datasets}
+            onSelectDataset={id => setDataset(datasets.find(d => d.id === id) ?? datasets[0])} />
+        </div>}
+        <div hidden={evaluation}>
+        <div className="console-stack">
+        <ScannerHero key={user?.user_id}
           user={user}
           onLaunch={handleLaunch}
           busy={busy}
@@ -197,23 +237,17 @@ export default function App() {
 
         {activeRun && (
           <div style={{ display: "flex", flexDirection: "column", gap: 32 }}>
-            <PipelineBoard
+            <PipelineBoard key={activeRun.id}
               run={activeRun}
               liveMode={liveMode}
-              onRunUpdate={(updated) => {
-                setActiveRun(updated);
-                upsertRecentRun(updated);
-              }}
+              onRunUpdate={updateRun}
             />
             {user?.user_id && (TERMINAL.includes(activeRun.state) || activeRun.state === "awaiting_approval") &&
               <RunReports key={JSON.stringify([user.user_id, activeRun.id, activeRun.state, activeRun.attempts])}
                 run={activeRun} owner={user.user_id} />}
-            <RemediationWorkspace
+            <RemediationWorkspace key={activeRun.id}
               run={activeRun}
-              onRunUpdate={(updated) => {
-                setActiveRun(updated);
-                upsertRecentRun(updated);
-              }}
+              onRunUpdate={updateRun}
               onReset={() => setActiveRun(null)}
               onOpenAuth={() => setIsAuthModalOpen(true)}
             />
@@ -221,6 +255,8 @@ export default function App() {
         )}
 
         <ArchitecturePrinciples />
+        </div>
+        </div>
       </main>
 
       <TokenModal

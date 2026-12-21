@@ -28,13 +28,12 @@ export default function Navbar({ user, onOpenAuth, onUserUpdate }: NavbarProps) 
           <Shield size={14} />
         </div>
         <div className="brand-title">CONDUIT</div>
-        <span className="brand-badge">v2.4</span>
+        <span className="brand-badge">Security console</span>
       </div>
 
       <div className="nav-center">
-        <div className="status-pill" title="Gemini & Semgrep SAST ready">
-          <span className="status-dot"></span>
-          <span>Ready</span>
+        <div className="status-pill" title="Current session">
+          <span>{user?.has_token ? "GitHub connected" : user?.demo ? "Demo session" : user ? "Guest session" : "Signed out"}</span>
         </div>
       </div>
 

@@ -9,17 +9,11 @@ import {
   GitPullRequest,
   Terminal,
   ExternalLink,
-  Loader2,
   RefreshCw,
   AlertTriangle,
-  Lock,
-  HardDrive,
-  GitBranch,
-  CheckCircle2,
-  Folder,
-  Github,
 } from "lucide-react";
-import { Run, approve, reject, getRun } from "../lib/api";
+import ApprovalPanel from "../../../sukant/console/ApprovalPanel";
+import { Run, approve, getRun } from "../lib/api";
 
 interface RemediationWorkspaceProps {
   run: Run;
@@ -32,12 +26,8 @@ export default function RemediationWorkspace({ run, onRunUpdate, onReset, onOpen
   const [activeTab, setActiveTab] = useState<"findings" | "diff" | "review" | "tests">("findings");
   const [copiedDiff, setCopiedDiff] = useState(false);
   const [copiedPath, setCopiedPath] = useState(false);
-  const [branch, setBranch] = useState(run.branch || `conduit/fix-${run.id.slice(0, 8)}`);
   const [commitMsg, setCommitMsg] = useState("fix: automated security remediation by CONDUIT");
   const [patToken, setPatToken] = useState("");
-  const [approving, setApproving] = useState(false);
-  const [actionError, setActionError] = useState("");
-  const [showPrOptions, setShowPrOptions] = useState(false);
   const [selectedAttempt, setSelectedAttempt] = useState<number | null>(null);
   const [diffView, setDiffView] = useState<"split" | "unified">("split");
 
@@ -57,8 +47,8 @@ export default function RemediationWorkspace({ run, onRunUpdate, onReset, onOpen
   const isTerminal = ["completed", "failed", "rejected", "cancelled"].includes(run.state);
 
   const handleCopyDiff = () => {
-    if (!run.patch?.diff) return;
-    navigator.clipboard.writeText(run.patch.diff);
+    if (!displayedDiff) return;
+    navigator.clipboard.writeText(displayedDiff);
     setCopiedDiff(true);
     setTimeout(() => setCopiedDiff(false), 2000);
   };
@@ -71,40 +61,21 @@ export default function RemediationWorkspace({ run, onRunUpdate, onReset, onOpen
   };
 
   const handleDownloadPatch = () => {
-    if (!run.patch?.diff) return;
-    const blob = new Blob([run.patch.diff], { type: "text/x-diff;charset=utf-8" });
+    if (!displayedDiff) return;
+    const blob = new Blob([displayedDiff], { type: "text/x-diff;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `conduit-${run.id.slice(0, 8)}.patch`;
+    link.download = `conduit-${run.id.slice(0, 8)}-attempt-${attempt}.patch`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
   };
 
-  const handleAction = async (action: "pr" | "branch" | "local" | "discard") => {
-    setApproving(true);
-    setActionError("");
-    try {
-      if (action === "discard") {
-        await reject(run.id);
-      } else {
-        await approve(run.id, action, branch, commitMsg, patToken.trim() || undefined, run);
-      }
-      const refreshed = await getRun(run.id);
-      onRunUpdate(refreshed);
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : `Failed to execute ${action} action`;
-      setActionError(msg);
-      if (msg.toLowerCase().includes("token")) {
-        setShowPrOptions(true);
-      }
-    } finally {
-      setApproving(false);
-    }
-  };
-
+  const refresh = async () => onRunUpdate(await getRun(run.id));
+  const attempt = activeAttemptRecord?.attempt ?? run.attempts;
+  const deliverable = !!run.artifact_digest && run.verified && !run.policy.delivery_intent;
   return (
     <section className="results-card" id="remediation-workspace">
       {/* VERDICT BANNER */}
@@ -133,7 +104,7 @@ export default function RemediationWorkspace({ run, onRunUpdate, onReset, onOpen
                       ? "Pipeline Run Failed"
                       : run.state === "completed"
                         ? "Pipeline Run Completed"
-                        : "Remediation in Progress"}
+                        : run.state === "cancelled" ? "Run cancelled" : "Remediation in Progress"}
             </h3>
             <p className="verdict-subtitle">
               {run.pr_url ? (
@@ -186,192 +157,49 @@ export default function RemediationWorkspace({ run, onRunUpdate, onReset, onOpen
         </div>
       </div>
 
-      {actionError && (
-        <div className="alert-error" role="alert">
-          <AlertTriangle size={15} />
-          <span>{actionError}</span>
-        </div>
-      )}
-
-      {/* "READY TO PUSH?" INTERACTIVE DECISION CARD */}
-      {isAwaitingApproval && !run.pr_url && (
-        <div className="approval-panel" id="panel-push-decision" style={{ gap: 16 }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-              <CheckCircle2 size={16} color="var(--emerald)" />
-              <h4 style={{ fontSize: "15px", fontWeight: 600 }}>Ready to Push Changes?</h4>
-            </div>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "12px", color: "var(--fg-muted)" }}>
-              <span>Branch:</span>
-              <code style={{ color: "var(--accent)", background: "rgba(255, 255, 255, 0.05)", padding: "2px 7px", borderRadius: 4 }}>
-                {run.branch || branch}
-              </code>
-              {run.commit_sha && (
-                <code style={{ color: "var(--fg-dim)", background: "rgba(255, 255, 255, 0.03)", padding: "2px 6px", borderRadius: 4 }}>
-                  {run.commit_sha.slice(0, 7)}
-                </code>
-              )}
-            </div>
+      {isAwaitingApproval && !run.pr_url && <div className="console-stack" style={{padding:16}}>
+        {run.local_path && <div>
+          <code>{run.local_path}</code>{" "}
+          <button type="button" className="btn-secondary" onClick={handleCopyPath}>
+            <Copy size={12} /> {copiedPath ? "Copied" : "Copy Path"}
+          </button>
+        </div>}
+        {!deliverable && <p role="alert">Delivery unavailable. Check the current artifact and any pending delivery before retrying.</p>}
+        <details className="scope-options">
+          <summary>Delivery credentials and commit message</summary>
+          <div style={{display:"grid",gap:12,padding:12}}>
+            <label>Commit message <input className="input-field" value={commitMsg}
+              onChange={e => setCommitMsg(e.target.value)} /></label>
+            <label>Optional GitHub token <input className="input-field" type="password" autoComplete="off"
+              value={patToken} onChange={e => setPatToken(e.target.value)} /></label>
+            {onOpenAuth && <button type="button" className="btn-secondary" onClick={onOpenAuth}>Connect GitHub</button>}
           </div>
-
-          {/* Local Workspace Path on Disk */}
-          {run.local_path && (
-            <div
-              style={{
-                background: "rgba(0, 0, 0, 0.35)",
-                border: "1px solid var(--border-subtle)",
-                borderRadius: 8,
-                padding: "10px 14px",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "space-between",
-                gap: 12,
-              }}
-            >
-              <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
-                <Folder size={14} color="var(--emerald)" style={{ flexShrink: 0 }} />
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: "11px", color: "var(--fg-dim)" }}>Cloned Workspace on Disk:</div>
-                  <div style={{ fontSize: "12px", fontFamily: "var(--font-mono)", color: "var(--fg-main)", textOverflow: "ellipsis", overflow: "hidden", whiteSpace: "nowrap" }}>
-                    {run.local_path}
-                  </div>
-                </div>
-              </div>
-              <button
-                type="button"
-                className="btn-secondary"
-                onClick={handleCopyPath}
-                style={{ fontSize: "11px", padding: "4px 8px", gap: 4, flexShrink: 0 }}
-              >
-                <Copy size={11} />
-                <span>{copiedPath ? "Copied" : "Copy Path"}</span>
-              </button>
-            </div>
-          )}
-
-          {/* Interactive Decision Actions */}
-          <div style={{ display: "flex", flexDirection: "column", gap: 12, paddingTop: 4 }}>
-            <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-              {/* Option 1: Push & Open PR */}
-              <button
-                id="btn-confirm-approve"
-                className="btn-primary"
-                disabled={approving}
-                onClick={() => handleAction("pr")}
-              >
-                {approving ? <Loader2 size={14} className="spin" /> : <GitPullRequest size={14} />}
-                <span>Push & Open PR</span>
-              </button>
-
-              {/* Option 2: Push Branch Only */}
-              <button
-                id="btn-push-branch-only"
-                className="btn-secondary"
-                disabled={approving}
-                onClick={() => handleAction("branch")}
-              >
-                <GitBranch size={13} />
-                <span>Push Branch Only</span>
-              </button>
-
-              {/* Option 3: Keep Local Only */}
-              <button
-                id="btn-keep-local"
-                className="btn-secondary"
-                disabled={approving}
-                onClick={() => handleAction("local")}
-              >
-                <HardDrive size={13} color="var(--emerald)" />
-                <span>Keep Local Only</span>
-              </button>
-
-              {/* Option 4: Discard Changes */}
-              <button
-                id="btn-reject-patch"
-                className="btn-danger"
-                disabled={approving}
-                onClick={() => handleAction("discard")}
-              >
-                <XCircle size={13} />
-                <span>Discard</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setShowPrOptions(!showPrOptions)}
-                style={{ color: "var(--accent)", fontSize: "12px", marginLeft: "auto", textDecoration: "underline" }}
-              >
-                {showPrOptions ? "Hide PR Details" : "Edit PR Branch & Title"}
-              </button>
-            </div>
-
-            {/* Expandable PR Options */}
-            {showPrOptions && (
-              <div style={{ background: "rgba(255, 255, 255, 0.02)", border: "1px solid var(--border-subtle)", borderRadius: 10, padding: 14, display: "flex", flexDirection: "column", gap: 12 }}>
-                <div className="approval-grid">
-                  <div className="input-group">
-                    <label className="input-label" htmlFor="input-pr-branch">
-                      <span>Remediation Branch</span>
-                    </label>
-                    <input
-                      id="input-pr-branch"
-                      className="text-input"
-                      value={branch}
-                      onChange={(e) => setBranch(e.target.value)}
-                      disabled={approving}
-                    />
-                  </div>
-
-                  <div className="input-group">
-                    <label className="input-label" htmlFor="input-pr-title">
-                      <span>Commit & PR Title</span>
-                    </label>
-                    <input
-                      id="input-pr-title"
-                      className="text-input"
-                      value={commitMsg}
-                      onChange={(e) => setCommitMsg(e.target.value)}
-                      disabled={approving}
-                    />
-                  </div>
-                </div>
-
-                {!run.policy.actions.some((a) => a.includes("token")) && (
-                  <div className="input-group">
-                    <label className="input-label" htmlFor="input-approval-pat">
-                      <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
-                        <Lock size={12} color="var(--accent)" />
-                        <span>GitHub Token (Required if pushing without session login)</span>
-                      </span>
-                      {onOpenAuth ? (
-                        <button
-                          type="button"
-                          onClick={onOpenAuth}
-                          style={{ color: "var(--accent)", fontSize: "11px", display: "inline-flex", alignItems: "center", gap: 4 }}
-                        >
-                          <Github size={11} />
-                          <span>Continue with GitHub</span>
-                        </button>
-                      ) : (
-                        <span style={{ fontSize: "11px", color: "var(--fg-dim)" }}>repo scope required</span>
-                      )}
-                    </label>
-                    <input
-                      id="input-approval-pat"
-                      type="password"
-                      className="text-input"
-                      placeholder="ghp_... (used only for this push)"
-                      value={patToken}
-                      onChange={(e) => setPatToken(e.target.value)}
-                      disabled={approving}
-                    />
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
+        </details>
+        <ApprovalPanel disabled={!deliverable || attempt !== run.attempts}
+          candidate={{runId:run.id, attempt, currentAttempt:run.attempts, baseSha:run.base_sha,
+            artifactDigest:attempt === run.attempts ? run.artifact_digest ?? "" : "",
+            defaultBranch:run.branch || "conduit/fix-" + run.id.slice(0,8),
+            schemaVersion:run.artifact_digest ? "1.0.0" : null, isLegacy:!run.artifact_digest,
+            targetRequired:!!run.target_id, targetActive:!!run.target_id && !!run.infrastructure,
+            hasRequiredProof:deliverable && !run.demo,
+            reviewVerdict:run.review?.verdict === "approved" ? "approved" : null}}
+          onRefresh={refresh}
+          onSubmitIntent={async payload => {
+            if (!deliverable || attempt !== run.attempts || payload.diff_hash !== run.artifact_digest ||
+                payload.commit_sha !== run.base_sha) {
+              return {status:"conflict",code:"stale",message:"Refresh the candidate before confirming."};
+            }
+            try {
+              const response = await approve(run.id, payload.action, payload.branch, commitMsg,
+                patToken.trim() || undefined, run);
+              setPatToken("");
+              await refresh();
+              return {status:"accepted", branch:response.branch, pr_url:response.pr_url};
+            } catch (error) {
+              return {status:"conflict",code:"delivery",message:error instanceof Error ? error.message : "Check delivery status."};
+            }
+          }} />
+      </div>}
 
       {/* DASHBOARD TABS */}
       <div className="dashboard-tabs">
@@ -543,11 +371,7 @@ export default function RemediationWorkspace({ run, onRunUpdate, onReset, onOpen
               <div className="diff-header">
                 <span>{displayedFiles.join(", ")}</span>
                 <button
-                  onClick={() => {
-                    navigator.clipboard.writeText(displayedDiff);
-                    setCopiedDiff(true);
-                    setTimeout(() => setCopiedDiff(false), 2000);
-                  }}
+                  onClick={handleCopyDiff}
                   style={{ color: "var(--fg-muted)", display: "inline-flex", alignItems: "center", gap: 4, fontSize: "12px" }}
                 >
                   <Copy size={12} />

@@ -1,3 +1,4 @@
+import { evaluateCsrfRecovery, SessionStateManager } from "../../../sukant/console/session";
 import type { ReportBundle } from "../../../sukant/console/contracts";
 import type { DeploymentTarget } from "../../../sukant/console/TargetSelector";
 
@@ -53,6 +54,8 @@ export interface PatchAttempt {
 export interface Run {
   artifact_digest?: string | null;
   target_id?: string | null;
+  ref?: string | null;
+  infrastructure?: { coverage?: {status:string}[] } | null;
   inventory?: { status: string; languages?: string[]; manifest_count?: number };
   id: string;
   repo_url: string;
@@ -66,7 +69,7 @@ export interface Run {
   commit_sha?: string | null;
   demo: boolean;
   generate_regression_test?: boolean;
-  policy: { auto_pr: boolean; actions: string[]; branch_protected?: boolean };
+  policy: { delivery_intent?: unknown; auto_pr: boolean; actions: string[]; branch_protected?: boolean };
   state: State;
   verified: boolean;
   error: string;
@@ -113,7 +116,7 @@ export interface Repo {
   local_path?: string;
 }
 
-let csrf = "";
+export const session = new SessionStateManager<Run>();
 
 const f = async <T,>(path: string, init: RequestInit = {}): Promise<T> => {
   const doFetch = (token: string) =>
@@ -127,24 +130,23 @@ const f = async <T,>(path: string, init: RequestInit = {}): Promise<T> => {
       },
     });
 
-  let r = await doFetch(csrf);
-  // Auto-recover if CSRF token expired or is empty
-  if (r.status === 403 && init.method === "POST") {
-    try {
-      const u = await fetch(`${API}/api/me`, { credentials: "include" });
-      if (u.ok) {
-        const data = await u.json();
-        csrf = data.csrf;
-      } else {
-        const g = await fetch(`${API}/auth/guest`, { method: "POST", credentials: "include" });
-        if (g.ok) {
-          const gData = await g.json();
-          csrf = gData.csrf;
-        }
+  const token = session.beginRequest(null);
+  const { user, csrfToken } = session.getSnapshot();
+  const r = await doFetch(csrfToken);
+  const recovery = evaluateCsrfRecovery({
+    status:r.status, method:init.method ?? "GET",
+    isApprovalAction:/\/(approve|approval|reject|pull-request)$/.test(path),
+    hasActiveSession:!!user, isGuestSession:!user?.has_token || user.demo,
+  });
+  if (recovery.action === "refresh_and_retry_once" && session.isCurrentRequest(token)) {
+    const response = await fetch(`${API}/api/me`, {credentials:"include"});
+    if (response.ok) {
+      const fresh: Me = await response.json();
+      if (session.isCurrentRequest(token) && user?.user_id && fresh.user_id === user.user_id &&
+          fresh.csrf && fresh.csrf !== csrfToken) {
+        session.setIdentity(fresh);
+        return j<T>(await doFetch(fresh.csrf));
       }
-      r = await doFetch(csrf);
-    } catch {
-      // Pass original response if recovery fails
     }
   }
   return j<T>(r);
@@ -157,25 +159,31 @@ export const authConfig = () =>
   f<{ github_configured: boolean; pat_supported: boolean; direct_scan: boolean; demo_available: boolean; server_token_configured?: boolean }>("/api/auth-config");
 
 export const me = async () => {
+  const guard = session.beginRequest(null);
   const m = await f<Me>("/api/me");
-  csrf = m.csrf;
+  if (!session.isCurrentRequest(guard)) throw new Error("Session changed");
+  session.setIdentity(m);
   return m;
 };
 
 export const guestLogin = async () => {
   const m = await post<Me>("/auth/guest");
-  csrf = m.csrf;
+  session.setIdentity(m);
   return m;
 };
 
 export const tokenLogin = async (token: string) => {
   const m = await post<Me>("/auth/token", { token });
-  csrf = m.csrf;
+  session.setIdentity(m);
   return m;
 };
 
 export const demoLogin = () => post<Me>("/auth/demo");
-export const logout = () => post<{ ok: boolean }>("/auth/logout");
+export const logout = async () => {
+  const result = await post<{ ok: boolean }>("/auth/logout");
+  session.logout();
+  return result;
+};
 
 export const repos = (q = "") => f<Repo[]>(`/api/repositories?q=${encodeURIComponent(q)}`);
 export const branches = (full: string) => f<string[]>(`/api/repositories/${full}/branches`);
@@ -189,15 +197,7 @@ export const createRun = async (
   generate_regression_test = false,
   target_id?: string
 ) => {
-  if (!csrf) {
-    try {
-      const u = await me();
-      csrf = u.csrf;
-    } catch {
-      const g = await guestLogin();
-      csrf = g.csrf;
-    }
-  }
+  if (!session.getSnapshot().csrfToken) await me();
   return post<Run>("/api/runs", { repo_url, ref, auto_pr, generate_regression_test, target_id });
 };
 

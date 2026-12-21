@@ -36,6 +36,7 @@ export interface EvidencePanelProps {
   proposals: Proposal[];
   reviews: Review[];
   attempts?: PatchAttempt[];
+  authorizeExport?: () => Promise<boolean>;
   initialAttemptDigest?: string;
   onCopyProposal?: (payload: ExportPayload, serialized: string) => Promise<void> | void;
   onDownloadProposal?: (payload: ExportPayload, filename: string, serialized: string) => void;
@@ -117,6 +118,7 @@ export default function EvidencePanel({
   proposals,
   reviews,
   attempts,
+  authorizeExport,
   initialAttemptDigest,
   onCopyProposal,
   onDownloadProposal,
@@ -170,7 +172,19 @@ export default function EvidencePanel({
     (p) => p.kind === "host_instruction" && p.artifact_digest === displayedAttempt.artifact_digest
   );
 
+  const allowExport = async () => {
+    if (!authorizeExport) return true;
+    try {
+      if (await authorizeExport()) return true;
+    } catch {
+      // A failed check must leave the clipboard and filesystem untouched.
+    }
+    setExportStatus("Export blocked. Refresh the report and check your session.");
+    return false;
+  };
+
   const handleCopy = async (kind: "repo_patch" | "host_instruction") => {
+    if (authorizeExport && !(await allowExport())) return;
     const payload = buildAttemptExportPayload({
       schemaVersion,
       runId,
@@ -190,7 +204,8 @@ export default function EvidencePanel({
     );
   };
 
-  const handleDownload = (kind: "repo_patch" | "host_instruction") => {
+  const handleDownload = async (kind: "repo_patch" | "host_instruction") => {
+    if (authorizeExport && !(await allowExport())) return;
     const payload = buildAttemptExportPayload({
       schemaVersion,
       runId,
@@ -258,35 +273,35 @@ export default function EvidencePanel({
         >
           <div>
             <dt style={{ color: "#94a3b8", fontSize: 11 }}>Languages</dt>
-            <dd style={{ margin: "2px 0 0" }}>{repoContext.languages.join(", ") || "none"}</dd>
+            <dd style={{ margin: "2px 0 0" }}>{repoContext.languages.join(", ") || "not reported"}</dd>
           </div>
           <div>
             <dt style={{ color: "#94a3b8", fontSize: 11 }}>Frameworks</dt>
-            <dd style={{ margin: "2px 0 0" }}>{repoContext.frameworks.join(", ") || "none"}</dd>
+            <dd style={{ margin: "2px 0 0" }}>{repoContext.frameworks.join(", ") || "not reported"}</dd>
           </div>
           <div>
             <dt style={{ color: "#94a3b8", fontSize: 11 }}>Manifests</dt>
-            <dd style={{ margin: "2px 0 0" }}><code>{repoContext.manifests.join(", ") || "none"}</code></dd>
+            <dd style={{ margin: "2px 0 0" }}><code>{repoContext.manifests.join(", ") || "not reported"}</code></dd>
           </div>
           <div>
             <dt style={{ color: "#94a3b8", fontSize: 11 }}>Entry Points</dt>
-            <dd style={{ margin: "2px 0 0" }}><code>{repoContext.entry_points.join(", ") || "none"}</code></dd>
+            <dd style={{ margin: "2px 0 0" }}><code>{repoContext.entry_points.join(", ") || "not reported"}</code></dd>
           </div>
           <div>
             <dt style={{ color: "#94a3b8", fontSize: 11 }}>Routes</dt>
-            <dd style={{ margin: "2px 0 0" }}><code>{repoContext.routes.join(", ") || "none"}</code></dd>
+            <dd style={{ margin: "2px 0 0" }}><code>{repoContext.routes.join(", ") || "not reported"}</code></dd>
           </div>
           <div>
             <dt style={{ color: "#94a3b8", fontSize: 11 }}>Declared Ports</dt>
-            <dd style={{ margin: "2px 0 0" }}><code>{repoContext.declared_ports.join(", ") || "none"}</code></dd>
+            <dd style={{ margin: "2px 0 0" }}><code>{repoContext.declared_ports.join(", ") || "not reported"}</code></dd>
           </div>
           <div>
             <dt style={{ color: "#94a3b8", fontSize: 11 }}>Configs</dt>
-            <dd style={{ margin: "2px 0 0" }}><code>{repoContext.configs.join(", ") || "none"}</code></dd>
+            <dd style={{ margin: "2px 0 0" }}><code>{repoContext.configs.join(", ") || "not reported"}</code></dd>
           </div>
           <div>
             <dt style={{ color: "#94a3b8", fontSize: 11 }}>Test Roots</dt>
-            <dd style={{ margin: "2px 0 0" }}><code>{repoContext.test_roots.join(", ") || "none"}</code></dd>
+            <dd style={{ margin: "2px 0 0" }}><code>{repoContext.test_roots.join(", ") || "not reported"}</code></dd>
           </div>
         </dl>
       </section>

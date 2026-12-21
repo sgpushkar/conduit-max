@@ -31,6 +31,7 @@ def check(folder):
     sid, session = new_session()
     session.user_id = "local"
     session.login = "fixture"
+    session.token = "local-fixture-only"
     run = asyncio.run(go(Fake(APPROVE, chk("passed"))))
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
@@ -65,7 +66,25 @@ def check(folder):
 
                 page.route("**/*", local)
                 page.goto(origin)
+                page.get_by_role("button", name="Evaluation dashboard").click()
+                page.get_by_test_id("eval-gate-banner").wait_for()
+                page.get_by_role("button", name="Run workspace").click()
+                page.get_by_text("Code only · Deployment targets", exact=True).click()
+                page.get_by_text("Manage Targets", exact=True).click()
+                page.get_by_text("Authorized Deployment Targets", exact=True).wait_for()
+                assert page.get_by_text("Register & Generate One-Use Setup Token").count() == 0
+                page.get_by_role("button", name="Close", exact=True).click()
                 page.get_by_text("a/b", exact=True).click()
+                page.get_by_label("Bound Delivery Approval").wait_for()
+                page.get_by_text("Pipeline map", exact=True).click()
+                page.get_by_test_id("scene-run-state").wait_for()
+                page.get_by_text("Agent pipeline", exact=True).click()
+                page.get_by_test_id("pipeline-state").wait_for()
+                for button, label in [("Evidence", "Evidence and Proposals Panel"),
+                                      ("Inspection", "Inspection Feed"),
+                                      ("Verification", "Verification Checks Table")]:
+                    page.get_by_role("button", name=button, exact=True).click()
+                    page.get_by_label(label, exact=True).wait_for()
                 page.get_by_text("View security reports", exact=True).click()
                 drawer = page.get_by_label("Reports and exports")
                 drawer.wait_for()
@@ -76,9 +95,22 @@ def check(folder):
                 result = json.loads(download.value.path().read_text(encoding="utf-8"))
                 assert result["run_id"] == run.id and "local_path" not in result
                 assert result["remediation"]["outcomes"][0]["status"] == "unresolved"
+                page.keyboard.press("Escape")
+                if drawer.is_visible():
+                    drawer.get_by_role("button", name="Close", exact=False).first.click()
+                approval = page.get_by_label("Bound Delivery Approval")
+                approval.get_by_role("radio", name="Keep Local Patch").check()
+                submit = approval.get_by_role("button", name="Confirm Keep Local Patch")
+                assert submit.is_disabled()
+                approval.get_by_role("checkbox").check()
+                with page.expect_response(lambda r: r.url.endswith("/approve")) as delivery:
+                    submit.click()
+                assert delivery.value.ok
+                assert delivery.value.request.post_data_json["attempt"] == run.attempts
+                approval.wait_for(state="hidden")
                 assert not errors
                 browser.close()
-                print("Browser passed history selection, report tabs and reauthorized JSON download")
+                print("Browser passed console navigation, recorded targets, local approval, reports and JSON download")
         finally:
             server.should_exit = True
             thread.join(timeout=10)

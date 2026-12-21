@@ -1,5 +1,9 @@
-import { Bug, Code2, ShieldAlert, Terminal, CheckCircle2, Loader2, Clock, Square } from "lucide-react";
-import { Run, State, TERMINAL, cancelRun } from "../lib/api";
+import { useState } from "react";
+import { Square } from "lucide-react";
+import PipelineStatus from "../../../sukant/console/PipelineStatus";
+import SceneAdapter from "../../../sukant/console/SceneAdapter";
+import { createInitialStreamState, reconcileFromSnapshot, AgentDisplayStatus } from "../../../sukant/console/events";
+import { Run, TERMINAL, cancelRun, getRun } from "../lib/api";
 
 interface PipelineBoardProps {
   run: Run;
@@ -7,79 +11,65 @@ interface PipelineBoardProps {
   onRunUpdate?: (run: Run) => void;
 }
 
-interface AgentCardConfig {
-  id: string;
-  step: string;
-  stateKey: State;
-  title: string;
-  role: string;
-  icon: typeof Bug;
-  desc: string;
+
+function result(status?:string): AgentDisplayStatus {
+  if (status === "ok" || status === "completed") return "completed";
+  if (status === "failed" || status === "unavailable" || status === "skipped") return status;
+  return status ? "incomplete" : "unvisited";
 }
 
-const AGENTS: AgentCardConfig[] = [
-  {
-    id: "scanner",
-    step: "01",
-    stateKey: "scanning",
-    title: "Scanner",
-    role: "Semgrep SAST",
-    icon: Bug,
-    desc: "Clones repository into isolated workspace and flags AST vulnerabilities.",
-  },
-  {
-    id: "coder",
-    step: "02",
-    stateKey: "patching",
-    title: "Coder",
-    role: "Gemini 3.5 Flash",
-    icon: Code2,
-    desc: "Synthesizes minimal surgical unified diff targeting findings and verifies git apply.",
-  },
-  {
-    id: "reviewer",
-    step: "03",
-    stateKey: "reviewing",
-    title: "Reviewer",
-    role: "Adversarial Audit",
-    icon: ShieldAlert,
-    desc: "Evaluates findings and diff with independent LLM pass to prevent regressions.",
-  },
-  {
-    id: "tester",
-    step: "04",
-    stateKey: "testing",
-    title: "Tester",
-    role: "Container Sandbox",
-    icon: Terminal,
-    desc: "Applies patch and runs test suite in network-isolated container.",
-  },
-];
+export function pipelineSnapshot(run:Run) {
+  const checks = run.tests?.checks ?? [];
+  const coverage = run.infrastructure?.coverage ?? [];
+  const agent = (status:AgentDisplayStatus, summary:string) => ({ status, summary });
+  const phase = (state:Run["state"], status:AgentDisplayStatus) =>
+    run.state === state ? "running" : status;
+  const checked = !run.tests ? "unvisited" : checks.some(c => c.status === "failed") ? "failed" :
+    run.verified ? "completed" : "incomplete";
+  return reconcileFromSnapshot(createInitialStreamState(run.id), {
+    run_id:run.id, state:run.state === "scanning" ? "scanning_app" : run.state,
+    last_seq:run.history.length,
+    agents:{
+      repo_analyzer: agent(result(run.inventory?.status), run.inventory?.languages?.join(", ") || "Repository inventory"),
+      scanner: agent(phase("scanning", result(run.scan?.status)), run.scan ? run.scan.findings.length + " findings" : "Application scan"),
+      inspector: agent(!run.target_id ? "skipped" : !run.infrastructure ? "unvisited" :
+        coverage.length && coverage.every(c=>c.status==="completed") ? "completed" : "incomplete",
+        run.target_id ? "Recorded coverage only" : "Code-only run"),
+      infra_analyzer: agent(!run.target_id ? "skipped" : run.infrastructure ? "completed" : "unvisited",
+        run.target_id ? "Recorded target analysis" : "Code-only run"),
+      coder: agent(phase("patching",result(run.patch?.status)), run.patch ? run.files.length + " files" : "Patch generation"),
+      reviewer: agent(phase("reviewing",result(run.review?.status)), run.review?.verdict ?? "Patch review"),
+      tester: agent(phase("testing",checked), checks.filter(c=>c.status==="passed").length + " of " + checks.length + " checks passed"),
+    }
+  });
+}
 
 export default function PipelineBoard({ run, liveMode = "idle", onRunUpdate }: PipelineBoardProps) {
   const isActive = !TERMINAL.includes(run.state) && run.state !== "awaiting_approval";
 
+  const [pending,setPending] = useState(false);
+  const [error,setError] = useState("");
+  const [scene,setScene] = useState(false);
+  const [webgl] = useState(() => typeof WebGLRenderingContext !== "undefined" && !!document.createElement("canvas").getContext("webgl"));
+  const stream = pipelineSnapshot(run);
+  if (liveMode !== "sse" || !isActive) stream.stream_health = "idle";
+  stream.cancellation_pending = pending && isActive;
   const handleCancel = async () => {
+    setPending(true);
+    setError("");
     try {
-      await cancelRun(run.id);
-      if (onRunUpdate) {
-        onRunUpdate({ ...run, state: "cancelled" });
+      const response = await cancelRun(run.id);
+      if (!response.cancelled) {
+        setPending(false);
+        setError("Cancellation was not accepted. Check the latest run state.");
       }
+      const updated = await getRun(run.id);
+      onRunUpdate?.(updated);
     } catch {
-      // ignore if already finished
+      setPending(false);
+      setError("Could not confirm cancellation. Check the latest run state.");
     }
   };
-  const getStatus = (stateKey: State) => {
-    const isCurrent = run.state === stateKey;
-    const isCompleted = run.history.some((h) => h.state === stateKey);
-    const isFailed = run.state === "failed" || run.state === "rejected";
-
-    if (isCurrent) return "running";
-    if (isCompleted) return "done";
-    if (isFailed && TERMINAL.includes(run.state)) return "waiting";
-    return "waiting";
-  };
-
   const formatRepoName = (url: string) => {
     return url.replace(/^https?:\/\/github\.com\//, "");
   };
@@ -99,113 +89,38 @@ export default function PipelineBoard({ run, liveMode = "idle", onRunUpdate }: P
           )}
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          {liveMode !== "idle" && isActive && (
+          {(liveMode === "poll" || (scene && liveMode === "sse")) && isActive && (
             <span style={{ fontFamily: "var(--font-mono)", fontSize: "10px", color: "var(--emerald)", border: "1px solid var(--emerald-border)", background: "var(--emerald-soft)", padding: "1px 6px", borderRadius: 4 }}>
               {liveMode === "sse" ? "LIVE SSE" : "POLLING"}
             </span>
           )}
           <span style={{ fontSize: "12px", color: "var(--fg-muted)" }}>
-            Iteration <span style={{ color: "var(--fg-main)", fontWeight: 600 }}>{run.attempts || 1}</span> of {run.max_attempts || 6}
+            Iteration <span style={{ color: "var(--fg-main)", fontWeight: 600 }}>{run.attempts}</span> of {run.max_attempts || 6}
           </span>
           {isActive && (
             <button
               type="button"
-              onClick={handleCancel}
+              onClick={handleCancel} disabled={pending}
               className="btn-secondary"
               style={{ padding: "3px 8px", fontSize: "11px", gap: 4, color: "var(--crimson)" }}
             >
               <Square size={10} />
-              <span>Cancel</span>
+              <span>{pending ? "Cancelling…" : "Cancel"}</span>
             </button>
           )}
         </div>
       </div>
 
-      <div className="pipeline-track">
-        {AGENTS.map((agent) => {
-          const status = getStatus(agent.stateKey);
-          const Icon = agent.icon;
 
-          return (
-            <div
-              key={agent.id}
-              className={`agent-card ${status}`}
-              id={`agent-card-${agent.id}`}
-            >
-              <div className="agent-header">
-                <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                  <div className="agent-icon-box">
-                    <Icon size={16} />
-                  </div>
-                  <span style={{ fontFamily: "var(--font-mono)", fontSize: "11px", color: "var(--fg-dim)" }}>
-                    {agent.step}
-                  </span>
-                </div>
-                <div className={`agent-state-badge ${status}`}>
-                  {status === "running" ? (
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                      <Loader2 size={10} className="spin" /> RUNNING
-                    </span>
-                  ) : status === "done" ? (
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                      <CheckCircle2 size={10} /> DONE
-                    </span>
-                  ) : (
-                    <span style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
-                      <Clock size={10} /> QUEUED
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              <div className="agent-info">
-                <h4>{agent.title}</h4>
-                <div style={{ fontSize: "11px", fontWeight: 500, color: "var(--accent)", marginTop: 1 }}>
-                  {agent.role}
-                </div>
-                <p>{agent.desc}</p>
-              </div>
-
-              {/* Dynamic metrics if available */}
-              {agent.id === "scanner" && run.scan && (
-                <div style={{ borderTop: "1px solid var(--border-subtle)", paddingTop: 8, marginTop: "auto", fontSize: "11px", display: "flex", justifyContent: "space-between" }}>
-                  <span style={{ color: "var(--fg-dim)" }}>Findings:</span>
-                  <b style={{ color: run.scan.findings.length > 0 ? "var(--crimson)" : "var(--emerald)" }}>
-                    {run.scan.findings.length}
-                  </b>
-                </div>
-              )}
-
-              {agent.id === "coder" && run.patch && (
-                <div style={{ borderTop: "1px solid var(--border-subtle)", paddingTop: 8, marginTop: "auto", fontSize: "11px", display: "flex", justifyContent: "space-between" }}>
-                  <span style={{ color: "var(--fg-dim)" }}>Files:</span>
-                  <b style={{ color: "var(--accent)" }}>
-                    {run.files.length || 1}
-                  </b>
-                </div>
-              )}
-
-              {agent.id === "reviewer" && run.review && (
-                <div style={{ borderTop: "1px solid var(--border-subtle)", paddingTop: 8, marginTop: "auto", fontSize: "11px", display: "flex", justifyContent: "space-between" }}>
-                  <span style={{ color: "var(--fg-dim)" }}>Verdict:</span>
-                  <b style={{ color: run.review.verdict === "approved" ? "var(--emerald)" : "var(--crimson)", textTransform: "capitalize" }}>
-                    {run.review.verdict || "pending"}
-                  </b>
-                </div>
-              )}
-
-              {agent.id === "tester" && run.tests && (
-                <div style={{ borderTop: "1px solid var(--border-subtle)", paddingTop: 8, marginTop: "auto", fontSize: "11px", display: "flex", justifyContent: "space-between" }}>
-                  <span style={{ color: "var(--fg-dim)" }}>Passed:</span>
-                  <b style={{ color: run.verified ? "var(--emerald)" : "var(--amber)" }}>
-                    {run.tests.checks.filter(c => c.status === "passed").length}/{run.tests.checks.length}
-                  </b>
-                </div>
-              )}
-            </div>
-          );
-        })}
+      {error && <p role="alert">{error}</p>}
+      <div className="console-switch">
+        <button aria-pressed={!scene} onClick={() => setScene(false)}>Agent pipeline</button>
+        <button aria-pressed={scene} onClick={() => setScene(true)}>Pipeline map</button>
       </div>
+      {scene ? <SceneAdapter stream={stream}
+        webglSupported={webgl}
+        prefersReducedMotion={window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false} />
+        : <PipelineStatus stream={stream} />}
     </div>
   );
 }

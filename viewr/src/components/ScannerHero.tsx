@@ -16,6 +16,8 @@ import {
   Globe,
 } from "lucide-react";
 import { branchesByUrl, listTargets, Me, Repo } from "../lib/api";
+import { resolveAutoPrSetting } from "../../../sukant/console/session";
+import TargetManagerModal from "../../../sukant/console/TargetManagerModal";
 import TargetSelector from "../../../sukant/console/TargetSelector";
 import RepoExplorerModal from "./RepoExplorerModal";
 
@@ -46,6 +48,8 @@ export default function ScannerHero({ user, onLaunch, busy, onOpenAuth, serverTo
   const [branch, setBranch] = useState("main");
   const [branchesList, setBranchesList] = useState<string[]>(["main"]);
   const [autoPr, setAutoPr] = useState(false);
+  const [manager, setManager] = useState(false);
+  const [targetError, setTargetError] = useState(false);
   const [targets, setTargets] = useState<Awaited<ReturnType<typeof listTargets>>>([]);
   const [targetId, selectTarget] = useState<string | null>(null);
   const available = targets.filter(t => t.repo_url === repoUrl.trim());
@@ -55,9 +59,11 @@ export default function ScannerHero({ user, onLaunch, busy, onOpenAuth, serverTo
     let active = true;
     selectTarget(null);
     setTargets([]);
+    setManager(false);
+    setTargetError(false);
     setAutoPr(false);
     if (user?.has_token && !user.demo) {
-      listTargets().then(rows => { if (active) setTargets(rows); }).catch(() => {});
+      listTargets().then(rows => { if (active) setTargets(rows); }).catch(() => { if (active) setTargetError(true); });
     }
     return () => { active = false; };
   }, [user?.user_id, user?.has_token, user?.demo]);
@@ -93,7 +99,10 @@ export default function ScannerHero({ user, onLaunch, busy, onOpenAuth, serverTo
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!repoUrl.trim() || busy) return;
-    const canAutoPr = !targetId && autoPr && Boolean(user?.has_token || customPat.trim());
+    const canAutoPr = resolveAutoPrSetting({
+      hasCredentials: Boolean(user?.has_token || customPat.trim()),
+      userExplicitlyEnabled: autoPr, migrationPauseAutoPr: !!targetId
+    });
     const args = [repoUrl.trim(), branch, canAutoPr, customPat.trim() || undefined, generateRegressionTest] as const;
     if (targetId) onLaunch(...args, targetId);
     else onLaunch(...args);
@@ -116,8 +125,8 @@ export default function ScannerHero({ user, onLaunch, busy, onOpenAuth, serverTo
   return (
     <section className="hero-section" id="scanner-hero">
       <div className="hero-top">
-        <h1 className="hero-title">Security Remediation</h1>
-        <p className="hero-subtitle">Scan with Semgrep, patch, audit, and verify in isolation.</p>
+        <h1 className="hero-title">Repository & infrastructure</h1>
+        <p className="hero-subtitle">Scan code, review recorded evidence and verify patches.</p>
       </div>
 
       {/* COMMAND CONSOLE CARD */}
@@ -202,13 +211,16 @@ export default function ScannerHero({ user, onLaunch, busy, onOpenAuth, serverTo
           ))}
         </div>
 
+        <TargetManagerModal recordingsOnly isOpen={manager} onClose={() => setManager(false)}
+          isOwner={Boolean(user?.has_token && !user.demo)} targets={targets} />
         <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-          {available.length > 0 && <>
-            <span>Use recorded observations only. Selecting a target requires manual delivery.</span>
+          <details className="scope-options">
+            <summary>{targetId ? "Code + recorded infrastructure · " + targetId : "Code only · Deployment targets"}</summary>
+            {targetError && <p role="alert">Target list unavailable. Only code analysis is available.</p>}
             <TargetSelector repoUrl={repoUrl} refName={branch} targets={available}
               selectedTargetId={targetId} onSelectTarget={id => { selectTarget(id); setAutoPr(false); }}
-              isGuest={!user?.has_token} isDemo={Boolean(user?.demo)} />
-          </>}
+              onOpenManager={() => setManager(true)} isGuest={!user?.has_token && !user?.demo} isDemo={Boolean(user?.demo)} />
+          </details>
           <div className="input-grid">
             <div className="input-group">
               <label className="input-label" htmlFor="repo-url-input">

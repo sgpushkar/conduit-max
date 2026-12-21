@@ -6,15 +6,16 @@ export interface TargetManagerModalProps {
   onClose: () => void;
   targets: DeploymentTarget[];
   isOwner: boolean;
-  onRegister: (input: {
+  recordingsOnly?: boolean;
+  onRegister?: (input: {
     label: string;
     allowed_domains: string[];
     allowed_ports: number[];
     allowed_config_paths: string[];
   }) => { target: DeploymentTarget; oneUseSetupToken: string };
-  onHeartbeat: (targetId: string) => void;
-  onRotateToken: (targetId: string) => string;
-  onRevoke: (targetId: string) => void;
+  onHeartbeat?: (targetId: string) => void;
+  onRotateToken?: (targetId: string) => string;
+  onRevoke?: (targetId: string) => void;
 }
 
 export default function TargetManagerModal({
@@ -22,6 +23,7 @@ export default function TargetManagerModal({
   onClose,
   targets,
   isOwner,
+  recordingsOnly = false,
   onRegister,
   onHeartbeat,
   onRotateToken,
@@ -55,7 +57,7 @@ export default function TargetManagerModal({
 
   const handleRegisterSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!isOwner) return;
+    if (!isOwner || recordingsOnly || !onRegister) return;
     if (!label.trim()) {
       setFormError("Target label is required.");
       return;
@@ -124,7 +126,7 @@ export default function TargetManagerModal({
           <div>
             <h2 style={{ margin: 0, fontSize: 18 }}>Authorized Deployment Targets</h2>
             <p style={{ margin: "4px 0 0", fontSize: 12, color: "#94a3b8" }}>
-              Owner enrollment only · Mode is strictly locked to <code>read_only</code>.
+              {recordingsOnly ? "Only current, authorized recordings are listed. An operator manages enrollment and revocation." : "Owner enrollment only · Read-only mode"}
             </p>
           </div>
           <button
@@ -144,7 +146,7 @@ export default function TargetManagerModal({
           </button>
         </header>
 
-        {!isOwner && (
+        {!isOwner && !recordingsOnly && (
           <div role="alert" style={{ padding: 10, borderRadius: 6, background: "#7f1d1d", color: "#fee2e2", fontSize: 12 }}>
             Only authenticated target owners can register, rotate, or revoke targets.
           </div>
@@ -164,7 +166,7 @@ export default function TargetManagerModal({
           </div>
         )}
 
-        <form onSubmit={handleRegisterSubmit} style={{ border: "1px solid #334155", borderRadius: 8, padding: 12, display: "grid", gap: 10 }}>
+        {!recordingsOnly && <form onSubmit={handleRegisterSubmit} style={{ border: "1px solid #334155", borderRadius: 8, padding: 12, display: "grid", gap: 10 }}>
           <h3 style={{ margin: 0, fontSize: 14 }}>Register New Target (read_only)</h3>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
             <label htmlFor="target-reg-label" style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12 }}>
@@ -252,10 +254,10 @@ export default function TargetManagerModal({
               Register &amp; Generate One-Use Setup Token
             </button>
           </div>
-        </form>
+        </form>}
 
         <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-          <h3 style={{ margin: 0, fontSize: 14 }}>Enrolled Targets ({targets.length})</h3>
+          <h3 style={{ margin: 0, fontSize: 14 }}>{recordingsOnly ? "Authorized recordings" : "Enrolled Targets"} ({targets.length})</h3>
           {targets.map((t) => (
             <article
               key={t.target_id}
@@ -291,11 +293,15 @@ export default function TargetManagerModal({
                   {t.status}
                 </span>
                 <div style={{ color: "#94a3b8", marginTop: 4 }}>
-                  mode: <code>{t.mode}</code> · token gen: <code>{t.token_generation}</code> · heartbeat:{" "}
-                  <code>{t.last_heartbeat_at ?? "none"}</code>
+                  {recordingsOnly ? <>
+                    Read only · Revision {t.policy_revision} · {t.allowed_domains.join(", ")}
+                  </> : <>
+                    mode: <code>{t.mode}</code> · token gen: <code>{t.token_generation}</code> · heartbeat:{" "}
+                    <code>{t.last_heartbeat_at ?? "none"}</code>
+                  </>}
                 </div>
               </div>
-              {isOwner && t.status !== "revoked" && (
+              {!recordingsOnly && isOwner && onHeartbeat && onRotateToken && onRevoke && t.status !== "revoked" && (
                 <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                   <button
                     type="button"
