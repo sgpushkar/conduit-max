@@ -1,0 +1,49 @@
+{
+  "schema_version": "1.0.0",
+  "run_id": "run-a",
+  "repo_id": "repo-a",
+  "findings": [],
+  "coverage": [
+    {
+      "domain": "sast",
+      "tool": "fixture",
+      "status": "completed",
+      "expected_count": 1,
+      "inspected_count": 1
+    },
+    {
+      "domain": "os_services",
+      "tool": "fixture",
+      "status": "incomplete",
+      "reason": "Disconnected during follow-up"
+    }
+  ],
+  "observations": [
+    {
+      "id": "obs-a",
+      "target_id": "target-a",
+      "domain": "os_services",
+      "summary": "OS family observed",
+      "facts": {
+        "os_family": "linux"
+      },
+      "evidence_refs": [
+        {
+          "id": "ev-a",
+          "source_agent": "inspector",
+          "source_type": "command_output",
+          "ref_id": "request-a",
+          "captured_at": "2026-12-21T00:00:00Z",
+          "excerpt_redacted": "Linux [REDACTED]",
+          "limitations": [],
+          "target_id": "target-a"
+        }
+      ],
+      "limitations": [
+        "Service details unavailable"
+      ]
+    }
+  ],
+  "target_id": "target-a",
+  "mode": "read_only"
+}

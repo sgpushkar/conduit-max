@@ -8,18 +8,105 @@ Follow the [preservation policy](../TEAM_IMPLEMENTATION_OVERVIEW.md#existing-app
 
 ## Independent setup and execution
 
-Python 3.11+ candidate, Pydantic 2, pytest and pytest-asyncio, LangGraph, compatible PostgreSQL saver and async driver. Resolve against FastAPI, arq, SQLAlchemy and asyncpg in a disposable environment. Use memory saver, fake clock, fake Pipeline and no external credentials initially.
+P01 uses the existing backend Python environment without modifying it. Tested with Python 3.10.6, Pydantic 2.14.1 and pytest 9.1.1. For a fresh checkout, create a disposable environment inside pushkar/ and install the dependencies listed in ../orchestr/requirements.txt there. Substitute that interpreter below. Python 3.11+ compatibility and LangGraph dependencies remain future gates.
 
-After implementation approval, create a local `requirements-dev.txt` with reviewed pins, a `coordination/__init__.py`, a `coordination/demo.py` fixture entry and tests/. Use Python 3.11+ after compatibility review. From pushkar/ in PowerShell run the following once those files exist.
+From pushkar/ in PowerShell with the existing backend environment, run the following.
 
 ```powershell
-py -3.11 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-.\.venv\Scripts\python.exe -m coordination.demo --scenario C1
-.\.venv\Scripts\python.exe -m pytest -q tests
+$python = '..\orchestr\.venv\Scripts\python.exe'
+& $python -B -m pytest -q tests -p no:cacheprovider --tb=short
+foreach ($case in 'C1','C2','C3','C4') {
+    & $python -B -m coordination.demo --scenario $case
+}
 ```
 
-Use a temporary fixture root, fixed UTC clock and in-memory test doubles. Do not import backend startup or load either project .env. The demo reads synthetic input and prints redacted JSON. C1 must emit no target work. Add C2–C4 as the module matures. No remote connection or credentials are required.
+The demo reads the four local JSON fixtures and reports their evidence gaps. These are bounded projections of contract 1.0.0, with synthetic IDs and no dispatch authority. The legacy tests inject configuration and Pipeline doubles before exercising the existing facade with temporary workspaces. No project .env, live tools or credentials are needed. Two characterization cases deliberately document the current false-positive verdict. Replace those expectations with regression assertions at coordinated integration once the underlying defects are fixed.
+
+## P02 independent admission and workspace checks
+
+From pushkar/ run `..\orchestr\.venv\Scripts\python.exe -B -m pytest -q tests/test_p02.py -p no:cacheprovider --tb=short`. The tests use pytest-asyncio, a fake authority lookup, a fixed UTC clock and a recording runner. No Docker daemon, login or service configuration is required.
+
+* Adapt the validated RunCreate and pinned Run at the Orchestrator boundary to RunScope. Construct Authority only from a trusted, caller-bound lookup. Its subject ID is a public opaque identifier, never the cookie. Allocate a unique subject per demo or guest login. Keep the existing GitHub user ID for authenticated users. Bind public access to verified visibility and actor access to the same user's confirmed permission. Use the backend DEMO_URL for fixture-only sessions. No target or publication rights are conveyed.
+* Share one Admission instance across local tasks. Use full run IDs for leases. Wrap cleanup of an already validated candidate in eviction. Protect active work until cancellation teardown finishes. The lock is local to one process. Production queue mode needs atomic claims and quota checks shared across processes, plus authoritative session and cancellation reads.
+* Supply Snapshot from trusted, bounded Git blob reads. Check actual file types, sizes and revision before materializing content. Only regular blob modes are accepted. The local guard rejects path aliases, unsafe names and over-budget inputs. It never opens files or creates mounts. The adapter must also handle secret filtering before export and verify the backing artifact.
+* Inject a trusted Runner that reports actual isolation capabilities, enforces Budget limits while executing a fixed suite and cleans up on cancellation. The model enforces deadlines and input limits. Real CPU, memory, PID and output enforcement require the future runner. Map missing isolation to not_performed and never retry on the host. Discard late results. Raw exit codes alone cannot verify a fix.
+
+## P03 independent verification and retry decisions
+
+From pushkar/ run `..\orchestr\.venv\Scripts\python.exe -B -m pytest -q -p no:cacheprovider --tb=short tests/test_p03.py`. No additional dependencies are needed.
+
+1. Build one immutable Requirements per repository finding and attempt from the trusted pinned base, reviewed candidate, expected file count, rule identity and applicable suite IDs. Reserve integrity and rescan. Use at least one behavioral suite. Keep the expected coverage independent of the scanner output.
+2. Feed evaluate the P01 Candidate and Results from the same attempt. The integrity execution records the actual reverse-check exit before legacy normalization. The rescan exit records the scanner process outcome. A successful process with remaining findings still fails the rescan check. Preserve exact candidate tree identifiers, suite counts, evidence times and IDs. Never infer missing facts from the legacy verified flag.
+3. Start History with the saved positive attempt limit for that finding. Record generation_failed or assessed once per attempt. A restore route requires comparing the independently pinned checkpoint tree with the restored tree via restored before another patch. Use remaining IDs only after a complete residual-only rescan failure. A suite retry currently requires an executed suite with an explicit failed check and exit 1. Other failure codes stop conservatively pending runner-specific mapping.
+4. The local awaiting_approval route is a single-finding simulation. Production must aggregate all required findings, recheck cancellation and authority, and require separate artifact-bound approval. No fixture can publish. The gate trusts the upstream adapter for tree measurement, versioned review, identity and timestamps.
+
+`fixtures/p03_rescans.json` contains synthetic normalized cases matching Yash’s Y03 task description. Repeat with actual Y03 outputs before integration. No scanner parser is duplicated here.
+
+## P04 independent projection checks
+
+From pushkar/ run `..\orchestr\.venv\Scripts\python.exe -B -m pytest -q -p no:cacheprovider --tb=short tests/test_p04.py`. The suite uses the existing backend Run model and cryptography package with ephemeral test keys. No database, service credentials or network are needed.
+
+* Build Scope from the authenticated row owner and trusted run ID after authorization. Never derive caller authority from the request payload. The scope tag prevents accidental cross-run reuse. It is neither an authorization token nor a signature.
+* Use project_candidate for an already scoped P01 Candidate. The projection covers a single finding during testing. Keep P03 evaluation and approval decisions separate. read_history accepts authorized (Scope, JSON object) pairs plus the backend Run.model_validate callback. It returns either a strict display Snapshot or a Quarantined marker per row. The caller must isolate invalid rows in protected storage.
+* Use project with storage, sse, log or prompt as the explicit destination. Storage receives a minimized display record. SSE excludes the private artifact reference. Logs retain only scope tag, revision and state. The mock prompt receives structured check and finding metadata. Raw source, excerpts, history notes, diagnostics and arbitrary nested keys are withheld. mask_excerpt is a separate line-preserving helper for preapproved snippets. Pattern matching cannot guarantee removal of arbitrary secrets.
+* Inject dedicated authenticated encryption and decryption callbacks into seal_patch and open_patch. Follow the existing text interface of orchestr/app/security/crypto.py with a separate artifact key. The encrypted payload must go to a protected artifact service separately from the serializable reference. Verify authorization again before opening. Exact bytes remain independent of display masking. P05 must bind the reviewed proposal bundle and delivery action separately.
+* See the [migration proposal](0002_PROPOSAL.md) before adapting PgStore, MemoryStore, both SSE paths, report output and provider requests. Do not replace the current executable Run document with this display projection. The production paths still need coordinated changes and real canary checks.
+
+## P05 manual delivery checks
+
+Run `..\orchestr\.venv\Scripts\python.exe -B -m pytest -q -p no:cacheprovider tests/test_p05.py` from pushkar/. A temporary local Git index exercises pinned reconstruction. All provider effects are simulated.
+
+After session and CSRF checks, adapt both approval spellings to Delivery.approve. Validate the body with the strict local Approval projection. Resolve Reviewed, Proof and SealedPatch from owner-scoped server storage only. The reviewed attempt is mandatory in this adapter. Coordinate its transport with the API and UI owners before integration. Map missing fields to 422, denied authority to 403 and Conflict to 409. The immutable proposal order and exact patch bytes determine the digest. Discard cannot publish. No host actions exist.
+
+Use one shared Delivery instance for local simulation. The production port must rebuild the candidate in isolation, push only that verified immutable tree to a fresh branch, verify the existing branch head before a PR and reconcile ambiguous remote outcomes by run, attempt and destination. Persist intent and receipts transactionally before multi-process use. The in-process journal survives a failed PR call only within one instance. No production GitHub endpoint has been changed.
+
+## P06 durable job and event checks
+
+Run `..\orchestr\.venv\Scripts\python.exe -B -m pytest -q -p no:cacheprovider tests/test_p06.py` from pushkar/. This uses SQLite, the installed Redis client exception types, a fake broker and simulated queue submissions.
+
+* In orchestr/app/db/{models,store}.py and services/store.py implement the [0003 proposal](0003_PROPOSAL.md) operations for PostgreSQL and memory. In services/orchestrator.py persist intent inside start. Schedule dispatch_due from main.py with a bounded arq submit adapter. In worker.py resolve scope from trusted storage before claim, heartbeat during work and reconcile expired claims. Check policy and target authority before every effect. Graph transition validation belongs to P07.
+* In services/events.py notify only after commit. Use a shared EventBus per loop with an injected async Redis client for multiple processes. Broker failures leave polling active. In api/runs.py revalidate session and ownership on every authorization callback and close the iterator on disconnect. Reject malformed Last-Event-ID and handle history gaps with authorized snapshot refresh. Keep legacy run snapshots available separately from the proposed run_event stream.
+* Coordinate viewr/src/lib/api.ts, App.tsx and components/PipelineBoard.tsx to resume per run, refresh on silence, close on logout and display pending cancellation until confirmed. Test live multi-worker reconnects and old clients before switching traffic.
+
+## P07 bounded graph
+
+From pushkar/ create an ignored environment with `py -3.10 -m venv .venv`. Install the local test subset with `.venv\Scripts\python.exe -m pip install langgraph==1.2.25 langgraph-checkpoint==4.3.2 fastapi==0.115.14 arq==0.28.0 asyncpg==0.32.0 sqlalchemy==2.0.59 pydantic==2.14.4 cryptography httpx pytest==9.2.0 pytest-asyncio==1.5.0`. Run `.venv\Scripts\python.exe -B -m pytest -q -o asyncio_default_fixture_loop_scope=function -p no:cacheprovider tests/test_p07.py` and repeat with tests. Full production dependency resolution and Python 3.11+ remain integration gates.
+
+At orchestr/app/services/orchestrator.py::_execute bind one Port per authorized run. Wrap Pipeline.clone/head_sha, scan, patch, review and test. Pass only redacted frame fields into build and keep evidence, credentials, workspace and P03 feedback in trusted adapters. Require guard to recheck P06 claims, scope, policy and cancellation at entry, exit and inside each adapter before effects. Emit accepted transitions through the existing store. Permit retries only after verifying restore against the previous pinned tree or retaining the partially corrected candidate for residual findings.
+
+Use a persistent saver across calls and inspect snapshot.next for the static approval interrupt. Resume with None only through a server-controlled reconciler. The receipt adapter reads P05 decisions bound to run, attempt and digest. It cannot publish. Drain legacy jobs before cutover.
+
+## P08 checkpoint recovery
+
+Add the optional PostgreSQL dependencies only in the disposable P07 environment with `.venv\Scripts\python.exe -m pip install langgraph-checkpoint-postgres==3.2.1 "psycopg[binary]==3.3.10" psycopg-pool==3.3.4`. Run the P07 test commands with tests/test_p08.py and tests. The memory saver survives graph recreation within a process only.
+
+At orchestr/app/worker.py::startup open postgres with an operator-approved direct endpoint, trusted CA and restricted runtime role. Close its context at shutdown. Use a dedicated schema and fixed role search path. Run provision separately with migration credentials. Grant runtime only required schema usage and table operations without DDL. Verify TLS, grants, concurrent workers and actual process restarts in staging. On Windows use a psycopg-compatible selector event loop for live async connections. Keep the existing Run database engine independent.
+
+In execute_run acquire a P06 fenced claim before calling Recovery.begin or resume. Derive thread with scope.opaque_id("graph", "1.0.0") and frame binding with scope.opaque_id(thread, str(policy_revision)) from trusted server records. Recheck owner, policy revision, epoch, cancellation, deadline and latest durable attempt in guard. Reconcile any conflicting or incomplete checkpoint before retry. Never supply caller-selected checkpoint IDs. Use fresh authorized credentials outside graph state. Resolve P04 sealed artifacts and expected tree from the immutable P05 record under owner and digest, rebuild in isolation and check HEAD and tree. Never repeat a provider effect on recovery.
+
+## P09 repository and review gates
+
+Run the P07 commands with tests/test_p09.py and tests. Wrap the existing P07 worker port in RepositoryPort before build or Recovery. At orchestr/app/services/orchestrator.py::_execute inject Y07 inventory and baseline adapters ahead of agents/scanner.py. The current independent gate supports SAST with positive file counts and matching rulesets. Keep unsupported domains explicit. Persist the baseline and immutable per-attempt records externally. Checkpoint only their hashes.
+
+In agents/reviewer.py pass masked evidence and diff without coder reasoning. The injected prepare operation must bind this verdict to separate trusted path, secret, syntax and risky-change checks and predeclare applicable suites before agents/tester.py runs. Use P03 verification for integrity, rescan and nonempty behavioral tests. Load frozen records on restart, include gates in the P05 delivery recheck and keep old jobs on their original executor. Real Y07 normalization, validator execution, mixed-domain parity and production wiring remain review gates.
+
+## P10 selected target and bounded feedback
+
+Run the P07 commands with tests/test_p10.py and tests. At orchestr/app/api/runs.py bind optional target selection to the authenticated owner, run and policy revision. In services/orchestrator.py use TargetPort as the P09 wrapper. Pass selected=None for code-only runs. The first selected operation is initial inventory. The independent harness supports only os_info and services_list without arguments. Inputs and observations are synthetic. No network, shell, host changes or Docker access.
+
+Map the broker to the future services/agent_broker.py and S08 inspector and analyzer. Require fresh authorization at dispatch, agent execution, atomic acceptance and follow-up. Use unique durable request IDs, immutable accepted results, short expiry, target-side redaction and no offline replay. The graph retains request IDs and observation hashes. Record coverage gaps separately from run completion. Inspection alone cannot verify remediation. Preserve independent repository gates for mixed runs.
+
+The ceiling of 64 graph steps allows twelve four-node patch attempts plus setup, inspection and approval. Target selection is separately capped at twelve steps and three follow-up loops. Require real S08 compatibility, durable execution claims, disconnect and revocation tests before integration.
+
+## P11 inert advice and report assembly
+
+Run the P07 commands with tests/test_p11.py and tests. Attach report_port.export behind an explicitly versioned option in orchestr/app/api/runs.py::report after review. Preserve Orchestrator.report for existing clients. The loader must supply a consistent owner-scoped revision from P04–P10 with protected bytes opened only on the server. Recheck current session, target access and revision in authorize. Never source Records, confirmations of control connectivity or finding classifications from the browser.
+
+Map S09 confirmed findings to accepted P10 evidence. Validate host proposals before freezing the ordered P05 bundle and again for export. Keep host-only advice outside Delivery and agent execution. Only repository artifacts go through existing coder, reviewer and tester. Map JSON sections to U06 and use indented JSON for the independent Markdown export. Missing risk labels and incomplete host coverage remain visible. Production content negotiation, rich report UI, repository proposal mapping and real S09/U06 compatibility are pending.
+
+## P12 cutover rehearsal
+
+See [recovery.md](recovery.md) for the exact commands, parity cases, module evidence, integration order, release blockers and rollback steps. Run the backend comparison in a separate interpreter. It intentionally propagates lifecycle failures. The local fixture matrix cannot substitute for integrated release evidence.
 
 ## Module boundary
 

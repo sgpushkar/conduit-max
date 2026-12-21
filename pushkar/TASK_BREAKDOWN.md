@@ -2,7 +2,7 @@
 
 **Before every task**, record the current implementation, reuse decision and exact intended integration point. Treat proposed files as conditional on a real gap. Apply the [preservation policy](../TEAM_IMPLEMENTATION_OVERVIEW.md#existing-application-preservation-policy) before changing behavior.
 
-All items are planned. Follow the linked task gates in [the full plan](IMPLEMENTATION_PLAN.md). Cross-team fixture dependencies permit local development but require a real compatibility test before release.
+**P01–P12 have local test evidence. Production rollout is blocked.** The [cutover rehearsal](recovery.md) reproduced A16 during memory shutdown. See the [test log](IMPLEMENTATION_LOG.md) and [integration guide](INTEGRATION_GUIDE.md). P05–P11 use simulated effects, disposable storage and synthetic teammate inputs. Y07, S08, S09, U06 and U08 compatibility and integrated service checks remain pending. [0002](0002_PROPOSAL.md) and [0003](0003_PROPOSAL.md) remain proposals.
 
 | Task | Roadmap | Deliverable | Depends on | Evidence for handoff |
 |---|---|---|---|---|

@@ -1,0 +1,80 @@
+{
+  "schema_version": "1.0.0",
+  "run_id": "run-a",
+  "received": [
+    {
+      "schema_version": "1.0.0",
+      "run_id": "run-a",
+      "seq": 1,
+      "at": "2026-12-21T00:00:00Z",
+      "type": "transition",
+      "state": "queued",
+      "summary_redacted": "queued"
+    },
+    {
+      "schema_version": "1.0.0",
+      "run_id": "run-a",
+      "seq": 2,
+      "at": "2026-12-21T00:00:00Z",
+      "type": "transition",
+      "state": "cloning",
+      "summary_redacted": "cloning"
+    },
+    {
+      "schema_version": "1.0.0",
+      "run_id": "run-a",
+      "seq": 2,
+      "at": "2026-12-21T00:00:00Z",
+      "type": "transition",
+      "state": "cloning",
+      "summary_redacted": "cloning"
+    },
+    {
+      "schema_version": "1.0.0",
+      "run_id": "run-a",
+      "seq": 4,
+      "at": "2026-12-21T00:00:00Z",
+      "type": "cancellation",
+      "state": "cancelled",
+      "summary_redacted": "cancelled"
+    }
+  ],
+  "history": [
+    {
+      "schema_version": "1.0.0",
+      "run_id": "run-a",
+      "seq": 1,
+      "at": "2026-12-21T00:00:00Z",
+      "type": "transition",
+      "state": "queued",
+      "summary_redacted": "queued"
+    },
+    {
+      "schema_version": "1.0.0",
+      "run_id": "run-a",
+      "seq": 2,
+      "at": "2026-12-21T00:00:00Z",
+      "type": "transition",
+      "state": "cloning",
+      "summary_redacted": "cloning"
+    },
+    {
+      "schema_version": "1.0.0",
+      "run_id": "run-a",
+      "seq": 3,
+      "at": "2026-12-21T00:00:00Z",
+      "type": "transition",
+      "state": "scanning_app",
+      "summary_redacted": "scanning_app"
+    },
+    {
+      "schema_version": "1.0.0",
+      "run_id": "run-a",
+      "seq": 4,
+      "at": "2026-12-21T00:00:00Z",
+      "type": "cancellation",
+      "state": "cancelled",
+      "summary_redacted": "cancelled"
+    }
+  ]
+}
