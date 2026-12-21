@@ -22,6 +22,15 @@ foreach ($case in 'C1','C2','C3','C4') {
 
 The demo reads the four local JSON fixtures and reports their evidence gaps. These are bounded projections of contract 1.0.0, with synthetic IDs and no dispatch authority. The legacy tests inject configuration and Pipeline doubles before exercising the existing facade with temporary workspaces. No project .env, live tools or credentials are needed. Two characterization cases deliberately document the current false-positive verdict. Replace those expectations with regression assertions at coordinated integration once the underlying defects are fixed.
 
+## P02 independent admission and workspace checks
+
+From pushkar/ run `..\orchestr\.venv\Scripts\python.exe -B -m pytest -q tests/test_p02.py -p no:cacheprovider --tb=short`. The tests use pytest-asyncio, a fake authority lookup, a fixed UTC clock and a recording runner. No Docker daemon, login or service configuration is required.
+
+* Adapt the validated RunCreate and pinned Run at the Orchestrator boundary to RunScope. Construct Authority only from a trusted, caller-bound lookup. Its subject ID is a public opaque identifier, never the cookie. Allocate a unique subject per demo or guest login. Keep the existing GitHub user ID for authenticated users. Bind public access to verified visibility and actor access to the same user's confirmed permission. Use the backend DEMO_URL for fixture-only sessions. No target or publication rights are conveyed.
+* Share one Admission instance across local tasks. Use full run IDs for leases. Wrap cleanup of an already validated candidate in eviction. Protect active work until cancellation teardown finishes. The lock is local to one process. Production queue mode needs atomic claims and quota checks shared across processes, plus authoritative session and cancellation reads.
+* Supply Snapshot from trusted, bounded Git blob reads. Check actual file types, sizes and revision before materializing content. Only regular blob modes are accepted. The local guard rejects path aliases, unsafe names and over-budget inputs. It never opens files or creates mounts. The adapter must also handle secret filtering before export and verify the backing artifact.
+* Inject a trusted Runner that reports actual isolation capabilities, enforces Budget limits while executing a fixed suite and cleans up on cancellation. The model enforces deadlines and input limits. Real CPU, memory, PID and output enforcement require the future runner. Map missing isolation to not_performed and never retry on the host. Discard late results. Raw exit codes alone cannot verify a fix.
+
 ## Module boundary
 
 Accept an owner-bound RunCreate projection with a pinned repository, optional selected target and policy snapshot. Emit ordered transitions, independent agent outcomes, a per-finding decision ledger and a pause or terminal Run projection. Reject conflicting evidence IDs and unknown registry entries. Never treat a graph resume as consent.

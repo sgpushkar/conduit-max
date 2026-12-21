@@ -1,5 +1,19 @@
 # Pushkar · Implementation log
 
+## 2026-12-22 · P02 · Locally tested, review pending
+
+Added `coordination/admission.py`, `coordination/workspace.py` and `tests/test_p02.py`. Updated the guide, README and queue. No dependencies or shared wire contracts changed.
+
+From pushkar/ on Python 3.10.6, ran `..\orchestr\.venv\Scripts\python.exe -B -m pytest -q -p no:cacheprovider --tb=short tests/test_p02.py`. The initial 35 passes and one failure exposed an assertion matching the URL component “fixture”. Changed the assertion to compare the serialized file fields and added deadline, cancellation cleanup and invalid exit checks. Final focused run returned 0 with 39 passes. Repeating with `tests` returned 0 with 69 passes.
+
+The tests model denied and revoked identities, isolated demo IDs, guest restrictions, pinned revisions, overlapping quotas, eviction exclusion, timeouts, unsafe snapshot paths and absent isolation. No real Docker, Redis, GitHub or database behavior was tested. Process-local leases and trusted runner declarations need production adapters and review. No production changes were made. Next is P03 with Y03 failure fixtures.
+
+## 2026-12-22 · P02 · In progress
+
+Inspected revision `899d39e` and the local P01 work on Pushkar’s feature branch. Reuse the validated repository and ref from `orchestr/app/models/schemas.py::RunCreate`. Map the trusted identity from `security/sessions.py::current` and `api/auth.py::demo` to distinct owners. The current session loader prefers a local cache and demo uses a shared ID. The future adapter must read authoritative state. In `api/runs.py::create_run`, quota checking and saving are separate and server credentials may be inherited. Model the missing admission decision in `coordination/admission.py` without implementing login or GitHub requests.
+
+Map `coordination/workspace.py` to `services/orchestrator.py::cleanup_workspaces` and the injected Pipeline.test boundary at `agents/tester.py::run_tests`. Existing cleanup lacks leases and tests can mount the working clone or fall back to the host. Model a bounded offline runner with immutable input and a recording test double. Keep production code, shared contracts and dependencies unchanged. Independent review and regression evidence remain prerequisites to integration.
+
 ## 2026-12-21 · P01 · Locally tested, review pending
 
 Added `coordination/{__init__,contracts,demo}.py`, `fixtures/{legacy,C1,C2,C3,C4}.json` and `tests/{test_legacy,test_p01}.py`. The contract text remains unchanged. The scenario projections validate the 1.0.0 subset used by the fixtures. They do not authorize production work.
