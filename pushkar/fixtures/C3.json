@@ -1,0 +1,46 @@
+{
+  "schema_version": "1.0.0",
+  "run_id": "run-a",
+  "finding_id": "f1",
+  "artifact_digest": "d1",
+  "required_check_ids": [
+    "integrity",
+    "rescan"
+  ],
+  "review": {
+    "artifact_digest": "d1",
+    "finding_ids": [
+      "f1"
+    ],
+    "verdict": "approved",
+    "issues": [],
+    "summary_redacted": "Synthetic review"
+  },
+  "checks": [
+    {
+      "id": "integrity",
+      "finding_ids": [
+        "f1"
+      ],
+      "proposal_ids": [
+        "p1"
+      ],
+      "artifact_digest": "d1",
+      "required": true,
+      "applicable": true,
+      "status": "passed",
+      "evidence_refs": [
+        {
+          "id": "ev-a",
+          "source_agent": "tester",
+          "source_type": "test_output",
+          "ref_id": "request-a",
+          "captured_at": "2026-12-21T00:00:00Z",
+          "excerpt_redacted": "Fixture integrity passed",
+          "limitations": [],
+          "artifact_digest": "d1"
+        }
+      ]
+    }
+  ]
+}

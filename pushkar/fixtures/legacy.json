@@ -1,0 +1,20 @@
+{
+  "revision": "899d39e",
+  "facade": ["create", "start", "load", "list_runs", "count_active", "publish", "reject", "cancel", "report"],
+  "pipeline": {
+    "scan": ["workdir", "run"],
+    "patch": ["workdir", "scan", "feedback", "generate_regression_test"],
+    "review": ["scan", "patch", "workdir"],
+    "test": ["workdir", "patch_diff", "baseline_findings"]
+  },
+  "approval_fields": ["confirm", "action", "branch", "message", "token"],
+  "check_statuses": ["passed", "failed", "skipped", "unavailable"],
+  "create": {
+    "repo_url": "https://github.com/conduit-demo/vulnerable-fixture",
+    "ref": "main",
+    "auto_pr": false,
+    "generate_regression_test": false
+  },
+  "empty_scan": ["queued", "cloning", "scanning", "completed"],
+  "rejection": ["queued", "cloning", "scanning", "patching", "reviewing", "rejected"]
+}

@@ -8,18 +8,19 @@ Follow the [preservation policy](../TEAM_IMPLEMENTATION_OVERVIEW.md#existing-app
 
 ## Independent setup and execution
 
-Python 3.11+ candidate, Pydantic 2, pytest and pytest-asyncio, LangGraph, compatible PostgreSQL saver and async driver. Resolve against FastAPI, arq, SQLAlchemy and asyncpg in a disposable environment. Use memory saver, fake clock, fake Pipeline and no external credentials initially.
+P01 uses the existing backend Python environment without modifying it. Tested with Python 3.10.6, Pydantic 2.14.1 and pytest 9.1.1. For a fresh checkout, create a disposable environment inside pushkar/ and install the dependencies listed in ../orchestr/requirements.txt there. Substitute that interpreter below. Python 3.11+ compatibility and LangGraph dependencies remain future gates.
 
-After implementation approval, create a local `requirements-dev.txt` with reviewed pins, a `coordination/__init__.py`, a `coordination/demo.py` fixture entry and tests/. Use Python 3.11+ after compatibility review. From pushkar/ in PowerShell run the following once those files exist.
+From pushkar/ in PowerShell with the existing backend environment, run the following.
 
 ```powershell
-py -3.11 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-.\.venv\Scripts\python.exe -m coordination.demo --scenario C1
-.\.venv\Scripts\python.exe -m pytest -q tests
+$python = '..\orchestr\.venv\Scripts\python.exe'
+& $python -B -m pytest -q tests -p no:cacheprovider --tb=short
+foreach ($case in 'C1','C2','C3','C4') {
+    & $python -B -m coordination.demo --scenario $case
+}
 ```
 
-Use a temporary fixture root, fixed UTC clock and in-memory test doubles. Do not import backend startup or load either project .env. The demo reads synthetic input and prints redacted JSON. C1 must emit no target work. Add C2–C4 as the module matures. No remote connection or credentials are required.
+The demo reads the four local JSON fixtures and reports their evidence gaps. These are bounded projections of contract 1.0.0, with synthetic IDs and no dispatch authority. The legacy tests inject configuration and Pipeline doubles before exercising the existing facade with temporary workspaces. No project .env, live tools or credentials are needed. Two characterization cases deliberately document the current false-positive verdict. Replace those expectations with regression assertions at coordinated integration once the underlying defects are fixed.
 
 ## Module boundary
 

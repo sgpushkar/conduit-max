@@ -2,7 +2,7 @@
 
 **Before every task**, record the current implementation, reuse decision and exact intended integration point. Treat proposed files as conditional on a real gap. Apply the [preservation policy](../TEAM_IMPLEMENTATION_OVERVIEW.md#existing-application-preservation-policy) before changing behavior.
 
-All items are planned. Follow the linked task gates in [the full plan](IMPLEMENTATION_PLAN.md). Cross-team fixture dependencies permit local development but require a real compatibility test before release.
+P01 is locally tested and awaiting review. P02–P12 remain planned. Follow the linked task gates in [the full plan](IMPLEMENTATION_PLAN.md). Cross-team fixture dependencies permit local development but require a real compatibility test before release.
 
 | Task | Roadmap | Deliverable | Depends on | Evidence for handoff |
 |---|---|---|---|---|
