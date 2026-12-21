@@ -17,9 +17,12 @@ class Frame(Record):
     attempt: int = Field(default=0, ge=0, le=12)
     state: State = "queued"
     digest: Digest | None = None
+    review_pin: Digest | None = None
+    repository_required: bool = False
+    baseline_pin: Digest | None = None
     previous: Digest | None = None
     seen: list[Digest] = Field(default_factory=list, max_length=12)
-    route: Literal["clone", "scan", "patch", "restore", "review", "test", "approval",
+    route: Literal["clone", "analyze", "scan", "patch", "restore", "review", "test", "approval",
                    "end"] = "clone"
 
 

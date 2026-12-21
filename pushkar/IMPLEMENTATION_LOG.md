@@ -1,5 +1,13 @@
 # Pushkar · Implementation log
 
+## 2026-12-22 · P09 · Locally tested, review pending
+
+Added coordination/{repository_port,review_gate}.py, extended state, nodes and builder and added tests/test_p09.py. Ran the P07 commands with tests/test_p09.py and tests. All 21 focused and 268 cumulative tests passed. Covered changed baseline, changed review records, missing proof, deterministic rejection despite model approval and optional gaps. Used synthetic validator outputs and scripted repository calls.
+
+## 2026-12-22 · P09 · In progress
+
+Reviewed orchestr/app/agents/{scanner,reviewer,tester}.py and P03 evaluate, P05 Proof and P07 build. Keep scanner, reviewer and suite execution behind injected adapters. Add a graph analysis step and bind independent checks to the same attempt and frozen plan. Fetched Yash’s remote branch and inspected Y03 semgrep_adapter.py. Y07 is absent, so use synthetic projections and defer real compatibility.
+
 ## 2026-12-22 · P08 · Locally tested, review pending
 
 Added coordination/checkpoints.py and tests/test_p08.py. The first unsupported-version fixture was rejected by routing during injection. Injected the incompatible stored frame at the saver read boundary to test recovery itself. Ran the P08 guide commands with 19 focused and 247 cumulative passes. Recreated the graph with new worker ports at each node and approval. Checked policy, owner, version, expiry, lease loss, rebuilt tree and redaction. Connection and provision calls were mocked. No PostgreSQL server, grants, DDL or process-level durability tested.

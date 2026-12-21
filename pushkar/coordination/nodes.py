@@ -7,6 +7,7 @@ from .delivery import Proof
 from .evidence import Digest
 from .contracts import Record
 from .retries import History
+from .repository_port import RepositoryPort
 from .state import Frame, Flow
 from .verdict import Decision, evaluate
 
@@ -80,17 +81,27 @@ def assess(f: Frame, run_id: str, expected: frozenset[str], proofs: tuple[Proof,
 
 
 async def step(port: Port, f: Frame) -> Frame:
+    if f.repository_required and not isinstance(port, RepositoryPort):
+        return stop(f)
     if f.route == "clone":
         if await port.clone(f) == f.base:
-            return update(f, state="cloning", route="scan")
+            enabled = isinstance(port, RepositoryPort)
+            return update(f, state="cloning", repository_required=enabled, route="analyze" if enabled else "scan")
+    elif f.route == "analyze" and isinstance(port, RepositoryPort):
+        await port.analyze(f)
+        return update(f, state="analyzing_repo", route="scan")
     elif f.route == "scan":
-        result = await port.scan(f)
+        if isinstance(port, RepositoryPort):
+            result, pin = await port.scan_repository(f)
+            f = update(f, baseline_pin=pin)
+        else:
+            result = await port.scan(f)
         if result == "empty":
             return stop(f, "completed")
         if result == "findings":
             return update(f, state="scanning_app", route="patch")
     elif f.route == "patch" and f.attempt < f.budget:
-        f = update(f, state="patching", attempt=f.attempt + 1, digest=None)
+        f = update(f, state="patching", attempt=f.attempt + 1, digest=None, review_pin=None)
         patch = await port.patch(f)
         if patch is None:
             return retry(f, None)
@@ -99,8 +110,11 @@ async def step(port: Port, f: Frame) -> Frame:
         if await port.restore(f) is True:
             return update(f, digest=f.previous, route="patch")
     elif f.route == "review":
-        verdict = await port.review(f)
-        f = update(f, state="reviewing")
+        if isinstance(port, RepositoryPort):
+            verdict, pin = await port.independent_review(f)
+        else:
+            verdict, pin = await port.review(f), None
+        f = update(f, state="reviewing", review_pin=pin)
         if verdict == "approved":
             return update(f, route="test")
         if verdict in ("changes_requested", "rejected"):

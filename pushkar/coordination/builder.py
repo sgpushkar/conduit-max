@@ -15,7 +15,7 @@ def initial(frame: Frame) -> Flow:
 
 def build(port: Port, saver, *, clock=time.time, pause_after=None):
     graph = StateGraph(Flow)
-    names = ["clone", "scan", "patch", "review", "test", "restore", "approval"]
+    names = ["clone", "analyze", "scan", "patch", "review", "test", "restore", "approval"]
     for name in names:
         graph.add_node(name, node(name, port, clock))
         graph.add_conditional_edges(name, route, names + [END])

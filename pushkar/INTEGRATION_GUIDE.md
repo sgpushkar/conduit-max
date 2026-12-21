@@ -84,6 +84,12 @@ At orchestr/app/worker.py::startup open postgres with an operator-approved direc
 
 In execute_run acquire a P06 fenced claim before calling Recovery.begin or resume. Derive thread with scope.opaque_id("graph", "1.0.0") and frame binding with scope.opaque_id(thread, str(policy_revision)) from trusted server records. Recheck owner, policy revision, epoch, cancellation, deadline and latest durable attempt in guard. Reconcile any conflicting or incomplete checkpoint before retry. Never supply caller-selected checkpoint IDs. Use fresh authorized credentials outside graph state. Resolve P04 sealed artifacts and expected tree from the immutable P05 record under owner and digest, rebuild in isolation and check HEAD and tree. Never repeat a provider effect on recovery.
 
+## P09 repository and review gates
+
+Run the P07 commands with tests/test_p09.py and tests. Wrap the existing P07 worker port in RepositoryPort before build or Recovery. At orchestr/app/services/orchestrator.py::_execute inject Y07 inventory and baseline adapters ahead of agents/scanner.py. The current independent gate supports SAST with positive file counts and matching rulesets. Keep unsupported domains explicit. Persist the baseline and immutable per-attempt records externally. Checkpoint only their hashes.
+
+In agents/reviewer.py pass masked evidence and diff without coder reasoning. The injected prepare operation must bind this verdict to separate trusted path, secret, syntax and risky-change checks and predeclare applicable suites before agents/tester.py runs. Use P03 verification for integrity, rescan and nonempty behavioral tests. Load frozen records on restart, include gates in the P05 delivery recheck and keep old jobs on their original executor. Real Y07 normalization, validator execution, mixed-domain parity and production wiring remain review gates.
+
 ## Module boundary
 
 Accept an owner-bound RunCreate projection with a pinned repository, optional selected target and policy snapshot. Emit ordered transitions, independent agent outcomes, a per-finding decision ledger and a pause or terminal Run projection. Reject conflicting evidence IDs and unknown registry entries. Never treat a graph resume as consent.
