@@ -16,6 +16,95 @@ Before coding, log the inspected revision, current behavior, reused symbols, unc
 
 **Pending coordination** — Receive repository declarations from Yash through the graph. Supply Pushkar an immutable registry, owner/target protocol and inspector and infra_analyzer adapters. Give Sukant sanitized enrollment, offline, scope-denial and proposal examples. Pushkar owns all production schema, route and worker wiring.
 
+## 2026-12-21 · Pre-coding inspection · feat/soham-infra-inspection 899d39e
+
+**Status** — In progress (awaiting approval of `soham/requirements-dev.txt` pins before writing S01 code). No module code, harness, dependency manifest or production changes written yet.
+
+**Inspected revision and branch** — `899d39e` (docs commit directly atop `b17961c`; no application code changes since `b17961c`) on feature branch `feat/soham-infra-inspection` (tracking `origin/feat/soham-infra-inspection`, clean tree). Team switched from same-branch `main` to separate feature branches; work stays strictly inside `soham/` and stages only owned paths for Pushkar to integrate later.
+
+**Inspected sources** — Root `README.md`, all 7 files in `docs/CONDUIT_Documentation/`, `CONDUIT_Updated_Implementation_Plan.md`, `IMPLEMENTATION_AUDIT.md`, `IMPLEMENTATION_ROADMAP.md`, `TEAM_IMPLEMENTATION_OVERVIEW.md`, `docker-compose.yml`, `orchestr/requirements.txt`, `orchestr/pytest.ini`, `orchestr/app/main.py`, `orchestr/app/api/runs.py`, `orchestr/app/security/sessions.py`, `orchestr/app/security/crypto.py`, `orchestr/app/models/schemas.py`, `orchestr/app/db/models.py`, `orchestr/app/db/store.py`, `orchestr/migrations/versions/0001_runs.py`, `orchestr/app/agents/tester.py`, and `orchestr/tests/test_v2.py`.
+
+**`agent/` check and uncovered gap** — Root `agent/` does **not** exist at `899d39e`. `orchestr/app/` contains no `targets.py`, `agent_ws.py`, `agent_broker.py`, `allowlist.py`, `redaction.py`, `inspector.py`, `infra_analyzer.py`, `repo_analyzer.py`, `graph/` or `reports.py`. All planned `soham/inspection/` capabilities represent real gaps.
+
+**Current behavior and reuse decisions (integration references only — no edits to `orchestr/`)**
+- `orchestr/app/main.py` registers only `auth`, `repos`, and `runs` (note: lines 26–27 still call `set_session_redis(None)` / `runs.run_limiter.set_redis(None)` unconditionally while importing conditionally under `config.USE_QUEUE`). Reuse for coordinated target router registration.
+- `orchestr/app/security/sessions.py::current` and `csrf` handle browser auth/CSRF. Reuse for owner-facing `/api/targets` endpoints; keep machine/agent authorization separate.
+- `orchestr/app/api/runs.py::_get` enforces `r.user_id != s.user_id -> 404`. Reuse this ownership check pattern for target endpoints and test owner isolation alongside `orchestr/tests/test_v2.py::test_runs_isolated_between_users`.
+- `orchestr/app/security/crypto.py` provides Fernet encryption (`TOKEN_ENCRYPTION_KEY`) for queued GitHub tokens; do not share GitHub/LLM credentials with the standalone agent.
+- `orchestr/app/db/models.py` and `orchestr/migrations/versions/0001_runs.py` define `runs` only. Pushkar owns migration `0002` and `orchestr/app/db/store.py` / `orchestr/app/models/schemas.py` updates; S01 will supply record requirements only.
+- `docker-compose.yml` provisions Postgres 16, PgBouncer, and Redis 7 (dev data infra only). `orchestr/app/agents/tester.py` Docker CLI (`SANDBOX`) serves repository testing only (and contains `ALLOW_HOST_TESTS` host fallback); never repurpose it for VPS inspection.
+- `orchestr/requirements.txt` uses lower bounds (`pydantic>=2.6`, `httpx>=0.27`, `pytest>=8`, `pytest-asyncio>=0.23`). `IMPLEMENTATION_AUDIT.md` records audited installed versions on Python 3.10.6: `pydantic 2.14.1`, `httpx 0.28.1`, `pytest 9.1.1`, `pytest-asyncio 1.4.1`.
+
+**Proposed module → production file mapping (unchanged; coordinated by Pushkar)**
+- `soham/inspection/{policy,executor,redactor,host,network,proxy,dns,containers,enrollment,client}.py` → proposed `agent/conduit_agent/` (plus `agent/deploy/` systemd unit, with no sudo helper, no Docker group, no raw socket).
+- `soham/inspection/{broker,leases}.py` → proposed `orchestr/app/services/agent_broker.py`, `orchestr/app/security/allowlist.py`, and `orchestr/app/api/targets.py` (browser routes) + agreed agent polling route.
+- `soham/inspection/{analyzer,followup,adapter,proposals}.py` → proposed `orchestr/app/agents/{infra_analyzer,inspector}.py` and shared `orchestr/app/{main.py,db/store.py,models/schemas.py}` wiring.
+
+**Contract discrepancy flagged for Pushkar — `capabilities` field (Contract 1.0.0)**
+- **Issue**: `soham/README.md`, `soham/AGENT_INSTRUCTIONS.md`, and `soham/IMPLEMENTATION_PLAN.md` state to emit `capabilities` alongside observations, limitations, and coverage, and S01 requires modeling capabilities in the local policy model. However, the canonical **Shared contract 1.0.0** table in `soham/INTEGRATION_GUIDE.md` does **not** include a `capabilities` field on `AgentOutput` (nor on `Observation` or `Coverage`).
+- **Decision (temporary)**: Keep `capabilities` **internal** to `soham/inspection/` policy/target models for now; do **not** emit it as an extra top-level field on Contract 1.0.0 `AgentOutput` messages.
+- **Action needed (Pushkar)**: Confirm whether `capabilities` should remain internal/target-registry-only (e.g., on the `Target` record in migration `0002`, matching `CONDUIT_Updated_Implementation_Plan.md` §0.3) or be added to Contract 1.0.0 via a coordinated minor version update across all four integration guides.
+- **Consumer impact**: None while kept internal; avoids violating Contract 1.0.0 strict field expectations.
+
+**Policy conflicts noted (Release 1 precedence)**
+- Earlier `CONDUIT_Updated_Implementation_Plan.md` §§2–3 examples referencing `conduit-probe-helper` / `sudoers.d-conduit`, `http_probe` / `controlled_verification`, `supervised_remediation`, and `applied`/`verified` host proposal statuses conflict with Release 1 constraints and `CONDUIT_Updated_Implementation_Plan.md` §6. S01–S09 enforce `read_only` only, zero sudo/helper/Docker group/raw socket, zero active HTTP probes, and inert `proposed` host advice only.
+
+**Environment note / blocker**
+- `py -0` on this Windows host lists only **Python 3.13** (Microsoft Store WindowsApps package); **Python 3.11** (suggested in `INTEGRATION_GUIDE.md`) is not installed. Launching the WindowsApps `python3.13.exe` inside the sandbox returned `Access is denied`, so venv creation / `pip install` / `pytest` verification will require either running outside the sandbox or using a standalone Python 3.11+ installation.
+
+**Next step** — Present proposed `soham/requirements-dev.txt` pins to user for approval, then implement S01 (`inspection/policy.py`, `fixtures/targets.json`, `tests/test_s01.py`, `inspection/__init__.py`, `inspection/demo.py` with `--scenario C1`).
+
+## 2026-12-21 · S01 · Local policy model (locally tested)
+
+**Status** — Locally tested (27 passed in 0.37s; C1 demo exited 0). Ready for Pushkar review of migration `0002` record requirements and open questions below. Note: `requirements-dev.txt` comment line 3 still mentions Python 3.13; actual `.venv` uses Python 3.11 (`cp311-win_amd64`) via `python`.
+
+**Branch and revision** — `feat/soham-infra-inspection`, base `899d39e`.
+
+**Files created (strictly inside `soham/`)**
+- `soham/requirements-dev.txt` — approved exact pins: `pydantic==2.14.1`, `httpx==0.28.1`, `pytest==9.1.1`, `pytest-asyncio==1.4.1`.
+- `soham/inspection/__init__.py` — package exports.
+- `soham/inspection/policy.py` — strict frozen (`extra="forbid"`) Contract 1.0.0 boundary types (`AgentInput`, `RepoContext`, `Policy`, `PolicyScope`, `Operation`, `Cancellation`, `EvidenceRef`, `Coverage`, `AgentError`, `ExecutionMeta`, `AgentOutput`), immutable `MappingProxyType` closed read-only `OPERATION_REGISTRY` (10 operations across the 6 Release 1 domains; no shell, no sudo helper, no active HTTP probe, no Docker socket/write ops), internal `TargetRecord` and `ActorContext`, `FakeClock`, `RecordingExecutor` (zero host operations), `RequestBindingLedger` (nonce/request_id replay & conflict protection), `build_fake_transport` (`httpx.MockTransport`), and `authorize_target_request` / `dispatch_target_request`.
+- `soham/fixtures/targets.json` — synthetic fixture records (`target-a`, `target-b`, `target-empty`, `target-offline`, `target-revoked`, `target-pending`) with `fixed_clock_utc="2026-12-22T00:00:00Z"`.
+- `soham/inspection/demo.py` — `--scenario C1` CLI entry emitting Contract 1.0.0 JSON with zero target work, zero executor calls, zero transport calls, and no backend imports or `.env` loading.
+- `soham/tests/test_s01.py` — tests covering registry immutability, unknown fields, broader modes rejected, missing `target_id` / `mode`, major version & UTC timestamp enforcement, authorized dispatch & replay/conflict blocking, 19 parametrized denial cases asserting zero executor calls, scope expansion, expired consent, coverage gap reasons, fake transport, and C1 demo assertions (including `"capabilities" not in output`).
+
+**Contract compliance & open questions for Pushkar**
+- Contract version: `1.0.0`. `capabilities` and per-domain `allowed_fields` remain internal on `TargetRecord` / `OperationSpec` and are omitted from Contract 1.0.0 `AgentOutput`.
+- **Assumed counter type for `revision` / `policy_revision`**: modeled as positive integer (`StrictInt >= 1`; `Cancellation.revision >= 0`). Confirm with Pushkar whether `Policy.revision` and `Operation.policy_revision` should be integer counters or opaque strings before migration `0002`.
+- **Domain names**: used `os_services`, `network_ports`, `reverse_proxy`, `rate_limiting`, `dns_domain`, `containers` (matching `CONDUIT_Updated_Implementation_Plan.md` §0.2). Confirm exact canonical enum strings with Pushkar and Sukant.
+
+**Record requirements for Pushkar's migration `0002` (handoff — Soham does not edit migrations)**
+- `targets` table: `target_id` (PK), `owner_id` (indexed; reuse `runs.py::_get` `404` owner isolation), `host_label`, `environment_type`, `enrollment_status` (`pending`/`enrolled`/`revoked`/`expired`), `consent_active` (bool), `consent_expires_at` (UTC timestamptz), `policy_revision` (int ≥ 1), `scope` (JSONB: `domains[]`, `allowed_domains[]`, `allowed_ports[]`, `allowed_config_paths[]`, `mode="read_only"`), `allowed_fields` (JSONB per domain, internal), `capabilities` (JSONB string array, internal), `heartbeat_ttl_seconds` (int, default 60), `last_seen_at` (nullable UTC timestamptz), `revoked_at` (nullable UTC timestamptz), `guest_or_demo` (bool default false), `token_hash` (hash only — never store raw tokens), `created_at`, `updated_at`.
+- `operation_requests` / `command_logs` table: `request_id` (unique, bound to digest of `run_id` + `target_id` + `operation_id` + canonical `args`), `run_id` (FK), `target_id` (FK), `actor_id`, `operation_id`, `args` (JSONB, validated), `nonce` (unique per `target_id`), `policy_revision`, `expires_at` (UTC timestamptz), `deadline_at` (UTC timestamptz), `status`, `exit_code` (nullable), `redacted_output`, `redaction_count`, `duration_ms`, `created_at`.
+
+**Verification status** — Locally tested on 2026-12-22 by Soham using `python -m venv .venv` (**Python 3.11**, `cp311-win_amd64`; pip 24.0; sandbox blocked `WindowsApps` Python 3.13 so Soham ran locally):
+- Installed exact pins from `soham/requirements-dev.txt` (`pydantic==2.14.1`, `httpx==0.28.1`, `pytest==9.1.1`, `pytest-asyncio==1.4.1`) plus transitive dependencies (`pydantic-core==2.50.1`, `httpcore==1.0.9`, `anyio==4.16.0`, `annotated-types==0.8.0`, `typing-extensions==4.16.0`, `typing-inspection==0.4.5`, `certifi==2026.11.20`, `idna==3.22`, `h11==0.16.0`, `colorama==0.4.6`, `iniconfig==2.3.1`, `packaging==26.4`, `pluggy==1.7.0`, `pygments==2.21.0`). Exit status: 0.
+- `.\.venv\Scripts\python.exe -m inspection.demo --scenario C1` — Exit status: 0. Output confirmed `scenario: "C1"`, `target_work_emitted: false`, `inspector_invoked: false`, `coder_invoked: false`, `delivery_invoked: false`, `executor_calls: 0`, `transport_calls: 0`, and valid Contract `1.0.0` `agent_output` (`schema_version: "1.0.0"`, `run_id: "run-a"`, `status: "completed"`, `findings: []`, `coverage[0].status: "completed"`, `inspected_count: 0`, no `target_id`, no `observations`, no `capabilities`).
+- `.\.venv\Scripts\python.exe -m pytest -q tests` — Exit status: 0. **`27 passed in 0.37s`**.
+- **Reminder**: keep `soham/.venv/` untracked; stage only specific owned files inside `soham/`.
+
+**Next step** — Proceed to **S02 · Bounded local executor** (`soham/inspection/executor.py`, `soham/inspection/redactor.py`, `soham/tests/test_s02.py`) after user confirmation.
+
+## 2026-12-22 · S02 · Bounded local executor (locally tested)
+
+**Status** — Locally tested (`44 passed in 0.48s` covering S01 + S02).
+
+**Branch and base revision** — `feat/soham-infra-inspection`, base `899d39e` (with S01 locally tested, uncommitted).
+
+**Files created / updated (strictly inside `soham/`)**
+- `soham/inspection/redactor.py` — idempotent target-side secret scrubbing (`redact_text`, `redact_value`, `contains_secret`, `redact_error_message`) covering PEM private keys, credentialed URIs, Authorization headers (including Nginx `proxy_set_header`), Cookie/Set-Cookie, Nginx `ssl_certificate_key`/`auth_basic_user_file`, GitHub/AWS/Google/`sk-`/Slack/JWT tokens, and `.env`/YAML/JSON sensitive key-values, plus allowlist minimization (`minimize_fields`, `redact_and_minimize`).
+- `soham/inspection/executor.py` — immutable `COMMAND_SPECS` mapping all 10 `OPERATION_REGISTRY` IDs to fixed read-only `argv` or `provider` specs (no shell, sudo, Docker CLI/raw socket, `cat`, or active HTTP probes; `--` option terminator on `systemctl show`; fixed argv for `ss -tulpn`), credential-discarding `build_minimal_env`, platform-safe `build_posix_rlimit_preexec`, `compute_effective_timeout` (`min(15s, spec, limits, deadline, expiry)`), `drain_bounded_chunks` (stops immediately on > `64 KiB`), injected-runner `BoundedExecutor`, and `RecordingCommandRunner` (zero host operations). Fails closed on denied inputs (zero runner calls), timeout, combined output overflow, invalid provider JSON, and post-execution cancellation with zero raw partial data transmitted.
+- `soham/inspection/__init__.py` — exported S02 executor and redactor symbols.
+- `soham/requirements-dev.txt` — updated line 3 comment to note Python 3.11+ (`cp311-win_amd64`).
+- `soham/tests/test_s02.py` — tests covering command/registry parity & forbidden tools, 7 denied-input cases with zero runner calls, minimal env scrubbing, shortest-bound timeout calculation, 3 timeout modes, combined stdout+stderr & structured-payload overflow discarding, incremental chunk drain stopping at 64 KiB, all secret families + idempotency + non-secret boolean preservation, field minimization & dropped-field suppression, authorized provider dispatch, post-execution cancellation, unavailable status, and POSIX `RLIMIT_*` hook.
+
+**Verification status** — Locally tested on 2026-12-22 by Soham from `soham/` using `.\.venv\Scripts\python.exe -m pytest -q tests` (Python 3.11):
+- Initial run: `1 failed, 43 passed in 0.77s` — `test_redactor_scrubs_all_secret_classes_and_is_idempotent` caught whitespace backtracking bypassing the negative lookahead on `Cookie: [REDACTED:COOKIE]` (so `contains_secret(scrubbed)` returned `True`).
+- Fix: updated placeholder lookaheads in `soham/inspection/redactor.py` to absorb leading whitespace inside `(?!\s*\[REDACTED:[A-Z0-9_]+\]...)` and anchor trailing delimiters/end-of-line (`@`, `;`, `,`, `}`, whitespace, or `$`), keeping `contains_secret` strict without weakening detection against spoofed prefixes. Added spoofed-prefix regression assertions (`Cookie: [REDACTED:COOKIE] session=realval`, `password=[REDACTED:SECRET]leaked`) in `soham/tests/test_s02.py`.
+- Re-run: Exit status `0`. **`44 passed in 0.48s`**.
+
+**Next step** — Optionally commit S01 + S02 on `feat/soham-infra-inspection` (explicit `soham/` paths only, excluding `.venv/`), then proceed to **S03 · Inventory and topology** (`soham/inspection/host.py`, `soham/inspection/network.py`, `soham/fixtures/linux.json`, `soham/tests/test_s03.py`) after user confirmation.
+
 ## Recording future work
 
 Append dated entries with task ID, author, revision, files, contract version, setup changes and rationale. Include expected vs actual results, exact test commands, exit status, redacted evidence location, outstanding blockers and next owner. Label each entry planned, in progress, blocked, locally tested or integration accepted. Preserve superseded decisions and link corrective entries.
