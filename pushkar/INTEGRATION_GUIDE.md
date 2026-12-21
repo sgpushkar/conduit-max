@@ -52,6 +52,14 @@ From pushkar/ run `..\orchestr\.venv\Scripts\python.exe -B -m pytest -q -p no:ca
 * Inject dedicated authenticated encryption and decryption callbacks into seal_patch and open_patch. Follow the existing text interface of orchestr/app/security/crypto.py with a separate artifact key. The encrypted payload must go to a protected artifact service separately from the serializable reference. Verify authorization again before opening. Exact bytes remain independent of display masking. P05 must bind the reviewed proposal bundle and delivery action separately.
 * See the [migration proposal](0002_PROPOSAL.md) before adapting PgStore, MemoryStore, both SSE paths, report output and provider requests. Do not replace the current executable Run document with this display projection. The production paths still need coordinated changes and real canary checks.
 
+## P05 manual delivery checks
+
+Run `..\orchestr\.venv\Scripts\python.exe -B -m pytest -q -p no:cacheprovider tests/test_p05.py` from pushkar/. A temporary local Git index exercises pinned reconstruction. All provider effects are simulated.
+
+After session and CSRF checks, adapt both approval spellings to Delivery.approve. Validate the body with the strict local Approval projection. Resolve Reviewed, Proof and SealedPatch from owner-scoped server storage only. The reviewed attempt is mandatory in this adapter. Coordinate its transport with the API and UI owners before integration. Map missing fields to 422, denied authority to 403 and Conflict to 409. The immutable proposal order and exact patch bytes determine the digest. Discard cannot publish. No host actions exist.
+
+Use one shared Delivery instance for local simulation. The production port must rebuild the candidate in isolation, push only that verified immutable tree to a fresh branch, verify the existing branch head before a PR and reconcile ambiguous remote outcomes by run, attempt and destination. Persist intent and receipts transactionally before multi-process use. The in-process journal survives a failed PR call only within one instance. No production GitHub endpoint has been changed.
+
 ## Module boundary
 
 Accept an owner-bound RunCreate projection with a pinned repository, optional selected target and policy snapshot. Emit ordered transitions, independent agent outcomes, a per-finding decision ledger and a pause or terminal Run projection. Reject conflicting evidence IDs and unknown registry entries. Never treat a graph resume as consent.

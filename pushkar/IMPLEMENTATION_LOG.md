@@ -1,5 +1,13 @@
 # Pushkar · Implementation log
 
+## 2026-12-22 · P05 · Locally tested, review pending
+
+Added `coordination/delivery.py` and `tests/test_p05.py`. From pushkar/ ran `..\orchestr\.venv\Scripts\python.exe -B -m pytest -q -p no:cacheprovider --tb=short tests/test_p05.py` and repeated with `tests`. Both returned 0 with 40 focused and 190 cumulative passes. Tested both approval spellings, stale proofs, changed content, owner and credential mismatch, competing actions, revocation, separate push and PR receipts, and local Git index reconstruction. No live GitHub effects. Provider reconciliation, durable delivery claims, API and UI binding remain integration requirements.
+
+## 2026-12-22 · P05 · In progress
+
+At `750e6f9`, inspected `orchestr/app/api/runs.py::Approval`, `approve` and `orchestr/app/services/orchestrator.py::publish`. Reuse the existing session, Pipeline and GitHub integration through future adapters. The current path lacks digest binding and may push a mutable worktree. Model the common approval barrier and separate effect receipts under `coordination/delivery.py`. Reuse P02 scope checks, P03 per-finding decisions and P04 protected artifacts. No live delivery or new production endpoint.
+
 ## 2026-12-22 · P04 · Locally tested, review pending
 
 Added `coordination/evidence.py`, `coordination/projections.py`, `tests/test_p04.py` and [0002_PROPOSAL.md](0002_PROPOSAL.md). Updated the local guide, queue and README. Shared contracts, dependency manifests, schemas and production files are unchanged.
