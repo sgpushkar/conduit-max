@@ -232,6 +232,7 @@ Before coding, log the inspected revision, current behavior, reused symbols, unc
 **Verification status** — Locally tested on 2026-12-22 by Soham from `soham/` using `.\.venv\Scripts\python.exe -m pytest -q tests` (Python 3.11):
 - Exit status `0`. **`79 passed in 0.68s`**.
 - Demo entries verified locally: `--scenario C1` (exit 0, `target_work_emitted: false`, `executor_calls: 0`, `transport_calls: 0`), `--scenario C2` (exit 0, `observations_returned: 1`, `followup_status: "unavailable"`, `target_offline`, zero host/coder/delivery actions).
+- S09 being committed and pushed to `origin/feat/soham-infra-inspection` (explicit `soham/` paths only, excluding `.venv/`).
 
 ## 2026-12-22 · Independent readiness handoff summary (S01–S09)
 
