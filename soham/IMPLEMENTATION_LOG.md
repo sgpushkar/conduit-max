@@ -197,9 +197,9 @@ Before coding, log the inspected revision, current behavior, reused symbols, unc
 
 **Next step** — Optionally commit S07 on `feat/soham-infra-inspection` (explicit `soham/` paths only, excluding `.venv/`), then proceed to **S08 · Inspection graph port** (`soham/inspection/adapter.py`, `soham/inspection/followup.py`, `soham/tests/test_s08.py`) after user confirmation.
 
-## 2026-12-22 · S08 · Inspection graph port (written, awaiting local test run)
+## 2026-12-22 · S08 · Inspection graph port (locally tested)
 
-**Status** — Written (awaiting local Python 3.11 pytest + `demo --scenario C2` execution by Soham; sandbox blocks `WindowsApps` Python).
+**Status** — Locally tested (`75 passed in 0.73s`; `--scenario C2` exited 0).
 
 **Branch** — `feat/soham-infra-inspection` (S07 verified `72 passed in 0.67s`).
 
@@ -210,12 +210,54 @@ Before coding, log the inspected revision, current behavior, reused symbols, unc
 - `soham/tests/test_s08.py` — tests covering C2, normalized duplicate suppression, invalid operation counting, 12-step / 3-loop exhaustion, code-only bypass with zero broker calls, duplicate pre-dispatch suppression, cancellation, and expired deadline.
 - `soham/inspection/__init__.py` — exported S08 symbols.
 
-**Verification status** — Pending Soham running locally from `soham/`:
-- `.\.venv\Scripts\python.exe -m inspection.demo --scenario C2`
-- `.\.venv\Scripts\python.exe -m pytest -q tests`
-- Expected: `demo --scenario C2` exits 0 with `observations_returned: 1`, `followup_status: "unavailable"`, `host_action_invoked: false`; all S01–S07 (72) + S08 tests pass.
+**Verification status** — Locally tested on 2026-12-22 by Soham from `soham/` (Python 3.11):
+- `.\.venv\Scripts\python.exe -m inspection.demo --scenario C2` — Exit status `0`. Confirmed `observations_returned: 1`, `followup_status: "unavailable"` (`target_offline`), zero host/coder/delivery actions.
+- `.\.venv\Scripts\python.exe -m pytest -q tests` — Exit status `0`. **`75 passed in 0.73s`**.
+- Being committed and pushed to `origin/feat/soham-infra-inspection` (explicit `soham/` paths only, excluding `.venv/`).
 
-**Next step** — Append S08 test results here, then proceed to **S09 · Inert host advice** (`soham/inspection/proposals.py`, `soham/fixtures/labels.json`, `soham/tests/test_s09.py`).
+**Next step** — Proceed to final task **S09 · Inert host advice** (`soham/inspection/proposals.py`, `soham/fixtures/labels.json`, `soham/tests/test_s09.py`) after user confirmation.
+
+## 2026-12-22 · S09 · Inert host advice (locally tested)
+
+**Status** — Locally tested (`79 passed in 0.68s` covering S01–S09). Independent readiness achieved for S01–S09; **production integration remains pending Pushkar**.
+
+**Branch** — `feat/soham-infra-inspection` (S08 verified `75 passed in 0.73s` and `--scenario C2` exit 0, being committed/pushed by Soham).
+
+**Files created / updated (strictly inside `soham/`)**
+- `soham/inspection/proposals.py` — Contract `1.0.0` inert `HostProposal` (`kind="host_instruction"`, `status="proposed"` locked), canonical SHA-256 `compute_proposal_digest` / `compute_bundle_digest` excluding `status` and `artifact_digest`, `build_host_proposal`, `build_proposal_from_finding` (confirmed infra findings only), `assert_proposal_cannot_register`, `export_host_proposals` (`ProposalExportBundle` with `export_only=True`, `applied=False`, `fixed_verified=False`, `host_status="unchanged"`), `render_export_markdown` (HTML-escaped inert banner), and `load_labels_fixture`. Missing `rollback`, `pre_checks`, `manual_verification`, `finding_ids`, `evidence_refs`, or SSH/control-channel safeguards on firewall/network changes block export.
+- `soham/fixtures/labels.json` — independent positive (6), negative (6), ambiguous/unsupported (4), and negative-verification (2) fixture labels with explicit denominators (`total: 18`) for evaluation handoff to Sukant/U08.
+- `soham/tests/test_s09.py` — tests covering missing rollback/pre-checks/verification/safeguard export blocks, suspected-finding refusal, locked `proposed` status, canonical digest invariance/sensitivity, redaction of runtime-assembled secret canaries, `export_only`/`applied=False`/`fixed_verified=False` invariants, Markdown rendering, registry non-collision and broker rejection (`unknown_operation`), AST check confirming zero execution/network imports in `proposals.py`, and `labels.json` sanity/denominators.
+- `soham/inspection/__init__.py` — exported S09 symbols.
+
+**Verification status** — Locally tested on 2026-12-22 by Soham from `soham/` using `.\.venv\Scripts\python.exe -m pytest -q tests` (Python 3.11):
+- Exit status `0`. **`79 passed in 0.68s`**.
+- Demo entries verified locally: `--scenario C1` (exit 0, `target_work_emitted: false`, `executor_calls: 0`, `transport_calls: 0`), `--scenario C2` (exit 0, `observations_returned: 1`, `followup_status: "unavailable"`, `target_offline`, zero host/coder/delivery actions).
+
+## 2026-12-22 · Independent readiness handoff summary (S01–S09)
+
+**Readiness boundary** — **Independent local readiness: complete (`S01–S09`, `79 passed in 0.68s` on Python 3.11)**. **Production integration: NOT started / pending Pushkar** (fixture-only evidence does not establish production integration or real Linux/VPS safety).
+
+**Environment & dependencies (`soham/requirements-dev.txt`)** — Python 3.11 (`cp311-win_amd64`), `pydantic==2.14.1`, `httpx==0.28.1`, `pytest==9.1.1`, `pytest-asyncio==1.4.1`. Zero backend imports, zero `.env` loading, zero live network/host operations.
+
+**Module → proposed production mapping (coordinated by Pushkar — no production paths edited)**
+- `soham/inspection/{policy,redactor,executor,host,network,proxy,dns,containers,enrollment,client}.py` → proposed `agent/conduit_agent/` (unprivileged service only; no sudo helper, Docker group, raw daemon socket, or active HTTP probes).
+- `soham/inspection/{leases,broker}.py` → proposed `orchestr/app/services/agent_broker.py`, `orchestr/app/security/allowlist.py`, `orchestr/app/api/targets.py` (owner routes using `sessions.py::current`/`csrf` and `runs.py::_get` `404` isolation), and agreed machine polling route.
+- `soham/inspection/{analyzer,followup,adapter,proposals}.py` → proposed `orchestr/app/agents/{infra_analyzer,inspector}.py` and shared `orchestr/app/{main.py,db/store.py,models/schemas.py}` wiring (Pushkar owns LangGraph recursion, checkpointer, and migration `0002`).
+
+**Open items & cross-team handoffs**
+- **Pushkar**:
+  1. Confirm `capabilities` discrepancy (kept internal on `TargetRecord` and omitted from Contract `1.0.0` `AgentOutput`).
+  2. Confirm `Policy.revision` / `Operation.policy_revision` type (modeled as `StrictInt >= 1`; `Cancellation.revision >= 0`).
+  3. Confirm canonical six-domain strings (`os_services`, `network_ports`, `reverse_proxy`, `rate_limiting`, `dns_domain`, `containers`).
+  4. Agree on machine polling/heartbeat routes (placeholder constants `/api/agent/heartbeat`, `/api/agent/poll` in `client.py`).
+  5. Use S01 `targets` and `operation_requests`/`command_logs` record requirements for migration `0002`.
+  6. Rerun end-to-end integration tests in both memory and queue modes (owner isolation alongside `orchestr/tests/test_v2.py`, cancellation, missing evidence, and code-only manual-delivery regression).
+- **Yash**: Real compatibility test against Yash's `RepoContext` declarations (S07 currently uses `soham/fixtures/intent.json`).
+- **Sukant**: Sanitized fixture outputs from `demo --scenario C1`/`C2`, scope-denial & offline outcomes, inert host proposal exports, and `soham/fixtures/labels.json` (`total: 18`, 6 positive / 6 negative / 4 ambiguous-unsupported / 2 negative-verification).
+
+**Release 1 guardrails upheld** — Zero arbitrary shell, broad scanning, active HTTP probes, privilege escalation, `sudo`, Docker group, raw daemon socket, host writes, or automatic remediation. All synthetic test canaries are runtime-assembled via `"".join(...)` / `"\n".join(...)` / `".".join(...)` for GitHub Push Protection compatibility.
+
+**Next step** — Commit and push S09 explicit `soham/` paths to `origin/feat/soham-infra-inspection`, then coordinate review and production integration with Pushkar.
 
 ## Recording future work
 
