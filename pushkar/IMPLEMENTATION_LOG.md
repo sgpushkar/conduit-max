@@ -1,5 +1,13 @@
 # Pushkar · Implementation log
 
+## 2026-12-22 · P12 · Local rehearsal complete, rollout blocked
+
+Added coordination/rehearsal.py, tests/test_p12.py and recovery.md. Reran the three [rehearsal commands](recovery.md). The focused and full suites exited 0 with 37 and 350 passes. The separate backend command exited 1 after 27 existing tests passed and four parity traces matched. A16 failed in memory shutdown with UnboundLocalError. Preserved production files. Simulated recovery and rollback, version skew and effect reconciliation passed locally. Live service drills, team manifests, independent evaluation and integrated acceptance remain outstanding.
+
+## 2026-12-22 · P12 · In progress
+
+P11 verified at 0c8c270. Reviewed the three preserved backend suites, orchestr/app/config.py, main.py lifespan and P05/P08 recovery boundaries. The backend reads a local .env on import and creates workspaces. Use an isolated process with environment loading suppressed and disposable workspace. Compare existing Fake traces against P07 and exercise A16 shutdown explicitly. U08 is absent, so withhold integrated release acceptance.
+
 ## 2026-12-22 · P11 · Locally tested, review pending
 
 Added coordination/{proposal_gate,report_port}.py and tests/test_p11.py. P07 commands with tests/test_p11.py and tests returned 20 focused and 313 cumulative passes. Host-only graph skipped patch and receipt. Mixed graph yielded one verified repository finding and one proposed host change. Checked evidence links, owner changes, digest drift, safety fields, rollback, missing proof, ordered history and export parity. No production exports or provider calls.

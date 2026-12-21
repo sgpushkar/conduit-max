@@ -4,7 +4,7 @@ Read the [preservation policy](../TEAM_IMPLEMENTATION_OVERVIEW.md#existing-appli
 
 Own the typed LangGraph workflow, integration adapters, shared contracts and end-to-end release gates. Carry the unassigned backend safety, verification, identity and delivery work through coordinated integration. Other owners implement and test their own modules.
 
-**Current state** — P01–P11 are locally tested on `feat/pushkar-agent-orchestration-integration`. See the [run instructions](INTEGRATION_GUIDE.md) and [test log](IMPLEMENTATION_LOG.md). P05 models manual approval with simulated provider effects. P06 tests durable coordination with SQLite and a fake broker. P07 uses an injected LangGraph pipeline. P08 recovery is tested with memory checkpoints. P11 uses synthetic host advice and report inputs. P10 uses a simulated S08 broker. P09 uses synthetic Y07 inputs. [0002](0002_PROPOSAL.md) and [0003](0003_PROPOSAL.md) are proposals for review. Live integration, Y03 compatibility and team review remain pending.
+**P01–P12 have local test evidence. Production rollout is blocked.** The [cutover rehearsal](recovery.md) reproduced A16 during memory shutdown. See the [test log](IMPLEMENTATION_LOG.md) and [integration guide](INTEGRATION_GUIDE.md). P05–P11 use simulated effects, disposable storage and synthetic teammate inputs. Y07, S08, S09, U06 and U08 compatibility and integrated service checks remain pending. [0002](0002_PROPOSAL.md) and [0003](0003_PROPOSAL.md) remain proposals.
 
 ## First handoff
 

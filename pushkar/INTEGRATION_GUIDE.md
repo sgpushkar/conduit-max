@@ -104,6 +104,10 @@ Run the P07 commands with tests/test_p11.py and tests. Attach report_port.export
 
 Map S09 confirmed findings to accepted P10 evidence. Validate host proposals before freezing the ordered P05 bundle and again for export. Keep host-only advice outside Delivery and agent execution. Only repository artifacts go through existing coder, reviewer and tester. Map JSON sections to U06 and use indented JSON for the independent Markdown export. Missing risk labels and incomplete host coverage remain visible. Production content negotiation, rich report UI, repository proposal mapping and real S09/U06 compatibility are pending.
 
+## P12 cutover rehearsal
+
+See [recovery.md](recovery.md) for the exact commands, parity cases, module evidence, integration order, release blockers and rollback steps. Run the backend comparison in a separate interpreter. It intentionally propagates lifecycle failures. The local fixture matrix cannot substitute for integrated release evidence.
+
 ## Module boundary
 
 Accept an owner-bound RunCreate projection with a pinned repository, optional selected target and policy snapshot. Emit ordered transitions, independent agent outcomes, a per-finding decision ledger and a pause or terminal Run projection. Reject conflicting evidence IDs and unknown registry entries. Never treat a graph resume as consent.
