@@ -82,15 +82,17 @@ function SandboxApp() {
     []
   );
 
-  const loginAs = (login: string, userId: string, csrf: string) => {
+  const loginAs = (login: string, userId: string, csrf: string, seedSampleData = false) => {
     const s = sessionRef.current;
     s.setIdentity({ login, user_id: userId, demo: false, csrf });
-    s.setActiveRun(`run-${login}`, 2);
-    s.setRuns([{ id: `run-${login}` }]);
-    s.setApproval(`run-${login}`, { verdict: "approved" });
-    s.setStreamResult(`run-${login}`, { seq: 4 });
+    if (seedSampleData) {
+      s.setActiveRun(`run-${login}`, 2);
+      s.setRuns([{ id: `run-${login}` }]);
+      s.setApproval(`run-${login}`, { verdict: "approved" });
+      s.setStreamResult(`run-${login}`, { seq: 4 });
+    }
     setSessionTick((t) => t + 1);
-    log(`Switched account → ${login} (previous scoped state cleared)`);
+    log(`Switched account → ${login} (previous scoped state cleared${seedSampleData ? "; seeded mock data" : ""})`);
   };
 
   const doLogout = () => {
@@ -140,8 +142,8 @@ function SandboxApp() {
       <section style={{ border: "1px solid #334155", borderRadius: 10, padding: 16, background: "#0f172a" }}>
         <h2 style={{ margin: "0 0 10px", fontSize: 16 }}>U01 · Session, Legacy Mapping &amp; Guards</h2>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 12 }}>
-          <button onClick={() => loginAs("alice", "u1", "csrf-alice")} style={btn}>Sign in as Alice</button>
-          <button onClick={() => loginAs("bob", "u2", "csrf-bob")} style={btn}>Switch to Bob</button>
+          <button onClick={() => loginAs("alice", "u1", "csrf-alice", true)} style={btn}>Sign in as Alice (with data)</button>
+          <button onClick={() => loginAs("bob", "u2", "csrf-bob", false)} style={btn}>Switch to Bob (clean)</button>
           <button onClick={doLogout} style={btnMuted}>Logout</button>
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, fontSize: 12 }}>
@@ -219,7 +221,7 @@ const btn: React.CSSProperties = {
 const btnActive: React.CSSProperties = {
   ...btn,
   background: "#2563eb",
-  borderColor: "#3b82f6",
+  border: "1px solid #3b82f6",
 };
 
 const btnMuted: React.CSSProperties = {

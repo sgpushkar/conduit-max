@@ -166,3 +166,11 @@ When independent tasks pass review and tests, Pushkar wires them into existing s
 - **Verification:**
   - `..\viewr\node_modules\.bin\vitest.cmd run --config vitest.config.ts` → **2 files passed, 13/13 tests passed** (exit 0).
 - **Next step:** Start **U03** (Event reducer & live 7-agent board: `console/events.ts`, `console/PipelineStatus.tsx`, `tests/U03.test.tsx`) and plug it into the sandbox!
+
+### 2026-12-22 — Browser QA Pass on U01 + U02 (Real Bug Caught & Fixed!)
+- **What we tested:** Live interactive verification in Chrome on `http://localhost:5174/`.
+- **Bugs caught & fixed:**
+  1. `ApprovalPanel.tsx`: A `409 Conflict` calling `onRefresh()` changed `baseSha` and accidentally wiped out the `Conflict — Refreshing (Not Replayed)` banner + `request_id` immediately. Fixed with `preserveConflictBannerRef` so the banner stays visible after refresh while confirmation resets and approval is **not** replayed.
+  2. `preview/main.tsx`: Fixed React `border` / `borderColor` shorthand conflict warning and separated `Sign in as Alice (with data)` from `Switch to Bob (clean)` so account clearing is unmistakable.
+  3. `ApprovalPanel.tsx`: Added `id` / `name` attributes to form inputs (0 DevTools form issues).
+- **Result:** **ALL U01 + U02 browser checks PASSED**, Vitest **13/13 passed**, `tsc` **0 errors**.

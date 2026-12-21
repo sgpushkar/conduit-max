@@ -53,3 +53,14 @@ Append dated entries with task ID, author, revision, files, contract version, se
 **Verification** — Vitest `2 passed (2)`, `13 passed (13)` (exit `0`).
 
 **Next owner / item** — Sukant · U03 (Event reducer and live board).
+
+## 2026-12-22 · U01 + U02 · Browser QA verification & conflict banner fix
+
+**Status** — `locally tested` (automated Vitest + `tsc` + manual Chrome browser QA passed).
+
+**Bug fixed** — `console/ApprovalPanel.tsx` previously cleared its `statusMessage` whenever `candidate.baseSha` updated, which hid the `Conflict — Refreshing (Not Replayed)` alert right after `onRefresh()`. Added `preserveConflictBannerRef` so the conflict message and `request_id` persist across the conflict-triggered refresh. Also added `id`/`name` attributes to inputs and fixed `border`/`borderColor` shorthand mixing in `preview/main.tsx` plus added clean `Switch to Bob (clean)` behavior.
+
+**Verification**
+- Vitest: `2 passed (2)`, `13 passed (13)` (exit `0`).
+- `tsc --noEmit`: exit `0`.
+- Chrome QA on `http://localhost:5174/`: all U01 + U02 checks **PASS**; 0 React `border`/`borderColor` warnings; 0 form field `id`/`name` issues.

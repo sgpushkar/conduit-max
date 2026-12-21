@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ApprovalCandidate,
   ApprovalSubmitResult,
@@ -58,11 +58,18 @@ export default function ApprovalPanel({
     requestId?: string;
   }>({ kind: "idle", text: "" });
 
-  // Reset confirmation and feedback whenever the candidate changes
+  const preserveConflictBannerRef = useRef(false);
+
+  // Reset confirmation whenever the candidate changes, while preserving a conflict banner
+  // triggered by the conflict's own refresh so the user can see why the approval did not replay.
   useEffect(() => {
     setConfirmed(false);
-    setStatusMessage({ kind: "idle", text: "" });
     setBranchName(candidate.defaultBranch ?? `conduit/${candidate.runId}`);
+    if (preserveConflictBannerRef.current) {
+      preserveConflictBannerRef.current = false;
+      return;
+    }
+    setStatusMessage({ kind: "idle", text: "" });
   }, [candidate.runId, candidate.attempt, candidate.baseSha, candidate.artifactDigest, candidate.defaultBranch]);
 
   const eligibility = checkCandidateEligibility(candidate);
@@ -105,6 +112,7 @@ export default function ApprovalPanel({
 
       // Changed base / digest conflict triggers refresh without replaying approval
       if (handled.shouldRefresh) {
+        preserveConflictBannerRef.current = true;
         await onRefresh();
       }
     } catch (err) {
@@ -203,9 +211,11 @@ export default function ApprovalPanel({
               </label>
             ))}
             {isRemotePublish && (
-              <label style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 8, fontSize: 12 }}>
+              <label htmlFor={`approval-branch-${candidate.runId}`} style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 8, fontSize: 12 }}>
                 Target Branch Name
                 <input
+                  id={`approval-branch-${candidate.runId}`}
+                  name="target-branch"
                   type="text"
                   value={branchName}
                   onChange={(e) => setBranchName(e.target.value)}
@@ -251,8 +261,10 @@ export default function ApprovalPanel({
             </div>
           )}
 
-          <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
+          <label htmlFor={`approval-confirm-${candidate.runId}`} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
             <input
+              id={`approval-confirm-${candidate.runId}`}
+              name="approval-confirm"
               type="checkbox"
               checked={confirmed}
               onChange={(e) => setConfirmed(e.target.checked)}
