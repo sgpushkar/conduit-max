@@ -51,7 +51,12 @@ async def scan(workdir: Path, run=None) -> ScanResult:
     code, out = await run_cmd(cmd, cwd=workdir)
     if code is None:
         return ScanResult(status="unavailable", note="semgrep is not installed; no scan was performed")
+    if code != 0:
+        return ScanResult(status="failed", note="Scan did not finish successfully")
     try:
+        parsed = json.loads(out[out.index("{"):out.rindex("}") + 1])
+        if not isinstance(parsed.get("results"), list) or parsed.get("errors"):
+            return ScanResult(status="failed", note="Incomplete scanner results")
         return ScanResult(status="ok", findings=parse_semgrep(out))
     except Exception:
-        return ScanResult(status="failed", note=f"semgrep exited {code}: {out[-500:]}")
+        return ScanResult(status="failed", note="Unreadable scanner output")

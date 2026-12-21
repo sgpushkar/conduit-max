@@ -1,0 +1,109 @@
+"""Opt-in disposable Docker service test. Run from orchestr/."""
+import asyncio
+import json
+import os
+from pathlib import Path
+import secrets
+import subprocess
+import sys
+import tempfile
+
+from cryptography.fernet import Fernet
+
+
+async def exercise():
+    from app.main import app, lifespan, ready
+    from app.services.orchestrator import orchestrator
+    from app.models.schemas import RunCreate, RunState
+    from app.security import sessions
+    from app.worker import startup, shutdown, execute_run
+    from coordination.claims import Journal
+    from coordination.evidence import Scope
+    from coordination.events import EventBus
+    from tests.test_conduit import Fake, APPROVE, chk
+
+    async with lifespan(app):
+        assert (await ready())["mode"] == "postgres+redis"
+        queue = orchestrator.queue
+        sid, session = sessions.new_session()
+        session.user_id = "test"
+        await sessions.save_session(sid, session)
+        assert (await sessions.load_session(sid)).user_id == "test"
+        await queue.delete("session:" + sid)
+        assert await sessions.load_session(sid) is None
+        ctx = {"redis": queue}
+        await startup(ctx)
+        try:
+            ctx["orch"].pipe = Fake(APPROVE, chk("passed"))
+            run = orchestrator.create(RunCreate(repo_url="https://github.com/example/test"), "test")
+            await orchestrator.store.save(run)
+            await execute_run(ctx, run.id)
+            stored = await orchestrator.store.get(run.id)
+            assert stored.state == RunState.awaiting_approval
+            await execute_run(ctx, run.id)
+            assert (await orchestrator.store.get(run.id)).history == stored.history
+            assert not await orchestrator.store.list_runs("other")
+            scope = Scope(run_id=run.id, owner_id="test")
+            journal = Journal()
+            journal.enqueue(scope)
+
+            async def allowed(current):
+                return current == scope
+
+            stream = EventBus(journal, queue, 10).stream(scope, allowed)
+            try:
+                assert (await anext(stream)).seq == 1
+                journal.claim(scope, "worker", 30)
+                await EventBus(journal, queue).notify(scope, 2)
+                assert (await asyncio.wait_for(anext(stream), 3)).seq == 2
+            finally:
+                await stream.aclose()
+                journal.close()
+        finally:
+            await shutdown(ctx)
+    print("Passed migration, pooled persistence, worker replay, session revocation and Redis notification")
+
+
+def main():
+    root = Path(__file__).resolve().parents[1]
+    sys.path.insert(0, str(root))
+    name = "conduittest" + secrets.token_hex(6)
+    password = secrets.token_hex(24)
+    services = {
+        "db": dict(image="postgres:16", ports=["127.0.0.1::5432"], tmpfs=["/var/lib/postgresql/data"],
+                   environment=dict(POSTGRES_PASSWORD=password, POSTGRES_DB="test"),
+                   healthcheck=dict(test=["CMD", "pg_isready", "-U", "postgres"], interval="1s", retries=30)),
+        "pool": dict(image="edoburu/pgbouncer", depends_on={"db": {"condition": "service_healthy"}},
+                     ports=["127.0.0.1::5432"], environment=dict(DB_HOST="db", DB_USER="postgres",
+                     DB_PASSWORD=password, DB_NAME="test", POOL_MODE="transaction", AUTH_TYPE="scram-sha-256")),
+        "cache": dict(image="redis:7", ports=["127.0.0.1::6379"], tmpfs=["/data"],
+                      command=["redis-server", "--requirepass", password]),
+    }
+    with tempfile.TemporaryDirectory() as d:
+        file = Path(d) / "compose.json"
+        file.write_text(json.dumps({"services": services}), encoding="utf-8")
+
+        def compose(*args):
+            return subprocess.check_output(["docker", "compose", "-p", name, "-f", str(file), *args],
+                                           cwd=d, text=True, timeout=120).strip()
+        try:
+            compose("up", "-d", "--wait", "--wait-timeout", "60")
+            def port(service, number):
+                return int(compose("port", service, number).rsplit(":", 1)[1])
+            db = "postgresql+asyncpg://postgres:" + password + "@127.0.0.1:"
+            os.environ.update(DATABASE_URL=db + str(port("pool", "5432")) + "/test",
+                              MIGRATION_DATABASE_URL=db + str(port("db", "5432")) + "/test",
+                              REDIS_URL=f"redis://:{password}@127.0.0.1:{port('cache', '6379')}/0",
+                              WORKSPACE_DIR=str(Path(d) / "workspace"), CONDUIT_TARGET_RECORDS="",
+                              TOKEN_ENCRYPTION_KEY=Fernet.generate_key().decode(),
+                              GITHUB_TOKEN="", GITHUB_CLIENT_ID="", GITHUB_CLIENT_SECRET="",
+                              ALLOW_DOCKER_TESTS="false", ALLOW_HOST_TESTS="false")
+            subprocess.run([sys.executable, "-B", "-m", "alembic", "upgrade", "head"],
+                           check=True, cwd=root, env=dict(os.environ, PYTHONPATH=str(root)))
+            asyncio.run(exercise())
+        finally:
+            compose("down", "--volumes")
+
+
+if __name__ == "__main__":
+    main()

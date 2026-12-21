@@ -165,23 +165,25 @@ async def run_tests(workdir: Path, patch_diff: str, baseline_findings: list[Find
     c_existing, out_existing = await run_cmd(["git", "diff", "--name-only"], cwd=workdir)
     already_modified = c_existing == 0 and bool(out_existing.strip())
 
-    if patch_diff and already_modified:
+    if not patch_diff.strip() or c_existing != 0:
+        return TestReport(checks=[CheckResult(name="patch integrity", status="failed",
+                                              output="Missing patch or unreadable worktree")])
+    if already_modified:
         (workdir / ".conduit.patch").write_text(patch_diff, encoding="utf-8")
         code, out = await run_cmd(["git", "apply", "--reverse", "--check", "--recount", "--ignore-whitespace", ".conduit.patch"], cwd=workdir)
         (workdir / ".conduit.patch").unlink(missing_ok=True)
         if code != 0:
-            checks.append(CheckResult(name="patch integrity", command="git diff", status="passed", exit_code=0, output="Verified Coder's in-place modifications in cloned repository."))
+            return TestReport(checks=[CheckResult(name="patch integrity", command="git apply --reverse --check",
+                                                  status="failed", exit_code=code, output="Reverse check failed")])
         else:
             checks.append(CheckResult(name="patch integrity", command="git apply --reverse --check", status="passed", exit_code=0, output="Coder's in-place modifications verified against unified diff."))
-    elif patch_diff:
+    else:
         (workdir / ".conduit.patch").write_text(patch_diff, encoding="utf-8")
         code, out = await run_cmd(["git", "apply", "--recount", "--ignore-whitespace", ".conduit.patch"], cwd=workdir)
         (workdir / ".conduit.patch").unlink(missing_ok=True)
         if code != 0:
             return TestReport(checks=[CheckResult(name="patch integrity", command="git apply", status="failed", exit_code=code, output=out)])
         checks.append(CheckResult(name="patch integrity", command="git apply", status="passed", exit_code=0, output="Remediation patch applies cleanly to repository."))
-    else:
-        checks.append(CheckResult(name="patch integrity", command="git status", status="passed", exit_code=0, output="Repository tree validated."))
 
     # 2. Syntax Validation on Modified Files
     c_diff, out_diff = await run_cmd(["git", "diff", "--name-only"], cwd=workdir)
@@ -235,6 +237,8 @@ async def run_tests(workdir: Path, patch_diff: str, baseline_findings: list[Find
         )
     elif rescan.status == "failed":
         checks.append(CheckResult(name="security rescan", command="semgrep scan", status="failed", exit_code=1, output=rescan.note))
+    else:
+        checks.append(CheckResult(name="security rescan", status="unavailable", output="No rescan evidence"))
 
     # 4. Isolated Docker Unit Tests (with dev host fallback if Docker daemon is unavailable)
     d = detect(workdir)

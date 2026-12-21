@@ -9,6 +9,7 @@ from app.services.events import event_bus
 from app.services.github import GitHub
 from app.services.proc import run_cmd
 from app.services.store import MemoryStore
+from app.services import team
 
 FIXTURE = Path(__file__).resolve().parents[2] / "fixtures" / "vulnerable_app"
 DEMO_URL = "https://github.com/conduit-demo/vulnerable-fixture"
@@ -20,11 +21,19 @@ class PolicyError(Exception):
 
 
 def compute_verdict(review: Review | None, tests: TestReport | None) -> bool:
-    """Verified only if review approved AND >=1 check passed AND none failed/unavailable."""
+    """An approved review cannot override missing or failed execution evidence."""
     if not review or review.status != "ok" or review.verdict != "approved" or not tests or not tests.checks:
         return False
-    s = [c.status for c in tests.checks]
-    return "passed" in s and not any(x in ("failed", "unavailable") for x in s)
+    if tests.remaining_findings or any(c.status != "passed" or c.exit_code not in (0, None)
+                                       for c in tests.checks):
+        return False
+    names = [c.name for c in tests.checks]
+    if "patch integrity" in names:
+        return (names.count("patch integrity") == names.count("security rescan") == 1
+                and all(c.exit_code == 0 for c in tests.checks)
+                and any(c.name.split(" (")[0] in {"pytest", "npm test", "go test", "cargo test", "mvn test"}
+                        for c in tests.checks))
+    return True
 
 
 def _auth_env(token: str):
@@ -140,6 +149,7 @@ class Orchestrator:
 
     def create(self, req: RunCreate, user_id="local", demo=False, token="") -> Run:
         run = Run(
+            target_id=req.target_id,
             repo_url=DEMO_URL if demo else req.repo_url,
             ref=req.ref,
             user_id=user_id,
@@ -203,14 +213,14 @@ class Orchestrator:
         work = repo_workspace / "repo"
 
         try:
-            effective_token = self._tokens.get(run.id, "") or config.GITHUB_TOKEN
+            effective_token = self._tokens.get(run.id, "")
             await self._go(run, RunState.cloning)
             await self.pipe.clone(run, work, effective_token)
             run.base_sha = await self.pipe.head_sha(work)
             run.local_path = str(work.resolve())
 
             await self._go(run, RunState.scanning)
-            run.scan = await self.pipe.scan(work)
+            await team.intake(run, work, self.pipe, self.store)
             if run.scan.status != "ok":
                 return await self._fail(run, f"Scan {run.scan.status}: {run.scan.note}")
             if not run.scan.findings:
@@ -220,16 +230,21 @@ class Orchestrator:
             last_good_diff = ""
             restore_checkpoint = False
             feedback = None
-            for attempt in range(1, config.MAX_ATTEMPTS + 1):
+            if not 1 <= run.max_attempts <= 12:
+                return await self._fail(run, "Invalid attempt limit")
+            for attempt in range(1, run.max_attempts + 1):
                 if attempt > 1 and restore_checkpoint and (work / ".git").exists():
-                    await run_cmd(["git", "checkout", "--", "."], cwd=work)
+                    if (await run_cmd(["git", "checkout", "--", "."], cwd=work))[0] != 0:
+                        return await self._fail(run, "Workspace restore failed")
                     if last_good_diff.strip():
                         pf = work / ".conduit.ckpt.patch"
                         pf.write_text(last_good_diff, encoding="utf-8")
-                        await run_cmd(["git", "apply", "--recount", "--ignore-whitespace", ".conduit.ckpt.patch"], cwd=work)
+                        restored, _ = await run_cmd(["git", "apply", "--recount", "--ignore-whitespace", ".conduit.ckpt.patch"], cwd=work)
                         pf.unlink(missing_ok=True)
+                        if restored != 0:
+                            return await self._fail(run, "Patch restore failed")
                 run.attempts = attempt
-                await self._go(run, RunState.patching, f"iteration {attempt}/{config.MAX_ATTEMPTS} ({len(active_scan.findings)} finding(s))")
+                await self._go(run, RunState.patching, f"iteration {attempt}/{run.max_attempts} ({len(active_scan.findings)} finding(s))")
                 if _accepts_extra_args(self.pipe.patch, 3):
                     run.patch = await self.pipe.patch(work, active_scan, feedback, run.generate_regression_test)
                 else:
@@ -239,10 +254,14 @@ class Orchestrator:
                 if run.patch.status != "ok":
                     restore_checkpoint = True
                     feedback = run.patch.note or "Previous patch failed to apply cleanly; regenerate a minimal valid patch."
-                    if attempt == config.MAX_ATTEMPTS:
+                    run.patch_history.append(PatchAttempt(attempt=attempt, diff="", explanation="Generation failed"))
+                    if attempt == run.max_attempts:
                         return await self._fail(run, f"Patch {run.patch.status}: {run.patch.note}")
                     continue
                 run.files = changed_files(run.patch.diff)
+                run.artifact_digest = team.digest(run)
+                if not run.artifact_digest:
+                    return await self._fail(run, "Empty patch")
 
                 await self._go(run, RunState.reviewing)
                 if _accepts_extra_args(self.pipe.review, 2):
@@ -269,7 +288,7 @@ class Orchestrator:
                     run.patch_history.append(attempt_rec)
                     restore_checkpoint = True
                     feedback = "; ".join(run.review.issues) or run.review.summary
-                    if attempt == config.MAX_ATTEMPTS:
+                    if attempt == run.max_attempts:
                         return await self._go(run, RunState.completed, "Changes still requested at retry limit; not verified")
                     continue
 
@@ -309,7 +328,7 @@ class Orchestrator:
                     restore_checkpoint = True
                     feedback = "\n".join(f"{c.name} {c.status}: {c.output[-1500:]}" for c in failed_checks)
 
-                if not feedback or attempt == config.MAX_ATTEMPTS:
+                if not feedback or attempt == run.max_attempts:
                     return await self._go(run, RunState.completed, "Not verified")
 
             # In-place remediation: Create dedicated branch and commit fixes locally
@@ -381,7 +400,6 @@ class Orchestrator:
         if run.demo:
             raise PolicyError(403, "Demo mode performs no GitHub operations. Use 'Keep Local Only' or download the patch.")
 
-        token = token or config.GITHUB_TOKEN
         if not token and self.gh is GitHub:
             raise PolicyError(401, "GitHub token required to push branch and raise a Pull Request.")
             

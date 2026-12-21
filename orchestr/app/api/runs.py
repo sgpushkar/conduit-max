@@ -1,5 +1,5 @@
 from typing import Literal
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel
 from app import config
@@ -9,6 +9,7 @@ from app.security.sessions import Session, csrf, current
 from app.services.events import event_bus
 from app.services.github import GitHub, GitHubError
 from app.services.orchestrator import PolicyError, orchestrator as orch
+from app.services import team, reports
 
 router = APIRouter(prefix="/api/runs", tags=["runs"])
 run_limiter = RateLimiter(config.RUN_RATE_LIMIT_PER_MINUTE, window_seconds=60)
@@ -20,18 +21,49 @@ class Approval(BaseModel):
     branch: str | None = None
     message: str | None = None
     token: str | None = None
+    commit_sha: str | None = None
+    diff_hash: str | None = None
+    attempt: int | None = None
+
+
+def _records(s):
+    if s.demo or not s.token:
+        return {}
+    try:
+        return team.records(s.user_id)
+    except PermissionError:
+        raise HTTPException(503, "Target records unavailable") from None
+
+
+@router.get("/targets")
+async def targets(s: Session = Depends(current)):
+    return [dict(target_id=r.target_id, label=r.target_id, repo_url=r.repo_url,
+                 mode=r.mode, status="active", policy_revision=r.revision,
+                 allowed_domains=r.domains, allowed_ports=[], allowed_config_paths=[],
+                 last_heartbeat_at=None, token_generation=0) for r in _records(s).values()]
+
+
+def _check_target(run, s):
+    if run.target_id:
+        row = _records(s).get(run.target_id)
+        if not row or row.pin() != run.target_pin or row.repo_url != run.repo_url:
+            raise HTTPException(403, "Target access expired or revoked")
 
 
 async def _get(run_id: str, s: Session) -> Run:
     r = await orch.load(run_id)
     if not r or r.user_id != s.user_id:
         raise HTTPException(404, "Run not found")
+    _check_target(r, s)
     return r
 
 
 @router.get("", response_model=list[Run])
 async def list_runs(limit: int = 30, s: Session = Depends(current)):
-    return await orch.list_runs(s.user_id, limit=max(1, min(limit, 100)))
+    rows = await orch.list_runs(s.user_id, limit=max(1, min(limit, 100)))
+    allowed = _records(s) if any(r.target_id for r in rows) else {}
+    return [r for r in rows if not r.target_id or
+            (r.target_id in allowed and allowed[r.target_id].pin() == r.target_pin)]
 
 
 @router.post("", status_code=202, response_model=Run)
@@ -42,7 +74,12 @@ async def create_run(req: RunCreate, s: Session = Depends(csrf)):
     if config.MAX_ACTIVE_RUNS_PER_USER > 0 and await orch.count_active(s.user_id) >= config.MAX_ACTIVE_RUNS_PER_USER:
         raise HTTPException(429, f"Concurrent run limit ({config.MAX_ACTIVE_RUNS_PER_USER}) reached for your session.")
 
-    effective_token = s.token or config.GITHUB_TOKEN
+    record = None
+    if req.target_id:
+        record = _records(s).get(req.target_id)
+        if not record or record.repo_url != req.repo_url or req.auto_pr:
+            raise HTTPException(403, "Read-only target requires explicit permission and manual delivery")
+    effective_token = s.token
     if effective_token:
         o, r = req.repo_url.rstrip("/").split("/")[-2:]
         try:
@@ -60,6 +97,8 @@ async def create_run(req: RunCreate, s: Session = Depends(csrf)):
         except GitHubError:
             pass  # git clone will validate the repository
     run = orch.create(req, s.user_id, s.demo, effective_token)
+    if record:
+        run.target_pin = record.pin()
     await orch.start(run, effective_token)
     return run
 
@@ -70,11 +109,18 @@ async def get_run(run_id: str, s: Session = Depends(current)):
 
 
 @router.get("/{run_id}/events")
-async def stream_run_events(run_id: str, s: Session = Depends(current)):
+async def stream_run_events(run_id: str, request: Request, s: Session = Depends(current)):
     r = await _get(run_id, s)
 
     async def _gen():
         async for payload in event_bus.subscribe(run_id, initial=r):
+            try:
+                session = await current(request)
+                if session.user_id != s.user_id:
+                    return
+                _check_target(r, session)
+            except HTTPException:
+                return
             if payload:
                 yield f"event: run\ndata: {payload}\n\n"
             else:
@@ -88,10 +134,15 @@ async def stream_run_events(run_id: str, s: Session = Depends(current)):
 
 
 @router.get("/{run_id}/report")
-async def report(run_id: str, s: Session = Depends(current)):
+async def report(run_id: str, version: Literal["legacy", "1.0.0"] = "legacy", s: Session = Depends(current)):
     r = await _get(run_id, s)
     if r.state not in TERMINAL | {RunState.awaiting_approval}:
         raise HTTPException(409, "Run not finished")
+    if version == "1.0.0":
+        try:
+            return reports.bundle(r)
+        except ValueError:
+            raise HTTPException(409, "Report history unavailable") from None
     return orch.report(r)
 
 
@@ -106,11 +157,17 @@ async def diff(run_id: str, download: bool = False, s: Session = Depends(current
 
 
 @router.post("/{run_id}/approve")
+@router.post("/{run_id}/approval")
 async def approve(run_id: str, body: Approval, s: Session = Depends(csrf)):
     r = await _get(run_id, s)
     if not body.confirm:
         raise HTTPException(422, "Explicit confirmation required")
-    token = (body.token or "").strip() or s.token or config.GITHUB_TOKEN
+    if (not r.artifact_digest or body.commit_sha != r.base_sha or body.attempt != r.attempts
+            or body.diff_hash != r.artifact_digest or body.diff_hash != team.digest(r)):
+        raise HTTPException(409, "Approval does not match the current reviewed artifact")
+    token = (body.token or "").strip() or s.token
+    if body.action in ("branch", "pr") and not token:
+        raise HTTPException(401, "Account credential required")
     try:
         return await orch.publish(r, token, body.branch, body.message, action=body.action)
     except PolicyError as e:

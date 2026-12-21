@@ -27,7 +27,7 @@ ALLOWED = {
     RunState.queued: {RunState.cloning, RunState.scanning} | _X,
     RunState.cloning: {RunState.scanning} | _X,
     RunState.scanning: {RunState.patching, RunState.completed} | _X,
-    RunState.patching: {RunState.reviewing} | _X,
+    RunState.patching: {RunState.patching, RunState.reviewing} | _X,
     RunState.reviewing: {RunState.patching, RunState.testing, RunState.rejected, RunState.completed} | _X,
     RunState.testing: {RunState.patching, RunState.awaiting_approval, RunState.completed} | _X,
     RunState.awaiting_approval: {RunState.completed, RunState.rejected} | _X,
@@ -113,6 +113,7 @@ class StageEvent(BaseModel):
 
 
 class RunCreate(BaseModel):
+    target_id: str | None = Field(None, pattern=r"^[A-Za-z0-9_-]{1,64}$")
     repo_url: str
     ref: Optional[str] = None
     auto_pr: bool = False  # pre-authorized automation; off by default
@@ -130,6 +131,11 @@ class RunCreate(BaseModel):
 
 
 class Run(BaseModel):
+    target_id: str | None = None
+    target_pin: str | None = None
+    inventory: dict = Field(default_factory=lambda: {"status": "unavailable"})
+    infrastructure: dict | None = None
+    artifact_digest: str | None = None
     id: str = Field(default_factory=lambda: uuid.uuid4().hex)
     repo_url: str
     ref: Optional[str] = None
