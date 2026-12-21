@@ -60,6 +60,14 @@ After session and CSRF checks, adapt both approval spellings to Delivery.approve
 
 Use one shared Delivery instance for local simulation. The production port must rebuild the candidate in isolation, push only that verified immutable tree to a fresh branch, verify the existing branch head before a PR and reconcile ambiguous remote outcomes by run, attempt and destination. Persist intent and receipts transactionally before multi-process use. The in-process journal survives a failed PR call only within one instance. No production GitHub endpoint has been changed.
 
+## P06 durable job and event checks
+
+Run `..\orchestr\.venv\Scripts\python.exe -B -m pytest -q -p no:cacheprovider tests/test_p06.py` from pushkar/. This uses SQLite, the installed Redis client exception types, a fake broker and simulated queue submissions.
+
+* In orchestr/app/db/{models,store}.py and services/store.py implement the [0003 proposal](0003_PROPOSAL.md) operations for PostgreSQL and memory. In services/orchestrator.py persist intent inside start. Schedule dispatch_due from main.py with a bounded arq submit adapter. In worker.py resolve scope from trusted storage before claim, heartbeat during work and reconcile expired claims. Check policy and target authority before every effect. Graph transition validation belongs to P07.
+* In services/events.py notify only after commit. Use a shared EventBus per loop with an injected async Redis client for multiple processes. Broker failures leave polling active. In api/runs.py revalidate session and ownership on every authorization callback and close the iterator on disconnect. Reject malformed Last-Event-ID and handle history gaps with authorized snapshot refresh. Keep legacy run snapshots available separately from the proposed run_event stream.
+* Coordinate viewr/src/lib/api.ts, App.tsx and components/PipelineBoard.tsx to resume per run, refresh on silence, close on logout and display pending cancellation until confirmed. Test live multi-worker reconnects and old clients before switching traffic.
+
 ## Module boundary
 
 Accept an owner-bound RunCreate projection with a pinned repository, optional selected target and policy snapshot. Emit ordered transitions, independent agent outcomes, a per-finding decision ledger and a pause or terminal Run projection. Reject conflicting evidence IDs and unknown registry entries. Never treat a graph resume as consent.

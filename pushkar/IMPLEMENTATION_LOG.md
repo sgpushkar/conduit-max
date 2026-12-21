@@ -1,5 +1,13 @@
 # Pushkar · Implementation log
 
+## 2026-12-22 · P06 · Locally tested, review pending
+
+Added coordination/claims.py, coordination/events.py, tests/test_p06.py and 0003_PROPOSAL.md. From pushkar/ ran `..\orchestr\.venv\Scripts\python.exe -B -m pytest -q -p no:cacheprovider --tb=short tests/test_p06.py` and repeated with `tests`. Both returned 0 with 19 focused and 209 cumulative passes. Covered competing SQLite connections, restart, retry isolation, lease fencing, cancellation, revocation, simulated Redis gaps, local fan-out and logout. PostgreSQL, arq, live Redis and legacy SSE integration remain pending.
+
+## 2026-12-22 · P06 · In progress
+
+Started after verifying P05 at `cea404d` on the remote. Rechecked `orchestr/app/worker.py::execute_run` (read then execute), `services/orchestrator.py::start` (save then enqueue), `db/store.py::PgStore.save` (whole document) and `services/events.py::RunEventBus` (process-local snapshots). Model the missing atomic job and replay operations against a disposable SQLite journal using standard-library transactions. Keep the existing Run stores, arq worker and SSE API as coordinated integration points. Reuse P04 scope and state types. No production migration or shared service configuration.
+
 ## 2026-12-22 · P05 · Locally tested, review pending
 
 Added `coordination/delivery.py` and `tests/test_p05.py`. From pushkar/ ran `..\orchestr\.venv\Scripts\python.exe -B -m pytest -q -p no:cacheprovider --tb=short tests/test_p05.py` and repeated with `tests`. Both returned 0 with 40 focused and 190 cumulative passes. Tested both approval spellings, stale proofs, changed content, owner and credential mismatch, competing actions, revocation, separate push and PR receipts, and local Git index reconstruction. No live GitHub effects. Provider reconciliation, durable delivery claims, API and UI binding remain integration requirements.
