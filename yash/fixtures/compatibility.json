@@ -1,0 +1,56 @@
+{
+  "schema_version": "1.0.0",
+  "purpose": "Sanitized real-Semgrep-shaped compatibility fixtures (offline, synthetic only).",
+  "canary": "SYNTHETIC_CANARY_TOKEN_DO_NOT_EXPOSE",
+  "paths": ["demo/main.py", "other/main.py"],
+  "real_semgrep_ok": {
+    "version": "fixture-1",
+    "results": [
+      {
+        "check_id": "demo.one",
+        "path": "demo/main.py",
+        "start": {"line": 7, "col": 1, "offset": 42},
+        "end": {"line": 7, "col": 20, "offset": 61},
+        "extra": {
+          "severity": "ERROR",
+          "message": "Synthetic SQLi pattern SYNTHETIC_CANARY_TOKEN_DO_NOT_EXPOSE",
+          "lines": "cursor.execute(SYNTHETIC_CANARY_TOKEN_DO_NOT_EXPOSE)",
+          "metadata": {"category": "security", "cwe": ["CWE-89"]}
+        }
+      }
+    ],
+    "errors": [],
+    "paths": {"scanned": ["demo/main.py", "other/main.py"]},
+    "time": {"profiling_times": {"total_time": 0.12}}
+  },
+  "real_semgrep_errors_only": {
+    "version": "fixture-1",
+    "results": [],
+    "errors": [{"code": 2, "level": "error", "type": "Syntax error", "message": "Parse error"}],
+    "paths": {"scanned": ["demo/main.py", "other/main.py"]}
+  },
+  "real_semgrep_skipped": {
+    "version": "fixture-1",
+    "results": [],
+    "errors": [],
+    "paths": {"scanned": ["demo/main.py"], "skipped": [{"path": "other/main.py", "reason": "size_limit"}]},
+    "skipped_rules": ["demo.two"]
+  },
+  "real_semgrep_unknown_severity": {
+    "version": "fixture-1",
+    "results": [
+      {
+        "check_id": "demo.one",
+        "path": "demo/main.py",
+        "start": {"line": 7, "col": 1},
+        "extra": {
+          "severity": "CRITICAL",
+          "message": "Unknown severity level",
+          "lines": "x = 1"
+        }
+      }
+    ],
+    "errors": [],
+    "paths": {"scanned": ["demo/main.py", "other/main.py"]}
+  }
+}

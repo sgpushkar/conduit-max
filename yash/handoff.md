@@ -102,3 +102,8 @@ Expected outputs: `test_y08.py` 26 passed; full suite 373 passed; C1 demo prints
 ### Sukant (Frontend, Reports & Evaluation)
 - Consume `yash/fixtures/labels.json` (23 scenarios: 5 benign, 7 positive, 11 unsupported/incomplete) and `tests/test_y08.py`.
 - Findings keep `severity` and `confidence` independent, `evidence_refs` strictly `[masked]`, `coverage` status explicit with gap reasons, and `rescan` outputs separated into `remaining_findings`, `newly_observed_findings`, `no_longer_observed_findings`, and `uncomparable_findings`.
+
+---
+
+## F. Y09 Integration Readiness Addendum
+See [INTEGRATION_READINESS.md](INTEGRATION_READINESS.md) for the full compatibility matrix, real-Semgrep recorded-response adapter (`compatibility.adapt_real_semgrep_output`), C2/C4 blocker analysis, and Stage A–H production integration plan (380/380 tests passing; Pushkar review and production wiring `PENDING`).
