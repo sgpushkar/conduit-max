@@ -3,8 +3,36 @@
 No production code, backend imports, or host operations belong in this package.
 """
 
+from inspection.broker import (
+    AcceptedResult,
+    AgentBroker,
+    BrokerAuditRecord,
+    BrokerEnqueueOutcome,
+    BrokerResultOutcome,
+    EgressCheckOutcome,
+    check_redirect_allowed,
+    validate_egress_destination,
+)
+from inspection.client import (
+    BackoffPolicy,
+    ClientResponse,
+    OutboundAgentClient,
+    validate_control_plane_origin,
+)
 from inspection.containers import collect_container_inventory
 from inspection.dns import collect_dns_records
+from inspection.enrollment import (
+    DEFAULT_ENROLLMENT_TTL_SECONDS,
+    DEFAULT_HEARTBEAT_TTL_SECONDS,
+    EnrollmentAuditEvent,
+    EnrollmentIssued,
+    EnrollmentOutcome,
+    EnrollmentRegistry,
+    HeartbeatOutcome,
+    LifecycleOutcome,
+    TargetView,
+    compute_install_proof,
+)
 from inspection.executor import (
     COMMAND_SPECS,
     BoundedExecutor,
@@ -27,6 +55,15 @@ from inspection.host import (
     collect_service_metadata,
     collect_services_list,
     load_linux_fixture,
+)
+from inspection.leases import (
+    ClaimOutcome,
+    CompleteLeaseOutcome,
+    EnqueueLeaseOutcome,
+    LeaseStatus,
+    LeaseStore,
+    OperationLease,
+    canonical_args_digest,
 )
 from inspection.network import (
     classify_address,
@@ -73,26 +110,49 @@ from inspection.redactor import (
 )
 
 __all__ = [
+    "AcceptedResult",
     "ActorContext",
+    "AgentBroker",
     "AgentError",
     "AgentInput",
     "AgentOutput",
+    "BackoffPolicy",
     "BoundedExecutor",
+    "BrokerAuditRecord",
+    "BrokerEnqueueOutcome",
+    "BrokerResultOutcome",
     "COMMAND_SPECS",
     "Cancellation",
+    "ClaimOutcome",
+    "ClientResponse",
     "CollectionResult",
     "CommandSpec",
+    "CompleteLeaseOutcome",
     "Coverage",
+    "DEFAULT_ENROLLMENT_TTL_SECONDS",
+    "DEFAULT_HEARTBEAT_TTL_SECONDS",
+    "EgressCheckOutcome",
+    "EnqueueLeaseOutcome",
+    "EnrollmentAuditEvent",
+    "EnrollmentIssued",
+    "EnrollmentOutcome",
+    "EnrollmentRegistry",
     "ExecutionMeta",
     "ExecutionRequest",
     "ExecutionResult",
     "FakeClock",
+    "HeartbeatOutcome",
+    "LeaseStatus",
+    "LeaseStore",
+    "LifecycleOutcome",
     "MAX_OUTPUT_BYTES",
     "MAX_TIMEOUT_SECONDS",
     "OPERATION_REGISTRY",
     "Observation",
     "Operation",
+    "OperationLease",
     "OperationSpec",
+    "OutboundAgentClient",
     "Policy",
     "PolicyDecision",
     "PolicyScope",
@@ -105,11 +165,14 @@ __all__ = [
     "ResourceLimits",
     "SCHEMA_VERSION",
     "TargetRecord",
+    "TargetView",
     "authorize_target_request",
     "build_fake_transport",
     "build_fixed_argv",
     "build_minimal_env",
     "build_posix_rlimit_preexec",
+    "canonical_args_digest",
+    "check_redirect_allowed",
     "classify_address",
     "collect_container_inventory",
     "collect_dns_records",
@@ -122,6 +185,7 @@ __all__ = [
     "collect_service_metadata",
     "collect_services_list",
     "compute_effective_timeout",
+    "compute_install_proof",
     "contains_secret",
     "dispatch_target_request",
     "drain_bounded_chunks",
@@ -132,4 +196,6 @@ __all__ = [
     "redact_error_message",
     "redact_text",
     "redact_value",
+    "validate_control_plane_origin",
+    "validate_egress_destination",
 ]

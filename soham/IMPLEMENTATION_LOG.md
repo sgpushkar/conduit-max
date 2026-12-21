@@ -125,9 +125,9 @@ Before coding, log the inspected revision, current behavior, reused symbols, unc
 
 **Next step** — Optionally commit S03 on `feat/soham-infra-inspection` (explicit `soham/` paths only, excluding `.venv/`), then proceed to **S04 · Deployment context** (`soham/inspection/proxy.py`, `soham/inspection/dns.py`, `soham/inspection/containers.py`, `soham/tests/test_s04.py`) after user confirmation.
 
-## 2026-12-22 · S04 · Deployment context (written, awaiting local test run)
+## 2026-12-22 · S04 · Deployment context (locally tested)
 
-**Status** — Written (awaiting local Python 3.11 pytest execution by Soham; sandbox blocks `WindowsApps` Python).
+**Status** — Locally tested (`54 passed in 0.66s` covering S01–S04).
 
 **Branch and base revision** — `feat/soham-infra-inspection` (S03 verified `50 passed in 0.43s` and being committed/pushed by Soham).
 
@@ -138,11 +138,46 @@ Before coding, log the inspected revision, current behavior, reused symbols, unc
 - `soham/tests/test_s04.py` — tests covering complete/incomplete-include/unknown-include/symlink/traversal proxy configs, rate-limit directives & empty-directive limitation, DNS out-of-scope denials/filtering/metadata-IP blocking/TXT redaction, missing container provider, secret/env/mount-source stripping, stopped/ID filtering, and an AST import check confirming `containers.py` has no direct daemon client. All synthetic secret canaries are runtime-assembled via `"".join(...)`.
 - `soham/inspection/__init__.py` — exported S04 symbols.
 
-**Verification status** — Pending Soham running locally from `soham/`:
-- `.\.venv\Scripts\python.exe -m pytest -q tests`
-- Expected: all S01–S03 (50) + S04 tests pass with exit status 0.
+**Verification status** — Locally tested on 2026-12-22 by Soham from `soham/` using `.\.venv\Scripts\python.exe -m pytest -q tests` (Python 3.11):
+- Exit status `0`. **`54 passed in 0.66s`**.
+- Being committed and pushed to `origin/feat/soham-infra-inspection` (explicit `soham/` paths only, excluding `.venv/`).
 
-**Next step** — Append S04 test results here, then proceed to **S05 · Enrollment and heartbeat** (`soham/inspection/enrollment.py`, `soham/inspection/client.py`, `soham/tests/test_s05.py`).
+**Next step** — Proceed to **S05 · Enrollment and heartbeat** (`soham/inspection/enrollment.py`, `soham/inspection/client.py`, `soham/tests/test_s05.py`) after user confirmation.
+
+## 2026-12-22 · S05 · Enrollment and heartbeat (locally tested)
+
+**Status** — Locally tested (`65 passed in 0.66s` covering S01–S05).
+
+**Branch** — `feat/soham-infra-inspection` (S04 verified `54 passed in 0.66s` and being committed/pushed by Soham).
+
+**Files created / updated (strictly inside `soham/`)**
+- `soham/inspection/enrollment.py` — `EnrollmentRegistry` separating owner lifecycle actions (`register_target`, `confirm_enrollment`, `rotate_machine_credential`, `revoke`, `get_target_view`; denying guest/demo and foreign owners) from machine authentication (`complete_enrollment`, `verify_machine_session`, `record_heartbeat`). Enforces expiring single-use enrollment tokens, `compute_install_proof`, owner confirmation before enrollment, SHA-256 hash-only storage with constant-time `hmac.compare_digest`, distinct rotating machine credentials, immediate invalidation on rotation/revocation, and 60s heartbeat TTL denying stale sessions. Zero raw tokens appear in `EnrollmentAuditEvent`, `TargetView`, or `TargetRecord`.
+- `soham/inspection/client.py` — `OutboundAgentClient`, `BackoffPolicy`, and `validate_control_plane_origin` enforcing pinned `https://` origin (rejecting `http://`, embedded userinfo, query strings, base paths, and metadata/link-local/unspecified hosts), `verify=True`, `follow_redirects=False`, `Authorization: Bearer` header auth, bounded exponential reconnect backoff, and zero retries on `3xx` redirects or `4xx` denials. Note: default machine routes `/api/agent/heartbeat` and `/api/agent/poll` are placeholder constants pending Pushkar's agreement before wiring.
+- `soham/tests/test_s05.py` — tests covering guest/demo/foreign-owner denials, owner confirmation gate, wrong proof not consuming token, single-use token replay & reuse as machine credential, secret absence from audit/views/records, expired enrollment tokens, credential rotation invalidating old credential, 60s heartbeat TTL marking offline & denying stale sessions, revocation, 8 unsafe origin rejections, redirect refusal, `401`/`403` no-retry, transient `503` bounded backoff, and an AST check confirming `verify=True` and `follow_redirects=False` in `client.py`. All synthetic credentials runtime-assembled via `"".join(...)`.
+- `soham/inspection/__init__.py` — exported S05 symbols.
+
+**Verification status** — Locally tested on 2026-12-22 by Soham from `soham/` using `.\.venv\Scripts\python.exe -m pytest -q tests` (Python 3.11):
+- Exit status `0`. **`65 passed in 0.66s`**.
+- Being committed and pushed to `origin/feat/soham-infra-inspection` (explicit `soham/` paths only, excluding `.venv/`).
+
+**Next step** — Proceed to **S06 · Broker and revocation** (`soham/inspection/broker.py`, `soham/inspection/leases.py`, `soham/tests/test_s06.py`) after user confirmation.
+
+## 2026-12-22 · S06 · Broker and revocation (locally tested)
+
+**Status** — Locally tested (`68 passed in 0.76s` covering S01–S06).
+
+**Branch** — `feat/soham-infra-inspection` (S05 verified `65 passed in 0.66s` and being committed/pushed by Soham).
+
+**Files created / updated (strictly inside `soham/`)**
+- `soham/inspection/leases.py` — `LeaseStore` (`asyncio.Lock`) binding `request_id`, `run_id`, `actor_id`, `target_id`, `operation_id`, canonical args digest, `nonce`, `policy_revision`, `credential_version`, `expires_at`, and `deadline_at`; atomic single-claim transitions; SHA-256 hash-only storage for one-time `claim_token`; automatic expiry/cancellation/stale-revision rejection with zero backlog execution.
+- `soham/inspection/broker.py` — `AgentBroker` coordinating `EnrollmentRegistry`, `LeaseStore`, `RequestBindingLedger`, and S01's `authorize_target_request` with triple re-authorization (**dispatch**, **claim/execution**, **return**). Discards payloads on revocation, disconnect (`> 60s`), rotation, expiry, or cancellation; only revokes queued backlog for authoritative target/session failures (never on invalid spoofed credentials); re-applies field minimization and redaction on accepted results; adds `check_redirect_allowed` and `validate_egress_destination` (blocking redirects, metadata/link-local/unspecified IPs, query/fragment tokens, and post-pin DNS changes).
+- `soham/tests/test_s06.py` — tests covering 8-way concurrent `asyncio.gather` single-claim polling, secret/claim-token absence from lease views & audit records, spoofed-credential refusal not wiping valid queues, revocation/disconnect/rotation/cancellation/expiry discarding payloads & blocking backlog, redirect blocking (`301`/`302`/`307`/`308`), metadata IP blocking, and DNS pin-mismatch rejection. All synthetic credentials runtime-assembled via `"".join(...)`.
+- `soham/inspection/__init__.py` — exported S06 symbols.
+
+**Verification status** — Locally tested on 2026-12-22 by Soham from `soham/` using `.\.venv\Scripts\python.exe -m pytest -q tests` (Python 3.11):
+- Exit status `0`. **`68 passed in 0.76s`**.
+
+**Next step** — Optionally commit S05 + S06 on `feat/soham-infra-inspection` (explicit `soham/` paths only, excluding `.venv/`), then proceed to **S07 · Six-domain correlation** (`soham/inspection/analyzer.py`, `soham/fixtures/intent.json`, `soham/tests/test_s07.py`) after user confirmation.
 
 ## Recording future work
 
