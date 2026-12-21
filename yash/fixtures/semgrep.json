@@ -1,0 +1,270 @@
+{
+  "defaults": {
+    "scope": {
+      "run_id": "run-a",
+      "request_id": "request-a",
+      "actor_id": "actor-a",
+      "repo_id": "repo-a",
+      "base_sha": "fixture-a"
+    },
+    "available": true,
+    "outcome": "exited",
+    "exit_code": 0,
+    "truncated": false,
+    "version": "fixture-1",
+    "ruleset_id": "rules-a",
+    "checked_rules": [
+      "demo.one",
+      "demo.two"
+    ],
+    "diagnostics": []
+  },
+  "scenarios": [
+    {
+      "id": "zero",
+      "purpose": "Explicit empty results and complete coverage",
+      "record": {
+        "payload": "{\"results\":[],\"errors\":[],\"paths\":{\"scanned\":[\"api/main.py\",\"web/main.js\"]}}"
+      },
+      "expected": {
+        "status": "completed",
+        "coverage": "completed",
+        "reason": null,
+        "warning": null,
+        "findings": 0
+      }
+    },
+    {
+      "id": "one",
+      "purpose": "One usable location",
+      "record": {
+        "payload": "{\"results\":[{\"check_id\":\"demo.one\",\"path\":\"api/main.py\",\"start\":{\"line\":7},\"extra\":{\"severity\":\"ERROR\",\"message\":\"Synthetic example\",\"lines\":\"Placeholder\"}}],\"errors\":[],\"paths\":{\"scanned\":[\"api/main.py\",\"web/main.js\"]}}"
+      },
+      "expected": {
+        "status": "completed",
+        "coverage": "completed",
+        "reason": null,
+        "warning": null,
+        "findings": 1
+      }
+    },
+    {
+      "id": "a2",
+      "purpose": "Parseable errors invalidate an empty result",
+      "record": {
+        "payload": "{\"results\":[],\"errors\":[{\"message\":\"SYNTHETIC_CANARY\",\"details\":{\"path\":\"C:/private/SYNTHETIC_CANARY\"}}],\"paths\":{\"scanned\":[\"api/main.py\",\"web/main.js\"]}}"
+      },
+      "expected": {
+        "status": "incomplete",
+        "coverage": "incomplete",
+        "reason": "validation_gaps",
+        "warning": "scanner_errors",
+        "findings": 0
+      }
+    },
+    {
+      "id": "errors_only",
+      "purpose": "No results collection supplied",
+      "record": {
+        "payload": "{\"errors\":[{\"message\":\"SYNTHETIC_CANARY\",\"details\":{\"path\":\"C:/private/SYNTHETIC_CANARY\"}}]}"
+      },
+      "expected": {
+        "status": "failed",
+        "coverage": "failed",
+        "reason": "invalid_results",
+        "warning": "scanner_errors",
+        "findings": 0
+      }
+    },
+    {
+      "id": "partial",
+      "purpose": "Keep evidence despite diagnostics",
+      "record": {
+        "payload": "{\"results\":[{\"check_id\":\"demo.one\",\"path\":\"api/main.py\",\"start\":{\"line\":7},\"extra\":{\"severity\":\"ERROR\",\"message\":\"Synthetic example\",\"lines\":\"Placeholder\"}}],\"errors\":[{\"message\":\"SYNTHETIC_CANARY\",\"details\":{\"path\":\"C:/private/SYNTHETIC_CANARY\"}}],\"paths\":{\"scanned\":[\"api/main.py\",\"web/main.js\"]}}"
+      },
+      "expected": {
+        "status": "incomplete",
+        "coverage": "incomplete",
+        "reason": "validation_gaps",
+        "warning": "scanner_errors",
+        "findings": 1
+      }
+    },
+    {
+      "id": "missing_tool",
+      "purpose": "No process was launched",
+      "record": {
+        "available": false,
+        "outcome": "unavailable",
+        "exit_code": null,
+        "checked_rules": null,
+        "version": null,
+        "payload": null
+      },
+      "expected": {
+        "status": "unavailable",
+        "coverage": "unavailable",
+        "reason": "tool_unavailable",
+        "warning": null,
+        "findings": 0
+      }
+    },
+    {
+      "id": "timeout",
+      "purpose": "Required execution did not finish",
+      "record": {
+        "outcome": "timeout",
+        "exit_code": null,
+        "checked_rules": null,
+        "payload": null
+      },
+      "expected": {
+        "status": "failed",
+        "coverage": "failed",
+        "reason": "timeout",
+        "warning": null,
+        "findings": 0
+      }
+    },
+    {
+      "id": "cancelled",
+      "purpose": "Discard late results",
+      "record": {
+        "outcome": "cancelled",
+        "exit_code": null,
+        "payload": "{\"results\":[{\"check_id\":\"demo.one\",\"path\":\"api/main.py\",\"start\":{\"line\":7},\"extra\":{\"severity\":\"ERROR\",\"message\":\"Synthetic example\",\"lines\":\"Placeholder\"}}],\"errors\":[],\"paths\":{\"scanned\":[\"api/main.py\",\"web/main.js\"]}}"
+      },
+      "expected": {
+        "status": "cancelled",
+        "coverage": "skipped",
+        "reason": "cancelled",
+        "warning": null,
+        "findings": 0
+      }
+    },
+    {
+      "id": "invalid",
+      "purpose": "Unparseable output",
+      "record": {
+        "payload": "not json"
+      },
+      "expected": {
+        "status": "failed",
+        "coverage": "failed",
+        "reason": "invalid_json",
+        "warning": null,
+        "findings": 0
+      }
+    },
+    {
+      "id": "cut",
+      "purpose": "Incomplete JSON",
+      "record": {
+        "truncated": true,
+        "payload": "{\"results\":["
+      },
+      "expected": {
+        "status": "failed",
+        "coverage": "failed",
+        "reason": "invalid_json",
+        "warning": "truncated",
+        "findings": 0
+      }
+    },
+    {
+      "id": "nonzero",
+      "purpose": "Parseable output after failure",
+      "record": {
+        "exit_code": 2,
+        "payload": "{\"results\":[],\"errors\":[],\"paths\":{\"scanned\":[\"api/main.py\",\"web/main.js\"]}}"
+      },
+      "expected": {
+        "status": "failed",
+        "coverage": "failed",
+        "reason": "nonzero_exit",
+        "warning": null,
+        "findings": 0
+      }
+    },
+    {
+      "id": "missing_paths",
+      "purpose": "No coverage proof",
+      "record": {
+        "payload": "{\"results\":[],\"errors\":[]}"
+      },
+      "expected": {
+        "status": "incomplete",
+        "coverage": "incomplete",
+        "reason": "validation_gaps",
+        "warning": "missing_coverage",
+        "findings": 0
+      }
+    },
+    {
+      "id": "some_paths",
+      "purpose": "One path omitted",
+      "record": {
+        "payload": "{\"results\":[{\"check_id\":\"demo.one\",\"path\":\"api/main.py\",\"start\":{\"line\":7},\"extra\":{\"severity\":\"ERROR\",\"message\":\"Synthetic example\",\"lines\":\"Placeholder\"}}],\"errors\":[],\"paths\":{\"scanned\":[\"api/main.py\"]}}"
+      },
+      "expected": {
+        "status": "incomplete",
+        "coverage": "incomplete",
+        "reason": "validation_gaps",
+        "warning": "partial_coverage",
+        "findings": 1
+      }
+    },
+    {
+      "id": "missing_identity",
+      "purpose": "Ruleset unverified",
+      "record": {
+        "ruleset_id": null,
+        "payload": "{\"results\":[],\"errors\":[],\"paths\":{\"scanned\":[\"api/main.py\",\"web/main.js\"]}}"
+      },
+      "expected": {
+        "status": "incomplete",
+        "coverage": "incomplete",
+        "reason": "validation_gaps",
+        "warning": "missing_ruleset",
+        "findings": 0
+      }
+    },
+    {
+      "id": "conflict",
+      "purpose": "Unavailable tool claims successful exit",
+      "record": {
+        "available": false,
+        "payload": "{\"results\":[],\"errors\":[],\"paths\":{\"scanned\":[\"api/main.py\",\"web/main.js\"]}}"
+      },
+      "expected": {
+        "status": "failed",
+        "coverage": "failed",
+        "reason": "conflicting_execution",
+        "warning": null,
+        "findings": 0
+      }
+    },
+    {
+      "id": "privacy",
+      "purpose": "Mask excerpts and nested diagnostics",
+      "record": {
+        "diagnostics": [
+          {
+            "message": "SYNTHETIC_CANARY",
+            "details": {
+              "path": "C:/private/SYNTHETIC_CANARY"
+            }
+          }
+        ],
+        "payload": "{\"results\":[{\"check_id\":\"demo.one\",\"path\":\"api/main.py\",\"start\":{\"line\":7},\"extra\":{\"severity\":\"ERROR\",\"message\":\"SYNTHETIC_CANARY\",\"lines\":\"SYNTHETIC_CANARY\"}}],\"errors\":[],\"paths\":{\"scanned\":[\"api/main.py\",\"web/main.js\"]},\"warnings\":[{\"message\":\"SYNTHETIC_CANARY\",\"details\":{\"path\":\"C:/private/SYNTHETIC_CANARY\"}}]}"
+      },
+      "expected": {
+        "status": "incomplete",
+        "coverage": "incomplete",
+        "reason": "validation_gaps",
+        "warning": "scanner_warnings",
+        "findings": 1
+      }
+    }
+  ]
+}

@@ -164,3 +164,50 @@ Final commands from yash/ with the existing Python 3.13.3, Pydantic 2.12.5, pyte
 - .\.venv\Scripts\python.exe -m pip check — no broken requirements. All final commands exited 0.
 
 No shared change required for current RepoContext arrays. Publishing local packages, manager associations or per-item provenance as new shared fields would require Pushkar-led contract review. Runtime must bind ref, owner, authorization and snapshot to the request because Inventory carries only run_id. Coordinate the analyzer adapter, full envelopes, review, memory and worker regression separately. Y02 is not fully implemented or production accepted. Y03 formally depends on Y01, so separate fixture work is eligible after authorization. No Y03 work performed.
+
+## 2026-12-22 · Y03 · Preservation record · in progress
+
+Yash Desai · feat/yash-repository-analysis-security-scanner · 0c25d61be51e59521b577ea158c5bc98033e7d54 · contract 1.0.0. Clean checkout, Y02 committed with broader discovery still pending. Baseline .\.venv\Scripts\python.exe -m pytest -q passed 117 in 0.91 s. C1 via .\.venv\Scripts\python.exe -m repository_analysis.demo --scenario C1 returned completed, 515 bytes, 1/1, no gaps. Both exit 0. Existing Python 3.13.3, Pydantic 2.12.5, pytest 8.4.2. No new dependencies.
+
+Audit A2: orchestr/app/agents/scanner.py::scan accepts parseable output even on nonzero exit. parse_semgrep defaults absent results to [] and ignores diagnostics. tester.verify_rescan compares file and rule and can treat empty lists as evidence. Preserve _resolve_semgrep and the existing runner. Validate recorded exit, errors, schema, coverage, rule and snapshot identity before any success. Reuse snapshot models and Y02 inventory validation. Add repository_analysis/semgrep_adapter.py, fixtures/semgrep.json and tests/test_y03.py. Inject a parser compatible with parse_semgrep. Use an inert test double because importing scanner imports app.config with environment loading. Preserve F-style IDs, relative paths and positive lines for coder.extract_windowed_context, severity mapping and rule IDs. Do not forward raw excerpts.
+
+Pushkar coordinates future adaptation at scanner.scan behind Pipeline.scan and the tester rescan boundary, retaining schemas.Finding/ScanResult compatibility. No production edits or runner execution. Test synthetic complete, partial, unavailable, failed and cancelled responses, masking and regressions.
+
+## 2026-12-22 · Y03 · Locally tested — recorded response scope
+
+Yash Desai · feat/yash-repository-analysis-security-scanner · 0c25d61be51e59521b577ea158c5bc98033e7d54 · contract 1.0.0. Created repository_analysis/semgrep_adapter.py, fixtures/semgrep.json and tests/test_y03.py. Only this log modified. No dependency changes. Reused snapshot.Request, Scope, Inventory, Coverage, Error and Model, plus inventory._valid_inventory and _unique_object. No missing requested local guides. Feature branch retained per user instruction.
+
+validate_record takes trusted Request, Y01 Inventory, pinned Policy, recorded execution dictionary and injected parser. Supply a trusted clock for replay. A recording must match request, actor, repository, run and base SHA. For completed status require available tool, exited zero, no truncation, explicit empty execution diagnostics and payload errors, matching tool version, rule set and checked rule IDs, complete Y01 scope, exact scanned paths and valid rows. Duplicated JSON keys, missing results and malformed JSON fail. Missing proof and invalid individual rows leave explicit gaps. Valid rows survive partial data and nonzero exits with unsuccessful status. Late or cancelled results discard findings. Findings keep original F ordinals without merging. The cap counts returned valid findings. Retrieved and omitted counts refer to rows actually received. Unknown counts stay absent when serialized with exclude_none=True.
+
+### Pushkar handoff · priority A2
+
+Replay each scenario by overlaying record on defaults in fixtures/semgrep.json. Pinned expectations are independent in tests/test_y03.py (fixture-1, rules-a, demo.one and demo.two, max 10). Two approved paths are api/main.py and web/main.js. Only zero completed with no findings among 16 scenarios.
+
+| Fixture | Expected and observed | Handoff |
+|---|---|---|
+| zero | completed, empty, 2/2 | Only explicit complete zero can be an empty baseline in this scope. |
+| one | completed, F1, api/main.py line 7, demo.one, high | Preserve relative location and rule for coder and tester. |
+| a2 | incomplete, empty, scanner_errors, validation_gaps | Even exit 0 and both paths reported cannot override errors. Never promote to ok. |
+| errors_only | failed, invalid_results plus scanner_errors | Results absent. No fabricated evidence. |
+| partial | incomplete, F1 retained, scanner_errors | Show evidence alongside limitations. |
+| missing_tool | unavailable, tool_unavailable | Unknown inspected count. Future required check is not_performed. |
+| timeout | failed, timeout | No successful baseline. |
+| nonzero | failed, nonzero_exit | Parseable output cannot override process failure. |
+| cancelled | cancelled, skipped coverage | Discard returned evidence. |
+
+Other scenarios cover malformed and truncated JSON, absent and partial paths, missing identity, contradictions and privacy. No raw scanner message, excerpt, parser diagnostic or nested marker is forwarded. Only approved path and rule identifiers survive. Masked locations are checked through an injected single-row parser double preserving ERROR/high, WARNING/medium and INFO/low. Unknown levels are not silently accepted. Confidence is not inferred.
+
+### Reproduction and limits
+
+Python 3.13.3, Pydantic 2.12.5, pytest 8.4.2. From yash/ set PYTEST_ADDOPTS to --basetemp=.venv/y03-check-<fresh GUID> per invocation for Windows fixture access. Initial focused run had 79 passes and one test harness NameError. Added missing sys import, reran the affected test successfully and expanded missing diagnostics, authority, masking and zero-result checks. Final commands all exited 0:
+
+- .\.venv\Scripts\python.exe -m pytest tests/test_y03.py -v — 84 passed in 0.83 s.
+- .\.venv\Scripts\python.exe -m pytest tests/test_y01.py -q — 51 passed in 0.32 s.
+- .\.venv\Scripts\python.exe -m pytest tests/test_y02.py -q — 66 passed in 0.91 s.
+- .\.venv\Scripts\python.exe -m pytest -q — 201 passed in 1.59 s, 0 failed, 0 skipped.
+- .\.venv\Scripts\python.exe -m repository_analysis.demo --scenario C1 — completed, tree.json 515 bytes, 1/1, no gaps or errors.
+- .\.venv\Scripts\python.exe -m pip check — no broken requirements.
+
+The local recording schema is a restricted sanitized projection, not arbitrary Semgrep JSON. No live scanner, production parser or integrated baseline/rescan exercised. Pushkar must bind immutable snapshot, approved inventory, policy, deadlines and rule evidence at the trusted runner. Inventory itself carries only run_id. Capture unbiased process and coverage data before legacy parsing, compare real parser projections and apply the gate to both initial and repeat scans. Legacy ScanResult has no incomplete or cancelled state. Do not downcast these to ok. Result is not full AgentOutput or normalized Finding. Coordinate execution metadata, evidence references, confidence, omitted counters and check mapping before production integration. Preserve historical unknowns and review changes with affected owners. No shared contract edit.
+
+Next: review A2 fixtures with Pushkar. Before Y04 confirm the Y02 root/manifest and lockfile evidence needed for the chosen fixtures. Broader Y02 discovery remains pending. No Y04–Y08 implementation or production acceptance.
