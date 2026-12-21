@@ -110,7 +110,7 @@ async def demo(request: Request):
     if config.GITHUB_CONFIGURED:
         raise HTTPException(403, "Demo mode is disabled when GitHub OAuth is configured")
     sid, s = new_session()
-    s.login, s.user_id, s.demo = "demo-user (local demo, not a GitHub account)", "demo", True
+    s.login, s.user_id, s.demo = "demo-user (local demo, not a GitHub account)", f"demo:{secrets.token_hex(16)}", True
     await save_session(sid, s)
     resp = JSONResponse({"demo": True})
     set_cookie(resp, sid)
@@ -135,5 +135,5 @@ async def auth_config():
         "pat_supported": True,
         "direct_scan": True,
         "demo_available": not config.GITHUB_CONFIGURED,
-        "server_token_configured": bool(config.GITHUB_TOKEN),
+        "server_token_configured": False,
     }

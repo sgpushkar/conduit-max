@@ -186,6 +186,8 @@ async def reject(run_id: str, s: Session = Depends(csrf)):
 @router.post("/{run_id}/revoke-automation")
 async def revoke(run_id: str, s: Session = Depends(csrf)):
     r = await _get(run_id, s)
+    if hasattr(orch.store, "revoke"):
+        return await orch.store.revoke(run_id, s.user_id)
     r.policy["auto_pr"] = False
     r.policy["actions"].append("automation revoked by user")
     await orch.store.save(r)

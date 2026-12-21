@@ -13,6 +13,17 @@ class MemoryStore:
     async def save(self, run: Run):
         self.runs[run.id] = run
 
+    async def claim_delivery(self, run: Run, action: str, branch: str, automatic: bool) -> bool:
+        current = self.runs.get(run.id)
+        if (not current or current.user_id != run.user_id or current.state.value != "awaiting_approval"
+                or current.artifact_digest != run.artifact_digest or current.attempts != run.attempts
+                or current.policy.get("delivery_intent") or (automatic and not current.policy.get("auto_pr"))
+                or run.id in self._cancel):
+            return False
+        current.policy["delivery_intent"] = {"action": action, "branch": branch}
+        run.policy = current.policy
+        return True
+
     async def get(self, run_id: str) -> Run | None:
         return self.runs.get(run_id)
 

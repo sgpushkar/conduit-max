@@ -1,6 +1,7 @@
 """Local integration tests use an isolated fixture repo, recorded facts and fake providers."""
 from datetime import datetime, timedelta, timezone
 import json
+import asyncio
 from unittest.mock import AsyncMock
 
 from fastapi.testclient import TestClient
@@ -11,10 +12,11 @@ from app.agents import scanner, tester
 from app.main import app
 from app.models.schemas import RunState, RunCreate, ScanResult, CheckResult, TestReport
 from app.security import sessions
-from app.services.orchestrator import Orchestrator, compute_verdict
+from app.services.orchestrator import Orchestrator, Pipeline, PolicyError, compute_verdict
 from app.services.proc import run_cmd
 from app.services import team
 from tests.test_conduit import Fake, APPROVE, chk
+from tests.test_store import mk
 
 
 BASE = "a" * 40
@@ -132,3 +134,52 @@ def test_integrity_and_rescan_without_behavior_are_insufficient():
     results = TestReport(checks=[CheckResult(name=k, exit_code=0, status="passed")
                                  for k in ("patch integrity", "security rescan")])
     assert not compute_verdict(APPROVE, results)
+
+
+async def test_competing_workers_and_stale_policy(tmp_path):
+    store = await mk(tmp_path)
+    controller = Orchestrator(store=store)
+    run = controller.create(RunCreate(repo_url=URL, auto_pr=True), "123")
+    await store.save(run)
+    copies = [await store.get(run.id), await store.get(run.id)]
+    for copy in copies:
+        controller.transition(copy, RunState.cloning)
+    assert sorted(await asyncio.gather(*(store.claim_clone(copy) for copy in copies))) == [False, True]
+    await store.revoke(run.id, run.user_id)
+    await store.save(copies[0])
+    latest = await store.get(run.id)
+    assert not latest.policy["auto_pr"]
+    assert "automation revoked by user" in latest.policy["actions"]
+
+
+async def test_duplicate_delivery_claim_is_denied(tmp_path):
+    store = await mk(tmp_path)
+    controller = Orchestrator(Fake(APPROVE, chk("passed")), store=store)
+    run = controller.create(RunCreate(repo_url=URL), "123")
+    await controller._execute(run)
+    stale = await store.get(run.id)
+    assert await store.claim_delivery(run, "pr", "conduit/test", False)
+    assert not await store.claim_delivery(stale, "pr", "conduit/test", False)
+    with pytest.raises(PermissionError):
+        await store.save(stale)
+
+
+@pytest.mark.parametrize("changed", [True, False])
+async def test_only_exact_reviewed_commit_can_leave_workspace(tmp_path, monkeypatch, changed):
+    from app.services import orchestrator
+    from app.models.schemas import Patch
+    run = Orchestrator().create(RunCreate(repo_url=URL))
+    run.base_sha, run.commit_sha = BASE, "b" * 40
+    run.patch = Patch(status="ok", diff="reviewed")
+    run.artifact_digest = team.digest(run)
+    calls = AsyncMock(side_effect=[(0, run.commit_sha), (0, BASE),
+                                 (0, "changed" if changed else "reviewed"), (0, "")])
+    monkeypatch.setattr(orchestrator, "run_cmd", calls)
+    action = Pipeline().commit_push(tmp_path, "conduit/test", "test", "fake", URL, reviewed=run)
+    if changed:
+        with pytest.raises(PolicyError):
+            await action
+        assert calls.await_count == 3
+    else:
+        await action
+        assert calls.await_args.args[0][-1] == run.commit_sha + ":refs/heads/conduit/test"

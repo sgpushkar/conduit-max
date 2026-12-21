@@ -21,8 +21,12 @@ async def execute_run(ctx, run_id: str, enc_token: str = ""):
     run = await orch.store.get(run_id)
     if not run or run.state != RunState.queued:
         return  # idempotent: never re-run a run that already started
-    if enc_token:
-        orch._tokens[run.id] = crypto.decrypt(enc_token)
+    token = crypto.decrypt(enc_token) if enc_token else ""
+    orch.transition(run, RunState.cloning)
+    if not await orch.store.claim_clone(run):
+        return
+    if token:
+        orch._tokens[run.id] = token
     try:
         await orch._execute(run)
     finally:

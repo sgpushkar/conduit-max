@@ -339,7 +339,8 @@ async def test_multi_iteration_tester_redirects_to_coder_until_repo_clean_and_ra
                     remaining_findings=[finding_b],
                 )
             return TestReport(
-                checks=[CheckResult(name="security rescan", status="passed", exit_code=0, output="0 remaining")],
+                checks=[CheckResult(name=name, status="passed", exit_code=0)
+                        for name in ("patch integrity", "security rescan", "pytest")],
                 remaining_findings=[],
             )
 

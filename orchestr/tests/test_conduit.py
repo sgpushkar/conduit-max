@@ -20,7 +20,12 @@ class Fake:
     async def test(self, w, d): return self._t
 
 
-def chk(*st): return TestReport(checks=[CheckResult(name="t", status=s) for s in st])
+def chk(*st):
+    return TestReport(checks=[
+        CheckResult(name="patch integrity", status="passed", exit_code=0),
+        CheckResult(name="security rescan", status="passed", exit_code=0),
+        *(CheckResult(name="pytest", status=s, exit_code=0 if s == "passed" else 1) for s in st),
+    ])
 APPROVE = Review(status="ok", approved=True)
 
 
@@ -49,6 +54,7 @@ def test_invalid_transition():
 
 def test_verdict_rules():
     assert compute_verdict(APPROVE, chk("passed"))
+    assert not compute_verdict(APPROVE, TestReport(checks=[CheckResult(name="pytest", status="passed", exit_code=0)]))
     assert not compute_verdict(APPROVE, chk("passed", "failed"))
     assert not compute_verdict(APPROVE, chk("skipped"))
     assert not compute_verdict(APPROVE, chk("unavailable"))

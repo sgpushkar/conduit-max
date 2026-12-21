@@ -6,10 +6,11 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Literal, TypedDict
 
-from langgraph.graph import StateGraph, START, END
+from langgraph.graph import END
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, AwareDatetime
 
 from coordination.delivery import ProposalContent, bundle_digest
+from coordination.builder import compile_steps
 from coordination.evidence import Scope
 from inspection.analyzer import analyze_infrastructure
 from inspection.host import Observation
@@ -22,6 +23,10 @@ from repository_analysis import snapshot
 from app import config
 from app.models.schemas import Run
 from app.services.proc import run_cmd
+
+
+class RunCancelled(Exception):
+    """A persisted user request, distinct from cancellation of a graph task."""
 
 
 class Recording(BaseModel):
@@ -43,7 +48,7 @@ class Recording(BaseModel):
 
 
 def records(owner: str):
-    if not config.TARGET_RECORDS or not owner or owner == "demo" or owner.startswith("analyst_"):
+    if not config.TARGET_RECORDS or not owner or owner == "demo" or owner.startswith(("demo:", "analyst_")):
         return {}
     try:
         with Path(config.TARGET_RECORDS).open("rb") as stream:
@@ -142,23 +147,23 @@ def correlate(run, row, context):
                             (["Additional evidence required"] if result.needs_more_evidence or result.gaps else []))
 
 
-class Intake(TypedDict):
+class Workflow(TypedDict):
     stage: str
+    attempt: int
 
 
-async def intake(run: Run, work, pipeline, store):
+async def execute(run: Run, work, pipeline, store, *, clone, patch, review, test):
     """Keep credentials, raw observations and mutable workspaces out of graph channels."""
     context = None
 
     async def guard():
         if await store.is_cancelled(run.id):
-            raise asyncio.CancelledError
+            raise RunCancelled()
         if run.target_id:
             selected(run)
 
-    async def analyze(_):
+    async def analyze():
         nonlocal context
-        await guard()
         try:
             env = await inventory(run, work)
             if env and env.repo_context:
@@ -167,33 +172,44 @@ async def intake(run: Run, work, pipeline, store):
                                  "manifest_count": len(context.manifests), "test_roots": len(context.test_roots)}
         except (OSError, ValueError):
             context = None
-        return {"stage": "scan"}
+        return "scan"
 
-    async def scan(_):
-        await guard()
+    async def scan():
         run.scan = await pipeline.scan(work)
-        await guard()
-        return {"stage": "inspect" if run.target_id and run.scan.status == "ok" else "done"}
+        if run.scan.status != "ok":
+            return END
+        if run.target_id:
+            return "inspect"
+        return "patch" if run.scan.findings else END
 
-    async def inspect(_):
-        await guard()
+    async def inspect():
         if context is None:
             raise ValueError("repository context unavailable")
         result = correlate(run, selected(run), context)
         await guard()
         run.infrastructure = result
-        return {"stage": "done"}
+        return "patch" if run.scan.findings else END
 
-    graph = StateGraph(Intake)
-    graph.add_node("inventory", analyze)
-    graph.add_node("scan", scan)
-    graph.add_node("inspect", inspect)
-    graph.add_edge(START, "inventory")
-    graph.add_edge("inventory", "scan")
-    graph.add_conditional_edges("scan", lambda s: s["stage"], {"inspect": "inspect", "done": END})
-    graph.add_edge("inspect", END)
-    await asyncio.wait_for(graph.compile().ainvoke({"stage": "inventory"}, {"recursion_limit": 5}),
-                           config.STEP_TIMEOUT + 35)
+    def guarded(name, action):
+        async def invoke(state: Workflow):
+            if state["stage"] != name or state["attempt"] != run.attempts:
+                raise ValueError("stale graph transition")
+            if name == "clone":
+                if await store.is_cancelled(run.id):
+                    raise RunCancelled()
+            else:
+                await guard()
+            if name == "patch" and run.attempts >= run.max_attempts:
+                raise ValueError("attempt limit")
+            stage = await action()
+            await guard()
+            return {"stage": stage or END, "attempt": run.attempts}
+        return invoke
+
+    actions = dict(clone=clone, inventory=analyze, scan=scan, inspect=inspect,
+                   patch=patch, review=review, test=test)
+    graph = compile_steps(Workflow, {k: guarded(k, fn) for k, fn in actions.items()}, lambda s: s["stage"])
+    await asyncio.wait_for(graph.ainvoke({"stage": "clone", "attempt": 0}), timeout=3500)
 
 
 def digest(run):

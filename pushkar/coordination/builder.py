@@ -13,13 +13,19 @@ def initial(frame: Frame) -> Flow:
     return {"frame": frame.model_dump(), "trace": []}
 
 
+def compile_steps(schema, steps, router, *, saver=None, pause_after=None):
+    """Shared control plane for the existing Run facade and the recovery adapter."""
+    graph = StateGraph(schema)
+    for name, operation in steps.items():
+        graph.add_node(name, operation)
+        graph.add_conditional_edges(name, router, [*steps, END])
+    graph.add_edge(START, "clone")
+    return graph.compile(checkpointer=saver, interrupt_before=["approval"] if "approval" in steps else None,
+                         interrupt_after=pause_after).with_config({"recursion_limit": 64})
+
+
 def build(port: Port, saver, *, clock=time.time, pause_after=None):
-    graph = StateGraph(Flow)
     names = ["clone", "analyze", "scan", "inspect", "correlate",
              "patch", "review", "test", "restore", "approval"]
-    for name in names:
-        graph.add_node(name, node(name, port, clock))
-        graph.add_conditional_edges(name, route, names + [END])
-    graph.add_edge(START, "clone")
-    return graph.compile(checkpointer=saver, interrupt_before=["approval"], interrupt_after=pause_after).with_config(
-        {"recursion_limit": 64})
+    return compile_steps(Flow, {name: node(name, port, clock) for name in names}, route,
+                         saver=saver, pause_after=pause_after)

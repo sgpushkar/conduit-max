@@ -28,12 +28,10 @@ def compute_verdict(review: Review | None, tests: TestReport | None) -> bool:
                                        for c in tests.checks):
         return False
     names = [c.name for c in tests.checks]
-    if "patch integrity" in names:
-        return (names.count("patch integrity") == names.count("security rescan") == 1
-                and all(c.exit_code == 0 for c in tests.checks)
-                and any(c.name.split(" (")[0] in {"pytest", "npm test", "go test", "cargo test", "mvn test"}
-                        for c in tests.checks))
-    return True
+    return (names.count("patch integrity") == names.count("security rescan") == 1
+            and all(c.exit_code == 0 for c in tests.checks)
+            and any(c.name.split(" (")[0] in {"pytest", "npm test", "go test", "cargo test", "mvn test"}
+                    for c in tests.checks))
 
 
 def _auth_env(token: str):
@@ -62,27 +60,33 @@ class Pipeline:
     async def head_sha(self, work: Path) -> str:
         return (await run_cmd(["git", "rev-parse", "HEAD"], cwd=work))[1].strip()
 
-    async def commit_push(self, work: Path, branch: str, msg: str, token: str, url: str):
-        # Switch to branch if not already on it
-        c_br, _ = await run_cmd(["git", "checkout", branch], cwd=work)
-        if c_br != 0:
-            c_br2, _ = await run_cmd(["git", "checkout", "-b", branch], cwd=work)
-            if c_br2 != 0:
-                raise RuntimeError(f"failed to checkout branch {branch}")
-        
-        await run_cmd(["git", "add", "-A"], cwd=work)
-        c_status, s_out = await run_cmd(["git", "status", "--porcelain"], cwd=work)
-        if c_status == 0 and s_out.strip():
-            c, o = await run_cmd([
-                "git", "-c", "user.name=CONDUIT", "-c", "user.email=conduit@users.noreply.github.com",
-                "commit", "-m", msg
-            ], cwd=work)
-            if c != 0:
-                raise RuntimeError(f"git commit failed: {o}")
-                
-        c, o = await run_cmd(["git", "push", "-u", "--", url, f"HEAD:refs/heads/{branch}"], cwd=work, env=_auth_env(token))
-        if c != 0:
-            raise RuntimeError(f"push failed: {o[-200:].strip()}")
+    async def commit_push(self, work: Path, branch: str, msg: str, token: str, url: str, *, reviewed: Run):
+        # Resolve once and use the exact object ID throughout, even if HEAD moves.
+        commit = await self.head_sha(work)
+        if not re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", commit):
+            raise PolicyError(409, "Missing candidate commit")
+        if commit == reviewed.base_sha:
+            code, _ = await run_cmd(["git", "-c", "user.name=CONDUIT", "-c",
+                                     "user.email=conduit@users.noreply.github.com",
+                                     "commit", "-am", msg], cwd=work)
+            if code:
+                raise PolicyError(409, "Cannot reconstruct candidate")
+            commit = await self.head_sha(work)
+        elif commit != reviewed.commit_sha:
+            raise PolicyError(409, "Candidate commit changed")
+        if not re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", commit):
+            raise PolicyError(409, "Invalid commit")
+        code, parents = await run_cmd(["git", "show", "-s", "--format=%P", commit], cwd=work)
+        if code or parents.strip() != reviewed.base_sha:
+            raise PolicyError(409, "Commit base changed")
+        code, diff = await run_cmd(["git", "diff", reviewed.base_sha, commit, "--"], cwd=work)
+        if (code or not reviewed.patch or diff != reviewed.patch.diff or len(diff) >= 5_000_000
+                or team.digest(reviewed) != reviewed.artifact_digest):
+            raise PolicyError(409, "Candidate diff changed")
+        code, _ = await run_cmd(["git", "push", "--", url, f"{commit}:refs/heads/{branch}"],
+                                cwd=work, env=_auth_env(token))
+        if code != 0:
+            raise PolicyError(502, "Push requires reconciliation")
 
     async def apply(self, work: Path, diff: str) -> bool:
         (work / ".conduit.patch").write_text(diff)
@@ -194,7 +198,7 @@ class Orchestrator:
 
     async def _go(self, run: Run, new: RunState, note: str = ""):
         if new not in TERMINAL and await self.store.is_cancelled(run.id):
-            raise asyncio.CancelledError()
+            raise team.RunCancelled()
         self.transition(run, new, note)
         await self.store.save(run)
         event_bus.publish(run)
@@ -214,25 +218,30 @@ class Orchestrator:
 
         try:
             effective_token = self._tokens.get(run.id, "")
-            await self._go(run, RunState.cloning)
-            await self.pipe.clone(run, work, effective_token)
-            run.base_sha = await self.pipe.head_sha(work)
-            run.local_path = str(work.resolve())
+            async def clone():
+                if run.state == RunState.queued:
+                    await self._go(run, RunState.cloning)
+                elif run.state != RunState.cloning:
+                    raise InvalidTransition("unclaimed job")
+                await self.pipe.clone(run, work, effective_token)
+                run.base_sha = await self.pipe.head_sha(work)
+                run.local_path = str(work.resolve())
 
-            await self._go(run, RunState.scanning)
-            await team.intake(run, work, self.pipe, self.store)
-            if run.scan.status != "ok":
-                return await self._fail(run, f"Scan {run.scan.status}: {run.scan.note}")
-            if not run.scan.findings:
-                return await self._go(run, RunState.completed, "No findings; nothing to patch")
+                await self._go(run, RunState.scanning)
+                return "inventory"
 
-            active_scan = run.scan
+            active_scan = None
+            attempt_rec = None
             last_good_diff = ""
             restore_checkpoint = False
             feedback = None
             if not 1 <= run.max_attempts <= 12:
                 return await self._fail(run, "Invalid attempt limit")
-            for attempt in range(1, run.max_attempts + 1):
+            async def patch():
+                nonlocal active_scan, feedback, restore_checkpoint
+                if active_scan is None:
+                    active_scan = run.scan
+                attempt = run.attempts + 1
                 if attempt > 1 and restore_checkpoint and (work / ".git").exists():
                     if (await run_cmd(["git", "checkout", "--", "."], cwd=work))[0] != 0:
                         return await self._fail(run, "Workspace restore failed")
@@ -257,12 +266,17 @@ class Orchestrator:
                     run.patch_history.append(PatchAttempt(attempt=attempt, diff="", explanation="Generation failed"))
                     if attempt == run.max_attempts:
                         return await self._fail(run, f"Patch {run.patch.status}: {run.patch.note}")
-                    continue
+                    return "patch"
                 run.files = changed_files(run.patch.diff)
                 run.artifact_digest = team.digest(run)
                 if not run.artifact_digest:
                     return await self._fail(run, "Empty patch")
 
+                return "review"
+
+            async def review():
+                nonlocal attempt_rec, feedback, restore_checkpoint
+                attempt = run.attempts
                 await self._go(run, RunState.reviewing)
                 if _accepts_extra_args(self.pipe.review, 2):
                     run.review = await self.pipe.review(run.scan, run.patch, work)
@@ -290,8 +304,13 @@ class Orchestrator:
                     feedback = "; ".join(run.review.issues) or run.review.summary
                     if attempt == run.max_attempts:
                         return await self._go(run, RunState.completed, "Changes still requested at retry limit; not verified")
-                    continue
+                    return "patch"
 
+                return "test"
+
+            async def test():
+                nonlocal active_scan, last_good_diff, restore_checkpoint, feedback
+                attempt = run.attempts
                 await self._go(run, RunState.testing)
                 if _accepts_extra_args(self.pipe.test, 2):
                     run.tests = await self.pipe.test(work, run.patch.diff, run.scan.findings)
@@ -301,7 +320,7 @@ class Orchestrator:
                 attempt_rec.tests_passed = run.verified
                 run.patch_history.append(attempt_rec)
                 if run.verified:
-                    break
+                    return None
 
                 failed_checks = [c for c in run.tests.checks if c.status == "failed"]
                 only_rescan_failed = (
@@ -330,20 +349,35 @@ class Orchestrator:
 
                 if not feedback or attempt == run.max_attempts:
                     return await self._go(run, RunState.completed, "Not verified")
+                return "patch"
+
+            await team.execute(run, work, self.pipe, self.store, clone=clone, patch=patch, review=review, test=test)
+            if run.state in TERMINAL:
+                return
+            if run.scan.status != "ok":
+                return await self._fail(run, f"Scan {run.scan.status}: {run.scan.note}")
+            if not run.scan.findings:
+                return await self._go(run, RunState.completed, "No repository findings to patch")
+            if not run.verified:
+                return await self._fail(run, "Graph stopped without verification")
 
             # In-place remediation: Create dedicated branch and commit fixes locally
             branch_name = f"conduit/fix-{run.id[:8]}"
             if (work / ".git").exists():
-                await run_cmd(["git", "checkout", "-B", branch_name], cwd=work)
-                await run_cmd(["git", "add", "-A"], cwd=work)
+                if (await run_cmd(["git", "checkout", "-B", branch_name], cwd=work))[0] != 0:
+                    run.verified = False
+                    return await self._fail(run, "Could not create candidate branch")
                 commit_msg = (
                     f"fix: automated security remediation by CONDUIT\n\n"
                     f"Remediated {len(run.scan.findings)} vulnerability finding(s)."
                 )
-                await run_cmd([
+                committed, _ = await run_cmd([
                     "git", "-c", "user.name=CONDUIT", "-c", "user.email=conduit@users.noreply.github.com",
-                    "commit", "-m", commit_msg
+                    "commit", "-am", commit_msg
                 ], cwd=work)
+                if committed != 0:
+                    run.verified = False
+                    return await self._fail(run, "Could not commit candidate")
                 
                 c_sha, sha_out = await run_cmd(["git", "rev-parse", "HEAD"], cwd=work)
                 run.branch = branch_name
@@ -355,18 +389,24 @@ class Orchestrator:
 
             await self._go(run, RunState.awaiting_approval, "Verified; ready to raise Pull Request")
             
-            if run.policy["auto_pr"] and not run.demo:
+            if run.policy["auto_pr"] and not run.demo and not run.target_id:
+                latest = await self.store.get(run.id)
+                if not latest or not latest.policy.get("auto_pr") or await self.store.is_cancelled(run.id):
+                    return
                 run.policy["actions"].append("auto-publish attempted under pre-authorized policy")
                 try:
-                    await self.publish(run, effective_token, action="pr")
+                    await self.publish(run, effective_token, action="pr", automatic=True)
                 except PolicyError as e:
+                    current = await self.store.get(run.id)
+                    if current and current.policy.get("delivery_intent") and not run.policy.get("delivery_intent"):
+                        return
                     run.error = e.msg
                     await self.store.save(run)
                     event_bus.publish(run)
-        except asyncio.CancelledError:
+        except (team.RunCancelled, asyncio.CancelledError):
             await self._fail(run, "cancelled", RunState.cancelled)
         except Exception as e:
-            await self._fail(run, f"Internal error ({type(e).__name__}): {str(e)[:160]}")
+            await self._fail(run, f"Internal error ({type(e).__name__})")
         finally:
             # Preserve workspace on disk for user inspection unless failed and unverified
             if run.state in (RunState.failed, RunState.cancelled) and not run.verified:
@@ -381,8 +421,12 @@ class Orchestrator:
         branch: str | None = None,
         message: str | None = None,
         action: str = "pr",
+        automatic: bool = False,
     ) -> dict:
-        if run.state != RunState.awaiting_approval or not run.verified or not run.patch:
+        if (run.state != RunState.awaiting_approval or not run.verified or not run.patch
+                or run.policy.get("delivery_intent")
+                or not run.artifact_digest or team.digest(run) != run.artifact_digest
+                or await self.store.is_cancelled(run.id)):
             raise PolicyError(409, "Run is not verified and awaiting approval")
         
         # 1. Action: Keep local only
@@ -425,20 +469,28 @@ class Orchestrator:
                 run.policy["branch_protected"] = True
                 run.policy["actions"].append(f"detected branch protection on {base}; publishing via {branch}")
 
-        # Push directly from the preserved local workspace if available
+        # An existing workspace must contain the pinned commit. A fresh clone must match the original base.
         work = Path(run.local_path) if run.local_path and Path(run.local_path).exists() else None
         need_cleanup = False
-        if not work:
-            work = Path(tempfile.mkdtemp(prefix="conduit-pub-")) / "repo"
-            need_cleanup = True
-            await self.pipe.clone(run, work, token)
-            if not await self.pipe.apply(work, run.patch.diff):
-                raise PolicyError(409, "Patch no longer applies cleanly")
-
         try:
+            if not work:
+                work = Path(tempfile.mkdtemp(prefix="conduit-pub-")) / "repo"
+                need_cleanup = True
+                await self.pipe.clone(run, work, token)
+                if await self.pipe.head_sha(work) != run.base_sha or not await self.pipe.apply(work, run.patch.diff):
+                    raise PolicyError(409, "Patch or base changed")
             msg = message or f"fix: automated security remediation by CONDUIT"
-            await self.pipe.commit_push(work, branch, msg, token, run.repo_url)
+            if run.target_id:
+                team.selected(run)
+            if await self.store.is_cancelled(run.id):
+                raise PolicyError(409, "Run cancelled")
+            kwargs = {"reviewed": run} if "reviewed" in inspect.signature(self.pipe.commit_push).parameters else {}
+            if not await self.store.claim_delivery(run, action, branch, automatic):
+                raise PolicyError(409, "Delivery already claimed or approval revoked")
+            await self.pipe.commit_push(work, branch, msg, token, run.repo_url, **kwargs)
             run.branch = branch
+            run.policy["delivery_intent"]["branch_pushed"] = True
+            await self.store.save(run)
 
             if action == "branch":
                 run.policy["actions"].append(f"pushed branch {branch} to remote origin")
@@ -459,6 +511,12 @@ class Orchestrator:
                 "#### Test Suite Verification:",
                 *(f"- {c.name}: `{c.status}`" for c in (run.tests.checks if run.tests else [])),
             ])
+            current = await self.store.get(run.id)
+            if (not current or await self.store.is_cancelled(run.id)
+                    or (automatic and not current.policy.get("auto_pr"))):
+                raise PolicyError(409, "Branch pushed but PR permission was revoked")
+            if run.target_id:
+                team.selected(run)
             pr = await gh.create_pr(o, r, branch, base, message or "Security remediation (CONDUIT)", body)
             run.pr_url = pr["html_url"]
             run.policy["actions"].append(f"pushed {branch}, opened PR")
@@ -466,14 +524,16 @@ class Orchestrator:
             return {"pr_url": run.pr_url, "branch": branch}
         except PolicyError:
             raise
+        except PolicyError:
+            raise
         except Exception as e:
-            raise PolicyError(502, f"Commit or pull request failed ({type(e).__name__}): {str(e)[:160]}")
+            raise PolicyError(502, f"Commit or pull request failed ({type(e).__name__})")
         finally:
             if need_cleanup and work:
                 shutil.rmtree(work.parent, ignore_errors=True)
 
     async def reject(self, run: Run):
-        if run.state != RunState.awaiting_approval:
+        if run.state != RunState.awaiting_approval or run.policy.get("delivery_intent"):
             raise PolicyError(409, "Nothing to reject")
         if run.local_path and Path(run.local_path).exists():
             work = Path(run.local_path)

@@ -1,8 +1,7 @@
-import json
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from app.db.models import RunRow
-from app.models.schemas import Run, TERMINAL
+from app.models.schemas import Run, RunState, TERMINAL
 
 
 def make_engine(url: str):
@@ -22,13 +21,61 @@ class PgStore:
         self.sm, self.redis = sm, redis
 
     async def save(self, run: Run):
-        data = json.loads(run.model_dump_json())
         async with self.sm() as s, s.begin():
-            row = await s.get(RunRow, run.id)
+            row = await s.get(RunRow, run.id, with_for_update=True)
             if row:
-                row.state, row.data = run.state.value, data
+                if row.user_id != run.user_id:
+                    raise PermissionError("run owner changed")
+                pending = row.data.get("policy", {}).get("delivery_intent")
+                if pending and not run.policy.get("delivery_intent"):
+                    raise PermissionError("stale delivery state")
+                if not row.data.get("policy", {}).get("auto_pr", False):
+                    run.policy["auto_pr"] = False
+                    if ("automation revoked by user" in row.data.get("policy", {}).get("actions", [])
+                            and "automation revoked by user" not in run.policy["actions"]):
+                        run.policy["actions"].append("automation revoked by user")
+                row.state, row.data = run.state.value, run.model_dump(mode="json")
             else:
-                s.add(RunRow(id=run.id, user_id=run.user_id, state=run.state.value, data=data))
+                s.add(RunRow(id=run.id, user_id=run.user_id, state=run.state.value, data=run.model_dump(mode="json")))
+
+    async def claim_clone(self, run: Run) -> bool:
+        """Only one worker can move a queued row to the first persisted stage."""
+        if run.state != RunState.cloning:
+            raise ValueError("expected cloning transition")
+        async with self.sm() as s, s.begin():
+            current = await s.get(RunRow, run.id, with_for_update=True)
+            if not current or current.user_id != run.user_id or current.state != RunState.queued.value:
+                return False
+            run.policy = Run.model_validate(current.data).policy
+            result = await s.execute(update(RunRow).where(
+                RunRow.id == run.id, RunRow.user_id == run.user_id, RunRow.state == RunState.queued.value,
+            ).values(state=run.state.value, data=run.model_dump(mode="json")))
+            return result.rowcount == 1
+
+    async def revoke(self, run_id, owner):
+        async with self.sm() as s, s.begin():
+            row = await s.get(RunRow, run_id, with_for_update=True)
+            if not row or row.user_id != owner:
+                raise PermissionError("unknown run")
+            run = Run.model_validate(row.data)
+            run.policy["auto_pr"] = False
+            run.policy["actions"].append("automation revoked by user")
+            row.data = run.model_dump(mode="json")
+            return run.policy
+
+    async def claim_delivery(self, run: Run, action: str, branch: str, automatic: bool) -> bool:
+        async with self.sm() as s, s.begin():
+            row = await s.get(RunRow, run.id, with_for_update=True)
+            if not row or row.user_id != run.user_id or row.state != RunState.awaiting_approval.value:
+                return False
+            current = Run.model_validate(row.data)
+            if (current.artifact_digest != run.artifact_digest or current.attempts != run.attempts
+                    or current.policy.get("delivery_intent") or (automatic and not current.policy.get("auto_pr"))):
+                return False
+            current.policy["delivery_intent"] = {"action": action, "branch": branch}
+            row.data = current.model_dump(mode="json")
+            run.policy = current.policy
+            return True
 
     async def get(self, run_id: str):
         async with self.sm() as s:

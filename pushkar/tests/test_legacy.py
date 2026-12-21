@@ -24,6 +24,8 @@ def backend(tmp_path, monkeypatch):
     config.WORKSPACE_TTL_HOURS = 24
     config.WORKSPACE_MAX_COUNT = 25
     config.MAX_ATTEMPTS = 2
+    config.STEP_TIMEOUT = 10
+    config.TARGET_RECORDS = ""
     config.GITHUB_TOKEN = ""
     config.RUN_RATE_LIMIT_PER_MINUTE = 10
     with patch.dict(sys.modules, {"app.config": config}):
@@ -41,9 +43,9 @@ def test_facade_contract(backend):
         assert callable(getattr(service.Orchestrator, method))
     for method, params in BASELINE["pipeline"].items():
         assert list(inspect.signature(getattr(service.Pipeline(), method)).parameters) == params
-    assert list(Approval.model_fields) == BASELINE["approval_fields"]
+    assert list(Approval.model_fields) == [*BASELINE["approval_fields"], "commit_sha", "diff_hash", "attempt"]
     assert list(get_args(models.CheckResult.model_fields["status"].annotation)) == BASELINE["check_statuses"]
-    assert models.RunCreate(**BASELINE["create"]).model_dump() == BASELINE["create"]
+    assert models.RunCreate(**BASELINE["create"]).model_dump() == {**BASELINE["create"], "target_id": None}
 
 
 @pytest.mark.parametrize("scenario", ["empty_scan", "rejection"])
@@ -69,8 +71,8 @@ def test_scripted_pipeline(backend, scenario):
 
 
 @pytest.mark.parametrize("case", ["reverse_failed", "rescan_unavailable"])
-def test_capture_legacy_false_verification(backend, tmp_path, monkeypatch, case):
-    """Characterize A1/A2 before integration. Never invoke a real tool or publish."""
+def test_block_legacy_false_verification(backend, tmp_path, monkeypatch, case):
+    """A1/A2 must fail closed after integration. Keep 899d39e as the original baseline."""
     service, models = backend
     from app.agents import scanner, tester
 
@@ -86,8 +88,8 @@ def test_capture_legacy_false_verification(backend, tmp_path, monkeypatch, case)
     report = asyncio.run(tester.run_tests(tmp_path, "synthetic diff"))
     review = models.Review(status="ok", verdict="approved")
     if case == "reverse_failed":
-        assert report.checks[0].status == "passed"
+        assert report.checks[0].status == "failed" and report.checks[0].exit_code == 1
+        scanner.scan.assert_not_awaited()
     else:
-        assert not any(check.name == "security rescan" for check in report.checks)
-    # This records the legacy defect so a corrected baseline requires explicit review.
-    assert service.compute_verdict(review, report) is True
+        assert [c.status for c in report.checks if c.name == "security rescan"] == ["unavailable"]
+    assert service.compute_verdict(review, report) is False
