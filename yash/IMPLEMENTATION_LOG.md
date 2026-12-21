@@ -271,3 +271,24 @@ From yash/ with fresh ignored pytest temporary fixtures via PYTEST_ADDOPTS=--bas
 - .\.venv\Scripts\python.exe -m pip check — No broken requirements found, 1.10 s.
 
 All seven local gates passed. Synthetic markers absent from returned fields, JSON and captured logs. Masked locations retained. Benign inputs recognized, unknown directives qualified, unavailable provider gap visible, prior suite intact and dependencies unchanged. No raw YAML support pending parser approval. Real Gitleaks compatibility, trusted resolver binding, non-fixture parsing, shared evidence mapping and application regression remain untested. Pushkar coordinates production review. Local Y06 fixture work can follow review and authorization. No Y06 work performed.
+
+## 2026-12-22 · Y06 · Preservation record · in progress
+
+Yash Desai · 44a5692 · feat/yash-repository-analysis-security-scanner · contract 1.0.0. Clean baseline 304 passed in 6.04 s. Reuse Y01 inventory and scope, Y02 context and roots, actual Y03–Y05 Results and ScanCoverage. Add repository_analysis/{normalize,coverage}.py, fixtures/aggregate.json and tests/test_y06.py only. Retain legacy file/line/rule and source IDs for Pushkar, with masked local support records. No shared conflict policy or fixed result cap found. Preserve differing ratings explicitly and require a caller limit. No runtime, graph or rescan wiring.
+
+## 2026-12-22 · Y06 · Locally tested — offline aggregation
+
+Yash Desai · 44a5692 · feat/yash-repository-analysis-security-scanner · contract 1.0.0. Added repository_analysis/normalize.py, repository_analysis/coverage.py, fixtures/aggregate.json and tests/test_y06.py. Only this log modified. No dependency changes. Tests pass real Y01 inventory, Y02 summary, Y03 validate_record (existing fixture parser), Y04 evaluate and Y05 evaluate outputs to aggregate. No external scans, submitted code, network, graph wiring or rescan execution.
+
+Per-run IDs are F plus SHA-256 of canonical JSON containing the run, path, category, rule, line and package identity (ecosystem, name, root and version). Sort and merge exact identities before applying the positive caller-supplied max_findings. Preserve legacy IDs and source slots in masked support records. Only explicitly shared fixture rules bridge tools. Conflicting severity/confidence values are retained per support, unset at the disputed top level and flagged incomplete. Unknown ratings remain absent with exclude_none=True. Stale or uncertain dependencies are coverage limitations, not current findings. Root coverage summarizes represented Y04 rows only. Other tools retain repository scope. Missing adapters, diagnostics, invalid counts or partial coverage block no_findings_in_scope. Aggregate totals count unique available findings only, not unseen upstream omissions.
+
+Acceptance A–J passed. Six adapter orders, repeated records and reversed finding order preserved identity and serialization. Different rules, filenames in separate directories, package versions and roots stayed distinct. Equivalent findings retained multiple tool references and disagreements. Missing providers preserved usable results. A cap of two on five unique findings returned two and reported three omitted. Canary text was absent from nested and serialized output. Failed, stale, absent, unsupported, cancelled and incomplete cases never produced empty success. All 304 previous tests retained.
+
+Existing .venv, fresh --basetemp inside .venv via PYTEST_ADDOPTS. First 18 focused cases passed. Review added checks for contradictory counts, unsupported roots, failed checks and cancellation. Final runs from yash/ (all exit 0, no failures or skips):
+
+- .\.venv\Scripts\python.exe -m pytest tests/test_y06.py -q — 22 passed in 1.37 s.
+- .\.venv\Scripts\python.exe -m pytest -q — 326 passed in 2.81 s.
+- .\.venv\Scripts\python.exe -m repository_analysis.demo --scenario C1 — completed, 515 bytes, 1/1, no gaps or errors.
+- .\.venv\Scripts\python.exe -m pip check — no broken requirements.
+
+Y07 handoff: retain scoped identity fields, ruleset and tool versions, advisory revisions, locations, coverage and omissions. Per-run IDs alone cannot establish cross-run equivalence. Pushkar must coordinate trusted input binding, shared Finding and EvidenceRef translation, authoritative execution metadata, conflict handling and legacy ScanResult mapping before production integration. These are local projections, not complete AgentOutput envelopes. Real-tool integration and production regression remain untested. Y07 not started.
