@@ -1,0 +1,69 @@
+{
+  "fixture_version": "1.0.0",
+  "synthetic": true,
+  "os_info_uname": "Linux 6.8.0-synthetic-generic x86_64\n",
+  "os_info_structured": "{\"os_id\": \"ubuntu\", \"version_id\": \"24.04\", \"kernel_release\": \"6.8.0-synthetic-generic\", \"architecture\": \"x86_64\", \"hostname\": \"should-be-dropped\"}\n",
+  "services_list": "nginx.service loaded active running Reverse proxy server\napp.service loaded active running Synthetic web application\nfailed-job.service loaded failed failed Synthetic maintenance unit\n",
+  "service_metadata_nginx": "Id=nginx.service\nUser=www-data\nGroup=www-data\nNoNewPrivileges=yes\nProtectSystem=strict\nCapabilityBoundingSet=CAP_NET_BIND_SERVICE\nExecStart=/usr/sbin/nginx\n",
+  "service_metadata_unknown_user": "Id=app.service\nUser=\nGroup=\nNoNewPrivileges=no\nProtectSystem=no\n",
+  "ip_addr_json": [
+    {
+      "ifname": "lo",
+      "operstate": "UNKNOWN",
+      "addr_info": [
+        {"family": "inet", "local": "127.0.0.1", "scope": "host"},
+        {"family": "inet6", "local": "::1", "scope": "host"}
+      ]
+    },
+    {
+      "ifname": "eth0",
+      "operstate": "UP",
+      "addr_info": [
+        {"family": "inet", "local": "10.0.1.15", "scope": "global"},
+        {"family": "inet6", "local": "fd00::15", "scope": "global"},
+        {"family": "inet6", "local": "fe80::1", "scope": "link"}
+      ]
+    }
+  ],
+  "ss_tulpn": "Netid State Recv-Q Send-Q Local Address:Port Peer Address:Port Process\ntcp LISTEN 0 128 127.0.0.1:8000 0.0.0.0:* users:((\"uvicorn\",pid=1234,fd=7))\ntcp LISTEN 0 511 0.0.0.0:443 0.0.0.0:*\ntcp LISTEN 0 511 [::]:80 [::]:* users:((\"nginx\",pid=412,fd=6))\ntcp LISTEN 0 128 [::1]:8000 [::]:*\ntcp LISTEN 0 128 [::ffff:127.0.0.1]:8000 [::]:*\nudp UNCONN 0 0 10.0.1.15:443 0.0.0.0:*\ntcp LISTEN 0 128 0.0.0.0:22 0.0.0.0:* users:((\"sshd\",pid=90,fd=3))\n",
+  "nft_ruleset_ok": {
+    "nftables": [
+      {
+        "chain": {
+          "family": "inet",
+          "table": "filter",
+          "name": "input",
+          "type": "filter",
+          "hook": "input",
+          "policy": "drop"
+        }
+      },
+      {
+        "rule": {
+          "family": "inet",
+          "table": "filter",
+          "chain": "input",
+          "expr": [
+            {"match": {"left": {"ct": {"key": "state"}}, "right": ["established", "related"]}},
+            {"accept": null}
+          ]
+        }
+      },
+      {
+        "rule": {
+          "family": "inet",
+          "table": "filter",
+          "chain": "input",
+          "expr": [
+            {"match": {"left": {"payload": {"protocol": "tcp", "field": "dport"}}, "right": 443}},
+            {"accept": null}
+          ]
+        }
+      }
+    ]
+  },
+  "nft_ruleset_empty": {
+    "nftables": []
+  },
+  "nft_permission_denied_stderr": "Error: Operation not permitted (you must be root)\n"
+}
