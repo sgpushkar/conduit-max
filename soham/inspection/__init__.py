@@ -3,6 +3,8 @@
 No production code, backend imports, or host operations belong in this package.
 """
 
+from inspection.containers import collect_container_inventory
+from inspection.dns import collect_dns_records
 from inspection.executor import (
     COMMAND_SPECS,
     BoundedExecutor,
@@ -60,6 +62,7 @@ from inspection.policy import (
     dispatch_target_request,
     load_targets_fixture,
 )
+from inspection.proxy import collect_proxy_config_summary, collect_rate_limit_policy
 from inspection.redactor import (
     contains_secret,
     minimize_fields,
@@ -108,10 +111,14 @@ __all__ = [
     "build_minimal_env",
     "build_posix_rlimit_preexec",
     "classify_address",
+    "collect_container_inventory",
+    "collect_dns_records",
     "collect_firewall_summary",
     "collect_listening_ports",
     "collect_network_interfaces",
     "collect_os_info",
+    "collect_proxy_config_summary",
+    "collect_rate_limit_policy",
     "collect_service_metadata",
     "collect_services_list",
     "compute_effective_timeout",

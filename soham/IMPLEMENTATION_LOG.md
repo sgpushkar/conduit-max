@@ -125,6 +125,25 @@ Before coding, log the inspected revision, current behavior, reused symbols, unc
 
 **Next step** — Optionally commit S03 on `feat/soham-infra-inspection` (explicit `soham/` paths only, excluding `.venv/`), then proceed to **S04 · Deployment context** (`soham/inspection/proxy.py`, `soham/inspection/dns.py`, `soham/inspection/containers.py`, `soham/tests/test_s04.py`) after user confirmation.
 
+## 2026-12-22 · S04 · Deployment context (written, awaiting local test run)
+
+**Status** — Written (awaiting local Python 3.11 pytest execution by Soham; sandbox blocks `WindowsApps` Python).
+
+**Branch and base revision** — `feat/soham-infra-inspection` (S03 verified `50 passed in 0.43s` and being committed/pushed by Soham).
+
+**Files created / updated (strictly inside `soham/`)**
+- `soham/inspection/proxy.py` — `collect_proxy_config_summary` and `collect_rate_limit_policy` routed through S02's `BoundedExecutor` provider specs (`proxy_config_reader`, `rate_limit_reader`). Supports structured JSON and redacted Nginx-style directive parsing; rejects symlink/unsafe path flags with zero observations; flags incomplete or unknown proxy/rate-limit includes as explicit `Coverage(status="incomplete", reason=...)`; strips `ssl_certificate_key`, `auth_basic_user_file`, `Authorization` header values, and unallowlisted headers/fields.
+- `soham/inspection/dns.py` — `collect_dns_records` routed through S02's `BoundedExecutor` fixed `dig` argv. Enforces `allowed_domains`, filters out-of-scope owner records, blocks link-local/metadata/unspecified IPs (`169.254.0.0/16`, `fe80::/10`, `fd00:ec2::254`, `0.0.0.0`, `::`), scrubs TXT values, reports unknown `dnssec_status` honestly (never inferred from silence), and surfaces filtered/blocked records as `Coverage(status="incomplete", reason=...)`.
+- `soham/inspection/containers.py` — `collect_container_inventory` routed strictly through the restricted `container_inventory_provider` (zero `subprocess`, `socket`, `httpx`, `urllib`, `docker`, or `podman` imports; missing provider yields `Coverage(status="unavailable", reason=...)`). Drops `env`, `cmd`, `labels`, and host mount source paths while preserving allowlisted metadata (`mount_targets`, `published_ports` with `bind_class`, `privileged`, `cap_add`, `user` or explicit `None` + limitation).
+- `soham/tests/test_s04.py` — tests covering complete/incomplete-include/unknown-include/symlink/traversal proxy configs, rate-limit directives & empty-directive limitation, DNS out-of-scope denials/filtering/metadata-IP blocking/TXT redaction, missing container provider, secret/env/mount-source stripping, stopped/ID filtering, and an AST import check confirming `containers.py` has no direct daemon client. All synthetic secret canaries are runtime-assembled via `"".join(...)`.
+- `soham/inspection/__init__.py` — exported S04 symbols.
+
+**Verification status** — Pending Soham running locally from `soham/`:
+- `.\.venv\Scripts\python.exe -m pytest -q tests`
+- Expected: all S01–S03 (50) + S04 tests pass with exit status 0.
+
+**Next step** — Append S04 test results here, then proceed to **S05 · Enrollment and heartbeat** (`soham/inspection/enrollment.py`, `soham/inspection/client.py`, `soham/tests/test_s05.py`).
+
 ## Recording future work
 
 Append dated entries with task ID, author, revision, files, contract version, setup changes and rationale. Include expected vs actual results, exact test commands, exit status, redacted evidence location, outstanding blockers and next owner. Label each entry planned, in progress, blocked, locally tested or integration accepted. Preserve superseded decisions and link corrective entries.
