@@ -211,3 +211,44 @@ Python 3.13.3, Pydantic 2.12.5, pytest 8.4.2. From yash/ set PYTEST_ADDOPTS to -
 The local recording schema is a restricted sanitized projection, not arbitrary Semgrep JSON. No live scanner, production parser or integrated baseline/rescan exercised. Pushkar must bind immutable snapshot, approved inventory, policy, deadlines and rule evidence at the trusted runner. Inventory itself carries only run_id. Capture unbiased process and coverage data before legacy parsing, compare real parser projections and apply the gate to both initial and repeat scans. Legacy ScanResult has no incomplete or cancelled state. Do not downcast these to ok. Result is not full AgentOutput or normalized Finding. Coordinate execution metadata, evidence references, confidence, omitted counters and check mapping before production integration. Preserve historical unknowns and review changes with affected owners. No shared contract edit.
 
 Next: review A2 fixtures with Pushkar. Before Y04 confirm the Y02 root/manifest and lockfile evidence needed for the chosen fixtures. Broader Y02 discovery remains pending. No Y04–Y08 implementation or production acceptance.
+
+## 2026-12-22 · Y04 · Preservation record · in progress
+
+Yash Desai · feat/yash-repository-analysis-security-scanner · 467f8e857961ec3d39552ed13096a4b400b24b90 · contract 1.0.0. Clean checkout including committed Y03. Y01 Inventory provides approved paths and gaps. Y02 Package provides root, ecosystem, manifest and optional manager. Y02 Result carries run, repo and base SHA through RepoContext and upstream coverage. No lockfile reference or exact dependency versions exist in Y02. Supply these through local synthetic rows tied to approved sibling files. No changes to existing contracts or Y02 discovery. Use Y03 coverage conventions, snapshot models and typed errors. No canonical freshness threshold or dependency evidence wire shape found. Inject fixture clock and age policy.
+
+Plan: repository_analysis/dependencies.py, fixtures/advisories.json and tests/test_y04.py for separate versions, uncertain declarations, provider availability, revision, freshness and scoped evidence. Future mapping behind Pushkar's scanner adapter for Y06 and Y07. No provider execution. Python 3.13.3, Pydantic 2.12.5 and pytest 8.4.2 unchanged. Baseline python -m pytest -q passed 201 in 3.12 s. C1 completed 515 bytes, 1/1 in 0.75 s. pip check reported no broken requirements in 0.99 s. All exit 0 using .venv. Initial PowerShell timing pipeline could not launch Python under sandbox pipe restrictions. Direct invocation succeeded.
+
+## 2026-12-22 · Y04 · Locally tested — synthetic offline evidence
+
+Yash Desai · feat/yash-repository-analysis-security-scanner · 467f8e857961ec3d39552ed13096a4b400b24b90 · contract 1.0.0. Created repository_analysis/dependencies.py, fixtures/advisories.json and tests/test_y04.py. Only this log modified. Reused snapshot.Request, Model, Inventory, Coverage and Error, Y02 Result, Package, manifest map and inventory validation, and Y03 ScanCoverage. Preserved Python 3.13.3, Pydantic 2.12.5 and pytest 8.4.2. No installation or contract edits.
+
+evaluate takes resolver-paired Request, Inventory, Y02 context, dependency rows, recorded provider and explicit Policy. Y02 supplies approved root, ecosystem, manifest, optional manager, context identity and gaps. The fixture adds a synthetic sibling fixture.lock, source slot, declared and resolved strings. No real lockfile content is read. Package names use synthetic- and roots use a restricted relative grammar. Six roots cover Python, Node.js, Go, Rust and Maven. Separate manifest, package and slot identities allow distinct versions. Repeated identical rows within a slot produce a warning. Conflicting exact claims cannot confirm evidence. Only equality of synthetic numeric triples is used. ^ and ~ declarations are unresolved without separate lock evidence. No ordering of package versions or ecosystem-specific range resolution.
+
+The fixture catalog has 20 named scenarios with independent expectations, including empty input, missing root evidence, version and advisory issues, dataset age, provider gaps, identity collisions, partial coverage and privacy. Match records are scoped to ecosystem, package, exact version, dataset revision and timestamp. Only explicit no_match relationships with complete applicable evidence support a scoped negative. Missing evidence never establishes safety. Stale relationships retain references and remain qualified. Test policy uses 2026-12-22T00:00:00Z and a one-day maximum age inclusive at the boundary. This is a configurable example, not a team freshness rule. Timestamps use UTC whole seconds. Reported inspected count is the number of dependency rows with recorded supporting references, including qualified evidence. Missing provider coverage omits inspected_count. Serialize with exclude_none=True.
+
+### Mandatory gate evidence
+
+| Gate | Result | Regression evidence |
+|---|---|---|
+| 1 Separate versions | PASS | test_versions_and_source_identity retains synthetic-orbit 1.0.0 with SYNTHETIC-ADV-001 and 2.0.0 with SYNTHETIC-ADV-007, plus separate manifests and roots. |
+| 2 Missing provider | PASS | test_provider_gap_keeps_identity and unavailable preserve resolved dependencies, report unavailable coverage, no fabricated references and incomplete overall status. |
+| 3 Uncertain range | PASS | range and test_uncertainty keep ^1.0.0 or ~1.0.0 without resolution uncertain, with no confirmed reference. |
+| 4 Stale data | PASS | stale retains SYNTHETIC-ADV-001 as stale. test_freshness_boundaries distinguishes exactly 24 h from 24 h plus one second. |
+| 5 Ecosystem isolation | PASS | names finds the Python record only, leaving Node.js insufficient. mixed checks each of five ecosystem references. |
+| 6 Upstream gaps | PASS | truncated retains Y01 file_count. test_y02_gap_survives preserves Y02 incomplete coverage and valid independent evidence. |
+
+### Test record
+
+Initial focused run 63 passed, one failed (exit 1). A malformed neighboring version was counted as competing exact evidence. Restricted conflicts to competing exact values, preserving genuine conflicts. Focused rerun 64 passed. Added recorded relationship checks, missing truncation, tampered project and malformed-neighbor regressions. 68 focused and 269 combined passed. Final review distinguished provider not evaluated from unavailable and added cancellation coverage. From yash/ set PYTEST_ADDOPTS to --basetemp=.venv/y04-check-<fresh GUID> per pytest run. Final commands below all exited 0, with zero failures or skips.
+
+- .\.venv\Scripts\python.exe -m pytest tests/test_y04.py -v — 69 passed in 2.34 s.
+- .\.venv\Scripts\python.exe -m pytest tests/test_y01.py -q — 51 passed in 0.29 s.
+- .\.venv\Scripts\python.exe -m pytest tests/test_y02.py -q — 66 passed in 0.74 s.
+- .\.venv\Scripts\python.exe -m pytest tests/test_y03.py -q — 84 passed in 0.66 s.
+- .\.venv\Scripts\python.exe -m pytest -q — 270 passed in 3.75 s.
+- .\.venv\Scripts\python.exe -m repository_analysis.demo --scenario C1 — completed, tree.json 515 bytes, 1/1, no gaps, errors or truncation, 0.65 s.
+- .\.venv\Scripts\python.exe -m pip check — No broken requirements found. 1.36 s.
+
+### Handoff and limits
+
+Pushkar receives local evidence, source slots, revision, timestamp, provider and coverage records. Bind immutable source and provider provenance to the authorized request before integration. Agree freshness policy, reviewed format parsers, integrity checks, evidence references and future normalization and rescan mapping. No full AgentOutput or shared schema extension. Soham may consume approved declared package and manifest metadata only, never as runtime installation evidence. Sukant can replay exact, range, stale and unavailable separately. Broader Y02 discovery, real package resolution, real provider formats, integrated regression and production review remain untested. No live requests, scanning, target execution or remediation. Y05 depends on Y02 and needs separate authorization, fixture scope and safe configuration parser review where applicable. No Y05–Y08 work.
