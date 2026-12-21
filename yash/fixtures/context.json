@@ -1,0 +1,63 @@
+{
+  "python": {
+    "paths": ["pyproject.toml","app.py","tests/test_app.py","Dockerfile","compose.yaml","proxy.conf"],
+    "files": [
+      {"path":"pyproject.toml","manager":"pip"},
+      {"path":"app.py","framework":"FastAPI","entry_point":true,"routes":[{"kind":"static","path":"/health"}],"ports":[8000]},
+      {"path":"proxy.conf","proxy_config":true}
+    ]
+  },
+  "node": {
+    "paths": ["package.json","src/index.js"],
+    "files": [
+      {"path":"package.json","manager":"npm"},
+      {"path":"src/index.js","framework":"Express","entry_point":true}
+    ]
+  },
+  "go": {
+    "paths": ["go.mod","main.go"],
+    "files": [
+      {"path":"go.mod","manager":"go"}
+    ]
+  },
+  "rust": {
+    "paths": ["Cargo.toml","src/main.rs"],
+    "files": [
+      {"path":"Cargo.toml","manager":"cargo"}
+    ]
+  },
+  "maven": {
+    "paths": ["pom.xml","src/main/java/Main.java"],
+    "files": [
+      {"path":"pom.xml","manager":"maven"}
+    ]
+  },
+  "mixed": {
+    "paths": ["api/pyproject.toml","api/main.py","api/tests/index.txt","web/package.json","web/index.js","web/tests/index.txt","compose.yml"],
+    "files": [
+      {"path":"api/main.py","framework":"Flask"},
+      {"path":"web/index.js","framework":"React"}
+    ]
+  },
+  "nested": {
+    "paths": ["package.json","packages/a/package.json","packages/a/tools/package.json","packages/b/package.json"],
+    "files": []
+  },
+  "empty": {
+    "paths": [],
+    "files": []
+  },
+  "unknown": {
+    "paths": ["sample.xyz"],
+    "files": [
+      {"path":"sample.xyz","language":"Unlisted","framework":"Unlisted"}
+    ]
+  },
+  "partial": {
+    "paths": ["app.py","vendor/package.json","missing.py"],
+    "files": [
+      {"path":"vendor/package.json","manager":"npm"},
+      {"path":"missing.py","entry_point":true}
+    ]
+  }
+}

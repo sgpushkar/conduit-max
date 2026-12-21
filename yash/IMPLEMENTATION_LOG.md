@@ -108,3 +108,59 @@ Yash Desai · feat/yash-repository-analysis-security-scanner · 89a21c0 · contr
 From yash/, .\.venv\Scripts\python.exe -m pytest -q with PYTEST_ADDOPTS pointing --basetemp to a fresh directory under .venv collected 51, passed 51, failed 0, skipped 0 in 0.29 s (exit 0). The initial sandbox attempt hit WinError 5 on pytest temporary storage (exit 1). Authorized retry succeeded with unchanged tests. All 28 categories passed, including inventory and ordering, exclusions, resource boundaries, access errors, scope and path validation, deadlines, cancellation, coverage, privacy, read-only behavior and no execution.
 
 .\.venv\Scripts\python.exe -m repository_analysis.demo --scenario C1 completed (exit 0), tree.json 515 bytes, 1/1 covered, no gaps, errors, truncation or target work. Python 3.13.3, pydantic 2.12.5 and pytest 8.4.2 verified. Pins match requirements-dev.txt, pip check passed and environment and caches are ignored. Ready for independent review and Y02. No Y02 work or production integration performed.
+
+## 2026-12-22 · Y02 · Preservation record · in progress
+
+Yash Desai · b34bc3c41a22184830a8617522162d1c4f15a1e0 · feat/yash-repository-analysis-security-scanner · contract 1.0.0. Baseline .\.venv\Scripts\python.exe -m pytest -q passed 51/51 in 0.66 s (exit 0). Pytest temporary fixtures use a unique --basetemp inside .venv via PYTEST_ADDOPTS.
+
+Y01 inventory supplies approved paths, sizes, run ID, exclusions, coverage and terminal status, but no context discovery. Reuse snapshot.Model, Request/Scope, Inventory, Coverage and Error. Add repository_analysis/inventory.py and routes.py for metadata projection and static declarations, fixtures/context.json and tests/test_y02.py. Use existing Python 3.13.3, Pydantic 2.12.5 and pytest 8.4.2. No new dependencies or contract changes. Pushkar can review mapping to proposed orchestr/app/agents/repo_analyzer.py before Pipeline.scan. Preserve scanner, coder and rescan APIs. Restricted to trusted same-snapshot fixture pairings and offline metadata.
+
+## 2026-12-22 · Y02 · Locally tested, synthetic metadata only
+
+Yash Desai · b34bc3c · feat/yash-repository-analysis-security-scanner · contract 1.0.0. Added repository_analysis/inventory.py, repository_analysis/routes.py, fixtures/context.json and tests/test_y02.py. Modified only this log. Reused the Y01 models, path checks, coverage and approved file list with no changes to Y01. Existing Python 3.13.3, Pydantic 2.12.5 and pytest 8.4.2. No dependencies added.
+
+summarize(request, inventory, ref, declarations) accepts UTF-8 JSON text containing a files array. Only exact inventory paths can contribute declarations. Paths identify selected manifests, languages, test directories and configuration names. Explicit file metadata supplies known framework and manager labels, entry points, ports, proxy references and static route paths. Dynamic routes remain unresolved. Ambiguous claims and coverage gaps produce warnings. No source reads, imports, execution, scanners or network calls. Serialize via model_dump_json(exclude_none=True). Nested repo_context follows contract 1.0.0. Packages (manifest, root, ecosystem and optional manager) are local side data. Result is not a production AgentOutput.
+
+Commands from yash/ using a fresh .venv/y02-check-<GUID> as --basetemp via PYTEST_ADDOPTS for each pytest invocation:
+
+- .\.venv\Scripts\python.exe -m pytest tests/test_y02.py -v — first 35 passed. Added six checks for invalid inventory paths, inconsistent counts and safe gap reporting. Final 41 passed in 0.63 s.
+- .\.venv\Scripts\python.exe -m pytest tests/test_y01.py -v — 51 passed in 0.32 s.
+- .\.venv\Scripts\python.exe -m pytest -q — 92 passed in 0.67 s.
+- .\.venv\Scripts\python.exe -m repository_analysis.demo --scenario C1 — completed, 515 bytes, 1/1, no gaps or errors.
+
+All commands exited 0, no failures or skips. All 26 requested local scenarios covered across ten synthetic fixture cases and negative variants. Python example returned six of six paths, FastAPI, /health, declared port 8000, Dockerfile, compose.yaml and proxy.conf. No production or real-source discovery evidence.
+
+Handoff: Pushkar receives repo_context, ordered coverage and typed errors/warnings. Pair the request, ref and inventory at the trusted resolver since Y01 carries only run_id, not snapshot or actor identity. Recheck authorization there and coordinate adapter mapping and production regression before wiring. Soham receives declared configs, ports and static routes only, with no runtime claims. Sukant can use python, mixed, partial and unknown fixtures to distinguish limitations from absent declarations. Real framework and entry point discovery, source route extraction, broader manifest/config support, integration review and production tests remain outstanding. No Y03 work.
+
+## 2026-12-22 · Y02 · Completeness review · in progress
+
+Yash Desai · b34bc3c · feat/yash-repository-analysis-security-scanner · contract 1.0.0. Preserved the pending Y02 files. Baseline independent pytest -q passed 92/92 in 0.66 s. Review found duplicate JSON keys, unchecked declarations for unavailable files, contradictory framework hints and unvalidated coverage fields. Extend tests/test_y02.py and correct repository_analysis/inventory.py within the existing offline projection. Keep Y01 and its 51 tests unchanged. Reuse the existing route validator, inventory checks and pinned environment. Proposed production mapping remains Pushkar’s repo_analyzer before Pipeline.scan.
+
+## 2026-12-22 · Y02 · Acceptance review · locally tested within synthetic scope
+
+Yash Desai · b34bc3c · feat/yash-repository-analysis-security-scanner · contract 1.0.0. Reviewed all eight local Markdown documents, Y01 and Y02 sources, context fixture and independent tests. Review changes limited to repository_analysis/inventory.py, tests/test_y02.py and this log. No new dependency or Y01 change.
+
+| Original requirement | Local evidence and classification | Outstanding work |
+|---|---|---|
+| Package roots and manifests | Derived from parent paths of pyproject.toml, requirements.txt, package.json, go.mod, Cargo.toml and pom.xml. One record per manifest. Distinct nested roots and same-root multiple manifests verified. | Path hints do not prove package boundaries, workspace membership or installed dependencies. |
+| Language signatures | Derived from .py, .js, .ts, .go, .rs and .java. Valid explicit hints can supplement missing suffix evidence. | Other extensions and source signatures remain outside this projection. Unknown files in mixed trees may contribute no signal. |
+| Frameworks and package managers | Synthetic declarations only. Known labels checked against file language or manifest where available. | No content or lockfile evidence. A compatible declaration is not independent verification. |
+| Entry points | Approved file plus explicit flag only. | No extraction from source or manifest commands. |
+| Static routes | Explicit restricted literal declarations deduplicated and sorted. Dynamic declarations omitted with warning. | No route extraction, prefix resolution or proof of reachability. |
+| Test roots | Derived from test, tests and __tests__ path components. | Nonstandard or configured roots and actual test discovery unknown. |
+| Dockerfiles and Compose | Exact Dockerfile and four standard Compose names derived at any depth. | Alternate names and contents unknown. |
+| Proxy and ports | Explicit proxy flag and declared integer ports only. | No independent config parsing or runtime observations. |
+| Qualified uncertainty and coverage | Unknown, conflicting, unresolved, missing and truncated evidence produces warnings or typed failures. Y01 exclusions remain excluded. | Warning codes are aggregate. No per-file provenance or confidence field in RepoContext. |
+| Local gate | Five ecosystem paths verified without declarations. Mixed Python/Node duplicate names plus real outside link verified without outside opens. Dynamic routes remain unresolved. No fixture module loading or network needed. | Independent review and integrated regression evidence pending. |
+
+Regression evidence: 13 new failures reproduced duplicate JSON keys, invalid or duplicate unavailable declarations, unchecked coverage text, incompatible frameworks, duplicate inventory records and lost upstream coverage on metadata failure. Four additional tests reproduced host or traversal paths accepted as refs. Fixed these in inventory.py with strict parsing, checks before projection, sanitized failures and preservation of validated coverage. Other added cases verify inference without declarations, multiple manifests per root, real linked directory exclusion, branch refs and sorted unique ports. 25 new cases total. All prior 92 retained.
+
+Final commands from yash/ with the existing Python 3.13.3, Pydantic 2.12.5, pytest 8.4.2 and fresh ignored --basetemp per run via PYTEST_ADDOPTS:
+
+- .\.venv\Scripts\python.exe -m pytest tests/test_y02.py -q — 66 passed in 1.68 s.
+- .\.venv\Scripts\python.exe -m pytest tests/test_y01.py -q — 51 passed in 0.31 s.
+- .\.venv\Scripts\python.exe -m pytest -q — 117 passed in 1.71 s, zero failures or skips.
+- .\.venv\Scripts\python.exe -m repository_analysis.demo --scenario C1 — completed, tree.json 515 bytes, coverage 1/1, no gaps, errors or truncation.
+- .\.venv\Scripts\python.exe -m pip check — no broken requirements. All final commands exited 0.
+
+No shared change required for current RepoContext arrays. Publishing local packages, manager associations or per-item provenance as new shared fields would require Pushkar-led contract review. Runtime must bind ref, owner, authorization and snapshot to the request because Inventory carries only run_id. Coordinate the analyzer adapter, full envelopes, review, memory and worker regression separately. Y02 is not fully implemented or production accepted. Y03 formally depends on Y01, so separate fixture work is eligible after authorization. No Y03 work performed.
