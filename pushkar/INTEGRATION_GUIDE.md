@@ -76,6 +76,14 @@ At orchestr/app/services/orchestrator.py::_execute bind one Port per authorized 
 
 Use a persistent saver across calls and inspect snapshot.next for the static approval interrupt. Resume with None only through a server-controlled reconciler. The receipt adapter reads P05 decisions bound to run, attempt and digest. It cannot publish. Drain legacy jobs before cutover.
 
+## P08 checkpoint recovery
+
+Add the optional PostgreSQL dependencies only in the disposable P07 environment with `.venv\Scripts\python.exe -m pip install langgraph-checkpoint-postgres==3.2.1 "psycopg[binary]==3.3.10" psycopg-pool==3.3.4`. Run the P07 test commands with tests/test_p08.py and tests. The memory saver survives graph recreation within a process only.
+
+At orchestr/app/worker.py::startup open postgres with an operator-approved direct endpoint, trusted CA and restricted runtime role. Close its context at shutdown. Use a dedicated schema and fixed role search path. Run provision separately with migration credentials. Grant runtime only required schema usage and table operations without DDL. Verify TLS, grants, concurrent workers and actual process restarts in staging. On Windows use a psycopg-compatible selector event loop for live async connections. Keep the existing Run database engine independent.
+
+In execute_run acquire a P06 fenced claim before calling Recovery.begin or resume. Derive thread with scope.opaque_id("graph", "1.0.0") and frame binding with scope.opaque_id(thread, str(policy_revision)) from trusted server records. Recheck owner, policy revision, epoch, cancellation, deadline and latest durable attempt in guard. Reconcile any conflicting or incomplete checkpoint before retry. Never supply caller-selected checkpoint IDs. Use fresh authorized credentials outside graph state. Resolve P04 sealed artifacts and expected tree from the immutable P05 record under owner and digest, rebuild in isolation and check HEAD and tree. Never repeat a provider effect on recovery.
+
 ## Module boundary
 
 Accept an owner-bound RunCreate projection with a pinned repository, optional selected target and policy snapshot. Emit ordered transitions, independent agent outcomes, a per-finding decision ledger and a pause or terminal Run projection. Reject conflicting evidence IDs and unknown registry entries. Never treat a graph resume as consent.

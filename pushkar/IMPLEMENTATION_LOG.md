@@ -1,5 +1,13 @@
 # Pushkar · Implementation log
 
+## 2026-12-22 · P08 · Locally tested, review pending
+
+Added coordination/checkpoints.py and tests/test_p08.py. The first unsupported-version fixture was rejected by routing during injection. Injected the incompatible stored frame at the saver read boundary to test recovery itself. Ran the P08 guide commands with 19 focused and 247 cumulative passes. Recreated the graph with new worker ports at each node and approval. Checked policy, owner, version, expiry, lease loss, rebuilt tree and redaction. Connection and provision calls were mocked. No PostgreSQL server, grants, DDL or process-level durability tested.
+
+## 2026-12-22 · P08 · In progress
+
+P07 verified remotely at 9c614f6. Reviewed orchestr/app/worker.py startup, shutdown and execute_run, db/store.py and P04 open_patch. Keep the existing SQLAlchemy Run store and credential lookup outside LangGraph. Add independent saver factories and a guarded recovery adapter using P06 ownership checks and P07 frame validation in coordination/checkpoints.py. No production connection or DDL.
+
 ## 2026-12-22 · P07 · Locally tested, review pending
 
 Added coordination/{state,nodes,edges,builder}.py and tests/test_p07.py. The Python 3.10 dynamic interrupt lost runnable context. Switched to a static approval interrupt and checked the pending node after an empty resume. Ran the P07 guide commands with 19 focused and 228 cumulative passes. Scripted traces use corrected expected outcomes, including rejection, retries, missing proof, failed integrity, cancellation and timeout. Live Pipeline parity and integration review remain pending.
