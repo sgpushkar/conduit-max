@@ -5,6 +5,7 @@ from pydantic import BaseModel
 from app import config
 from app.models.schemas import Run, RunCreate, RunState, TERMINAL
 from app.security.ratelimit import RateLimiter
+from app.security.validation import validate_ref
 from app.security.sessions import Session, csrf, current
 from app.services.events import event_bus
 from app.services.github import GitHub, GitHubError
@@ -88,23 +89,21 @@ async def create_run(req: RunCreate, s: Session = Depends(csrf)):
     if req.auto_pr and not config.AUTO_PUBLISH_RELEASED:
         raise HTTPException(403, "Automated publication is paused. Select manual approval.")
     effective_token = "" if fixture else s.token
-    if effective_token:
+    if not fixture:
         o, r = req.repo_url.rstrip("/").split("/")[-2:]
         try:
             info = await GitHub(effective_token).repo(o, r)
+            if (type(info.get("id")) is not int or info["id"] <= 0
+                    or info.get("full_name", "").casefold() != f"{o}/{r}".casefold()):
+                raise ValueError("Repository mismatch")
+            req.ref = validate_ref(req.ref or info["default_branch"])
             if req.auto_pr and not info.get("permissions", {}).get("push"):
                 req.auto_pr = False
-        except GitHubError:
-            pass  # git clone will validate repository access with the token
-    elif not fixture:
-        if req.auto_pr:
-            req.auto_pr = False  # token required for publishing; proceed with remediation and prompt on approval
-        o, r = req.repo_url.rstrip("/").split("/")[-2:]
-        try:
-            await GitHub("").repo(o, r)
-        except GitHubError:
-            pass  # git clone will validate the repository
+        except (GitHubError, ValueError, KeyError, AttributeError, TypeError):
+            raise HTTPException(403, "Repository identity unavailable") from None
     run = orch.create(req, s.user_id, fixture, effective_token)
+    if not fixture:
+        run.policy["repository_id"] = info["id"]
     if record:
         run.target_pin = record.pin()
     run.policy["guest"] = guest

@@ -23,6 +23,8 @@ The implementation branch `feat/conduit-v1-solo-hardening` starts at `43a8e8c`, 
 
 **A12** — A valid callback exchanges state for a short-lived anonymous marker bounded by the original session expiry. Memory uses a lock and Redis uses compare-and-set with preserved TTL. Completion requires the marker to remain active. Successful login rotates the session ID. Failed or denied exchanges require a fresh login. No live provider account was used.
 
+**A9/A14 local delivery controls** — The remote intake path requires a canonical full name and numeric provider repository ID. New remote approval digests include the candidate commit and repository scope. Local bundle digests remain unchanged. Earlier runs without provider identity cannot publish. Start a new review if the workspace is missing and reconstruction changes the commit. After a push the branch and base must match. A PR response must contain exactly the expected open PR, repository IDs, refs, commits and canonical URL. On a 422 or server failure, one read can reconcile an exact result. An ambiguous effect remains claimed for operator review. The user limited GitHub tests to local fixtures. No staging operation was performed.
+
 ## Next milestones in dependency order
 
 1. Validate A7 on the deployed network before enabling any remote source. Keep A4/A5 under review on every supported runner.

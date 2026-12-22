@@ -7,7 +7,9 @@
 - [x] Prove denied host fallback, limited subprocess credentials and a disposable Node test container on an inert repository.
 - [ ] A4/A5 — Validate all runner images, timeout cleanup, output limits, execution isolation and source identity under independent review.
 - [ ] A6/A7/A8/A11/A13 — Verify aggregate guest quotas, destination enforcement, tracked-only edits and restoration, outbound filtering and atomic reservations.
-- [ ] A9/A12/A14 — Consume OAuth state once and validate a designated staging repository, exact commit, PR creation and reconciliation with no duplicate effect.
+- [x] Exercise single-use OAuth state with memory and Redis, simulated provider errors and concurrent requests.
+- [x] Reject mismatched approval and PR identities in local fixtures.
+- [ ] A9/A12/A14 — Exercise live OAuth and validate a designated staging repository, exact commit, PR creation and reconciliation with no duplicate effect.
 - [ ] A10/A14/A15 — Restart separate API and ARQ processes across checkpoint and provider boundaries. Confirm cancellation, a single terminal outcome and authorized SSE recovery.
 - [ ] A16–A18 — Prove capability reporting, account changes, authorization loss, reconnection and evidence-driven outcomes in a browser.
 - [ ] Validate owner-scoped read-only infrastructure on an approved testbed. No Docker access for the deployment agent.

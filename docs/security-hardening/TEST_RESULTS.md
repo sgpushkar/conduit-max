@@ -47,3 +47,7 @@ Four failing admission tests passed after the change. All six suites passed **99
 ## A12 OAuth consumption
 
 Three failures before the fix covered anonymous session reuse, denial and revocation during exchange. All four focused cases passed after the change, including failed exchange replay. All six suites passed **996** cases (113 orchestr, 350 pushkar, 392 yash, 79 soham, 54 sukant, 8 viewr), both TypeScript checks, four parity traces and A16 lifecycle. The disposable service suite passed. Eight concurrent Redis claims returned one verifier and completion succeeded only once. Provider responses were simulated.
+
+## A9/A14 local GitHub delivery
+
+The original digest stayed constant across repository changes. The initial provider contract had no proof parameters. After binding scope and updating provider fixtures, 53 related checks passed, including nine new delivery cases. A simulated server failure produced one POST and one GET with no retry of the write. The complete six-suite round passed **1,005** tests (122 orchestr, 350 pushkar, 392 yash, 79 soham, 54 sukant, 8 viewr), both TypeScript checks, four parity traces and A16 lifecycle. Starlette still reports an AnyIO deprecation warning. No live GitHub calls, branch creation or PR delivery were tested.

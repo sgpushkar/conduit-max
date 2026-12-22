@@ -36,12 +36,27 @@ class GitHub:
             if e.status in (403, 404):
                 return None
             raise
-    async def create_pr(self, o, r, head, base, title, body):
+    async def create_pr(self, o, r, head, base, title, body, *, repository_id, base_sha, candidate):
+        path = f"/repos/{o}/{r}/pulls"
         try:
-            return await self._req("POST", f"/repos/{o}/{r}/pulls", json={"head": head, "base": base, "title": title, "body": body})
-        except GitHubError as e:
-            if e.status == 422:
-                existing = await self._req("GET", f"/repos/{o}/{r}/pulls", params={"head": f"{o}:{head}", "state": "open"})
-                if isinstance(existing, list) and existing:
-                    return existing[0]
-            raise
+            pr = await self._req("POST", path, json={"head": head, "base": base,
+                                                     "title": title, "body": body})
+        except GitHubError as exc:
+            if exc.status != 422 and exc.status < 500:
+                raise
+            # A timeout can follow successful creation. Never replay the POST.
+            rows = await self._req("GET", path, params={"head": f"{o}:{head}", "base": base, "state": "open"})
+            if not isinstance(rows, list) or len(rows) != 1:
+                raise GitHubError(409, "Ambiguous provider outcome") from None
+            pr = rows[0]
+        try:
+            number = pr["number"]
+            if (type(number) is int and number > 0 and pr["state"] == "open"
+                    and pr["html_url"] == f"https://github.com/{o}/{r}/pull/{number}"
+                    and pr["base"]["repo"]["id"] == pr["head"]["repo"]["id"] == repository_id
+                    and pr["base"]["ref"] == base and pr["base"]["sha"] == base_sha
+                    and pr["head"]["ref"] == head and pr["head"]["sha"] == candidate):
+                return pr
+        except (TypeError, KeyError):
+            pass
+        raise GitHubError(409, "Provider result differs from reviewed candidate")

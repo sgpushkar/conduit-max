@@ -218,4 +218,9 @@ def digest(run):
     proposals = tuple(ProposalContent.model_validate_json(json.dumps({
         k: v for k, v in p.items() if k not in {"status", "artifact_digest"}
     })) for p in (run.infrastructure or {}).get("proposals", []))
-    return bundle_digest(run.patch.diff.encode(), proposals)
+    bundle = bundle_digest(run.patch.diff.encode(), proposals)
+    if "repository_id" not in run.policy:
+        return bundle  # local artifacts and historical reports
+    scope = ["github-v1", run.id, run.user_id, run.repo_url, run.policy["repository_id"],
+             run.ref, run.base_sha, run.commit_sha, run.attempts, run.target_pin, bundle]
+    return hashlib.sha256(json.dumps(scope, separators=(",", ":")).encode()).hexdigest()

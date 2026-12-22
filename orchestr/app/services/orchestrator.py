@@ -90,6 +90,8 @@ class Pipeline:
         if (code or not reviewed.patch or diff != reviewed.patch.diff or len(diff) >= 5_000_000
                 or team.digest(reviewed) != reviewed.artifact_digest):
             raise PolicyError(409, "Candidate diff changed")
+        if reviewed.policy.get("repository_id") and commit != reviewed.commit_sha:
+            raise PolicyError(409, "Reconstructed commit requires a new review")
         code, _ = await run_cmd(["git", "push", "--", url, f"{commit}:refs/heads/{branch}"],
                                 cwd=work, env=_auth_env(token))
         if code != 0:
@@ -396,7 +398,7 @@ class Orchestrator:
                 if committed != 0:
                     run.verified = False
                     return await self._fail(run, "Could not commit candidate")
-                
+
                 c_sha, sha_out = await run_cmd(["git", "rev-parse", "HEAD"], cwd=work)
                 run.branch = branch_name
                 run.commit_sha = sha_out.strip() if c_sha == 0 else ""
@@ -405,8 +407,10 @@ class Orchestrator:
                 run.commit_sha = run.base_sha or "local"
             run.local_path = str(work.resolve())
 
+            if "repository_id" in run.policy:
+                run.artifact_digest = team.digest(run)
             await self._go(run, RunState.awaiting_approval, "Verified; ready to raise Pull Request")
-            
+
             if config.AUTO_PUBLISH_RELEASED and run.policy["auto_pr"] and not run.demo and not run.target_id:
                 latest = await self.store.get(run.id)
                 if not latest or not latest.policy.get("auto_pr") or await self.store.is_cancelled(run.id):
@@ -448,7 +452,7 @@ class Orchestrator:
                 or not run.artifact_digest or team.digest(run) != run.artifact_digest
                 or await self.store.is_cancelled(run.id)):
             raise PolicyError(409, "Run is not verified and awaiting approval")
-        
+
         # 1. Action: Keep local only
         if action == "local":
             run.policy["actions"].append(f"changes kept in local workspace at {run.local_path} on branch {run.branch}")
@@ -466,16 +470,20 @@ class Orchestrator:
 
         if not token and self.gh is GitHub:
             raise PolicyError(401, "GitHub token required to push branch and raise a Pull Request.")
-            
+
         o, r = run.repo_url.rstrip("/").split("/")[-2:]
         branch = branch or run.branch or f"conduit/fix-{run.id[:8]}"
         try:
             validate_ref(branch)
         except ValueError:
             raise PolicyError(422, "Invalid branch name")
-            
+
         gh = self.gh(token)
         info = await gh.repo(o, r)
+        repository_id = run.policy.get("repository_id")
+        if (type(repository_id) is not int or repository_id <= 0 or info.get("id") != repository_id
+                or info.get("full_name", "").casefold() != f"{o}/{r}".casefold() or not run.commit_sha):
+            raise PolicyError(409, "Repository identity changed or missing. Start a new run.")
         base = run.ref or info["default_branch"]
         if branch in (info["default_branch"], base) or not branch.startswith("conduit/"):
             raise PolicyError(403, "Refusing to push to a default or base branch; use a conduit/* branch")
@@ -508,6 +516,9 @@ class Orchestrator:
             if not await self.store.claim_delivery(run, action, branch, automatic):
                 raise PolicyError(409, "Delivery already claimed or approval revoked")
             await self.pipe.commit_push(work, branch, msg, token, run.repo_url, **kwargs)
+            if (await gh.branch_sha(o, r, branch) != run.commit_sha
+                    or await gh.branch_sha(o, r, base) != run.base_sha):
+                raise PolicyError(409, "Provider branch requires reconciliation")
             run.branch = branch
             run.policy["delivery_intent"]["branch_pushed"] = True
             await self.store.save(run)
@@ -537,13 +548,12 @@ class Orchestrator:
                 raise PolicyError(409, "Branch pushed but PR permission was revoked")
             if run.target_id:
                 team.selected(run)
-            pr = await gh.create_pr(o, r, branch, base, message or "Security remediation (CONDUIT)", body)
+            pr = await gh.create_pr(o, r, branch, base, message or "Security remediation (CONDUIT)", body,
+                                    repository_id=repository_id, base_sha=run.base_sha, candidate=run.commit_sha)
             run.pr_url = pr["html_url"]
             run.policy["actions"].append(f"pushed {branch}, opened PR")
             await self._go(run, RunState.completed, "Pull request created")
             return {"pr_url": run.pr_url, "branch": branch}
-        except PolicyError:
-            raise
         except PolicyError:
             raise
         except Exception as e:

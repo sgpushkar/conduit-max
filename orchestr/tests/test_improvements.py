@@ -201,10 +201,10 @@ async def test_patch_history_records_attempts_and_branch_protection(monkeypatch)
 
     class GHProtected:
         def __init__(self, t): pass
-        async def repo(self, o, r): return {"default_branch": "main", "permissions": {"push": True}}
+        async def repo(self, o, r): return {"id": 42, "full_name": "a/b", "default_branch": "main", "permissions": {"push": True}}
         async def branch_sha(self, o, r, b): return "abc123"
         async def branch_protection(self, o, r, b): return {"required_status_checks": {"strict": True}}
-        async def create_pr(self, *a): return {"html_url": "https://github.com/a/b/pull/9"}
+        async def create_pr(self, *a, **proof): return {"html_url": "https://github.com/a/b/pull/9"}
 
     class FakePub(Fake):
         async def commit_push(self, *a): pass
@@ -213,6 +213,7 @@ async def test_patch_history_records_attempts_and_branch_protection(monkeypatch)
     o = Orchestrator(FakePub(APPROVE, chk("passed")), GHProtected)
     o.pipe.review = lambda s, p: _ret(seq.pop(0))
     r = o.create(RunCreate(repo_url="https://github.com/a/b"), "u1")
+    r.policy["repository_id"] = 42
     await o._execute(r)
     assert len(r.patch_history) == 2
     assert r.patch_history[0].review_verdict == "changes_requested"
@@ -351,16 +352,18 @@ async def test_multi_iteration_tester_redirects_to_coder_until_repo_clean_and_ra
 
     class GHMock:
         def __init__(self, t): pass
-        async def repo(self, o, r): return {"default_branch": "main", "permissions": {"push": True}}
+        async def repo(self, o, r): return {"id": 42, "full_name": "a/b", "default_branch": "main", "permissions": {"push": True}}
         async def branch_sha(self, o, r, b):
-            return sha
+            return sha if b == "main" else run_candidate.commit_sha
         async def branch_protection(self, o, r, b): return None
-        async def create_pr(self, o, r, head, base, title, body):
+        async def create_pr(self, o, r, head, base, title, body, **proof):
             return {"html_url": "https://github.com/a/b/pull/42"}
 
     pipe = MultiPipe()
     o = Orchestrator(pipe, GHMock)
     r = o.create(RunCreate(repo_url="https://github.com/a/b", auto_pr=True), "u1", token="tok")
+    r.policy["repository_id"] = 42
+    run_candidate = r
     sha = None
 
     orig_head_sha = pipe.head_sha

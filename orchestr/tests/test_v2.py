@@ -13,9 +13,9 @@ URL = "https://github.com/a/b"
 class FakeGH:
     sha, default, push = "abc123", "main", True
     def __init__(self, t): pass
-    async def repo(self, o, r): return {"default_branch": self.default, "permissions": {"push": self.push}}
+    async def repo(self, o, r): return {"id": 42, "full_name": "a/b", "default_branch": self.default, "permissions": {"push": self.push}}
     async def branch_sha(self, o, r, b): return self.sha
-    async def create_pr(self, *a): return {"html_url": "https://github.com/a/b/pull/1"}
+    async def create_pr(self, *a, **proof): return {"html_url": "https://github.com/a/b/pull/1"}
 
 
 class Pub(Fake):
@@ -26,7 +26,10 @@ class Pub(Fake):
 
 
 async def verified_run(o):
-    r = o.create(RunCreate(repo_url=URL), "u1"); await o._execute(r); return r
+    r = o.create(RunCreate(repo_url=URL), "u1")
+    r.policy["repository_id"] = 42
+    await o._execute(r)
+    return r
 
 
 def orch(review=APPROVE, tests=chk("passed"), gh=FakeGH):
@@ -124,7 +127,10 @@ async def test_auto_mode_off_by_default_and_never_for_unverified():
 async def test_auto_mode_publishes_verified_only(monkeypatch):
     from app import config
     monkeypatch.setattr(config, "AUTO_PUBLISH_RELEASED", True)  # fake provider only
-    o = orch(); r = o.create(RunCreate(repo_url=URL, auto_pr=True), "u"); await o._execute(r)
+    o = orch()
+    r = o.create(RunCreate(repo_url=URL, auto_pr=True), "u")
+    r.policy["repository_id"] = 42
+    await o._execute(r)
     assert r.pr_url and r.state == RunState.completed and o.pipe.pushed[0].startswith("conduit/")
 
 
