@@ -50,7 +50,7 @@ Checks include:
 - Whole-repository Semgrep rescan.
 - Project test-suite execution where supported.
 
-The current implementation documents Docker-based test isolation with restricted capabilities and resource limits, plus an optional host-test fallback controlled by configuration.
+The current implementation uses Docker-based test isolation with restricted capabilities and resource limits. Host-test fallback is disabled (`ALLOW_HOST_TESTS = False` in `orchestr/app/config.py`).
 
 ## 3. Proposed infrastructure agents
 

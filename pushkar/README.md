@@ -1,21 +1,18 @@
 # Pushkar · Agent orchestration and integration
 
-Read the [preservation policy](../TEAM_IMPLEMENTATION_OVERVIEW.md#existing-application-preservation-policy) first. Record what you will reuse before proposing new files. Pushkar coordinates integration after independent testing and review.
+Provides the bounded LangGraph workflow, coordination contracts, artifact-bound delivery, and recovery modules in `coordination/`.
 
-Own the typed LangGraph workflow, integration adapters, shared contracts and end-to-end release gates. Carry the unassigned backend safety, verification, identity and delivery work through coordinated integration. Other owners implement and test their own modules.
+## What exists
 
-**P01–P12 have local test evidence. Production rollout is blocked.** The [cutover rehearsal](recovery.md) reproduced A16 during memory shutdown. See the [test log](IMPLEMENTATION_LOG.md) and [integration guide](INTEGRATION_GUIDE.md). P05–P11 use simulated effects, disposable storage and synthetic teammate inputs. Y07, S08, S09, U06 and U08 compatibility and integrated service checks remain pending. [0002](0002_PROPOSAL.md) and [0003](0003_PROPOSAL.md) remain proposals.
+- `coordination/`: LangGraph builder (`builder.py`, `state.py`, `nodes.py`, `edges.py`), admission and workspace guards (`admission.py`, `workspace.py`), verification and retries (`verdict.py`, `retries.py`, `review_gate.py`, `repository_port.py`), evidence and projections (`evidence.py`, `projections.py`), artifact-bound delivery (`delivery.py`), claims and events (`claims.py`, `events.py`, `checkpoints.py`), target/report/proposal ports (`target_port.py`, `routing.py`, `proposal_gate.py`, `report_port.py`), and rehearsal/demo (`rehearsal.py`, `demo.py`, `contracts.py`).
+- `orchestr/app/services/team.py` integrates `coordination/builder.py` (`compile_steps`), `coordination/delivery.py` (`ProposalContent`, `bundle_digest`), and `coordination/evidence.py` (`Scope`).
+- `orchestr/app/services/reports.py` uses `coordination/projections.py` (`Snapshot`, `read_history`).
+- `fixtures/` and `tests/` (`test_legacy.py`, `test_p01.py` through `test_p12.py`).
+- Database migration proposals [0002_PROPOSAL.md](0002_PROPOSAL.md) and [0003_PROPOSAL.md](0003_PROPOSAL.md) (not yet implemented in `orchestr/migrations/versions/`).
 
-## First handoff
+## Documents
 
-Take Yash’s coverage and rescan adapter, Soham’s broker and analysis ports, and Sukant’s event/report projections. Exercise each with synthetic envelopes before importing production services. Keep an adapter per module and a single state-transition authority.
-
-## Working documents
-
-- [Task sequence](TASK_BREAKDOWN.md) tracks P01 through P12.
-- [Ownership](FILE_OWNERSHIP.md) defines the edit boundary. Pushkar selected the existing feature branch for this work.
-- [Integration guide](INTEGRATION_GUIDE.md) contains the common contract, independent setup and production handoff.
-- [Test gates](TESTING_AND_ACCEPTANCE.md) define proof for acceptance.
-- [Implementation log](IMPLEMENTATION_LOG.md) records decisions, blockers and test evidence.
-
-Use the [team overview](../TEAM_IMPLEMENTATION_OVERVIEW.md) to coordinate dependencies. Roadmap numbers refer to future production integration. Local work may use contract fixtures while upstream modules are pending.
+- [Integration guide](INTEGRATION_GUIDE.md)
+- [Cutover rehearsal and recovery](recovery.md)
+- [0002 proposal](0002_PROPOSAL.md)
+- [0003 proposal](0003_PROPOSAL.md)

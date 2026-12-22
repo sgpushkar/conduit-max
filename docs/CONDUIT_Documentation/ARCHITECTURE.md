@@ -128,49 +128,40 @@ Sensitive values such as credentials, tokens, private keys, and secrets must not
 
 ## 8. Workflow states
 
-Suggested lifecycle:
+Implemented `RunState` lifecycle in `orchestr/app/models/schemas.py`:
 
 ```text
 queued
   -> cloning
-  -> inspecting
   -> scanning
-  -> analyzing
   -> patching
   -> reviewing
   -> testing
   -> awaiting_approval
-  -> publishing
   -> completed
 ```
 
-Alternative terminal or control states:
+Alternative terminal states:
 
 ```text
 failed
 rejected
 cancelled
-inconclusive
 ```
 
-The actual state model should be defined centrally and transitions validated by the backend.
+The state model is defined in `orchestr/app/models/schemas.py` and transitions are validated by the backend (`ALLOWED`).
 
 ## 9. API design considerations
 
-Existing API families include authentication, repository, and run endpoints.
+Implemented API families in `orchestr/app/main.py` and `orchestr/app/api/`:
 
-Potential future deployment endpoints:
+- System (`main.py`): `GET /health`, `GET /ready`, `GET /api/runtime`
+- Authentication (`auth.py`): `/auth/github/login`, `/auth/github/callback`, `/auth/token`, `/auth/guest`, `/auth/demo`, `/auth/logout`, `/api/me`, `/api/auth-config`
+- Repositories (`repos.py`): `GET /api/repositories`, `/api/repositories/branches-by-url`, `/api/repositories/{owner}/{repo}/branches`
+- Runs (`runs.py`): `GET /api/runs/targets`, `GET /api/runs`, `POST /api/runs`, `GET /api/runs/{run_id}`, `/events`, `/report`, `/diff`, `/approve`, `/approval`, `/reconcile`, `/reject`, `/revoke-automation`, `/cancel`, `/pull-request`
+- Local agent preview (`agent.py`, single-process memory mode only): `/api/agent/targets/{target}/register`, `/confirm`, `/enroll`, `GET /api/agent/targets/{target}`, `/rotate`, `/revoke`, `/heartbeat`, `/poll`
 
-```text
-POST /api/deployments
-GET  /api/deployments
-GET  /api/deployments/{deployment_id}
-POST /api/deployments/{deployment_id}/verify
-POST /api/deployments/{deployment_id}/inspect
-GET  /api/deployments/{deployment_id}/inventory
-```
-
-These are proposed endpoints, not claims about the current implementation. The API must enforce ownership, authorization, target scope, and rate limits.
+The API enforces ownership, authorization, target scope, and rate limits.
 
 ## 10. Trust boundaries
 

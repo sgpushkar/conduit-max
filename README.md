@@ -3,20 +3,20 @@
 
 See [team integration and test results](docs/security-hardening/INTEGRATION_STATUS.md) for the workspace install, API changes and remaining release gates.
 
-**V1 security hold.** Only the bundled fixture is admitted for new runs. Remote execution, remote branch discovery and automated publication are paused. [Hardening status](docs/security-hardening/SECURITY_HARDENING_STATUS.md) · [Release checklist](docs/security-hardening/RELEASE_READINESS_CHECKLIST.md)
+**V1 security hold.** Real GitHub repositories are on a security hold (`orchestr/app/config.py`, `REMOTE_RUNS_RELEASED = False`); only the bundled fixture runs. Remote execution, remote branch discovery and automated publication are paused. [Hardening status](docs/security-hardening/SECURITY_HARDENING_STATUS.md) · [Release checklist](docs/security-hardening/RELEASE_READINESS_CHECKLIST.md)
 
 ## Using the security console
 
 Start the API and Vite from the same checkout. Open the [local workspace](http://localhost:5173). Use `npm run dev -- --strictPort` in `viewr/` to catch a second server holding that port.
 
 - **Run workspace** opens the repository form. The fixture cannot select deployment targets. Signed-in owners can view their recordings through **Manage Targets**. Provisioning and revocation remain operator-managed.
-- Select a run to see the seven-agent pipeline or the pipeline map. These views use run snapshots. The map uses Sukant's scene adapter with a reduced-motion fallback.
+- Select a run to see the seven-stage pipeline (`repo_analyzer`, `scanner`, `inspector`, `infra_analyzer`, `coder`, `reviewer`, `tester`) or the pipeline map. These views use run snapshots. The map uses Sukant's scene adapter with a reduced-motion fallback.
 - After a run finishes or reaches approval, open **Evidence**, **Inspection**, **Verification** or **View security reports**. Inspection displays recorded evidence summaries. Host proposals are manual only. The existing diff and test tabs remain below these controls.
 - The approval panel binds a decision to the current attempt, base commit and artifact. A rejected approval requires a fresh decision. The local and discard actions do not publish.
-- **Evaluation dashboard** shows labeled synthetic benchmark datasets from `sukant/fixtures/outcomes.json`. These scores do not measure your current repository.
+- **Evaluation dashboard** shows sample labeled benchmark datasets from `sukant/fixtures/outcomes.json`. These scores do not measure your current repository.
 
 ## Problem
-Scanners produce findings, not fixes, and AI-generated fixes are often accepted without anyone checking them. CONDUIT runs a vulnerable repository through four agents and only marks a patch verified when an independent review and isolated tests both back it up.
+Scanners produce findings, not fixes, and AI-generated fixes are often accepted without anyone checking them. CONDUIT runs a vulnerable repository through a seven-stage pipeline (`repo_analyzer`, `scanner`, `inspector`, `infra_analyzer`, `coder`, `reviewer`, `tester`) and only marks a patch verified when an independent review and isolated tests both back it up.
 
 ## Architecture
 ```
@@ -24,25 +24,27 @@ Clone -> Inventory -> Scan -> Optional recorded inspection -> Patch -> Review ->
 ```
 The Scanner must finish before the Coder starts, because the Coder needs the findings. Review and testing are separate stages over the same diff.
 
-| Agent | Responsibility |
+| Stage | Responsibility |
 |---|---|
-| Scanner | Clones the repo, runs Semgrep, returns structured findings. Reports `unavailable` if Semgrep is missing. |
-| Coder | Asks the configured LLM for a minimal unified diff and checks it with `git apply --check`. |
-| Reviewer | Separate LLM call with findings + diff only. Can reject. |
-| Tester | Applies the diff and runs pytest or `npm test` in a Docker container with no network. If Docker is unavailable, nothing is executed and the check is `unavailable`. |
+| `repo_analyzer` | Inventories tracked repository files without executing project code. |
+| `scanner` | Clones the repo, runs Semgrep, returns structured findings. Reports `unavailable` if Semgrep is missing. |
+| `inspector` / `infra_analyzer` | Optional stage that evaluates operator-provisioned target recordings (`CONDUIT_TARGET_RECORDS`); skipped for code-only runs. |
+| `coder` | Asks the configured LLM for a minimal unified diff and checks it with `git apply --check`. |
+| `reviewer` | Separate LLM call with findings + diff only. Can reject. |
+| `tester` | Applies the diff and runs pytest or `npm test` in a Docker container with no network. If Docker or the sandbox image is unavailable, nothing is executed and the check is `unavailable`. |
 
 The bounded LangGraph workflow requires an approved review, patch integrity, a clean security rescan and a passing supported test suite for verification. Skipped, failed or unavailable checks prevent verification.
 
 ## Implemented (v2)
 - GitHub OAuth, server-side: state check (single use), PKCE S256, token kept in server memory only, HTTP-only SameSite=Lax session cookie (Secure when `ENV=production`), CSRF header on every state-changing call, sign-out, session expiry
-- Repo picker (search, branch select), access verified against GitHub before a run starts; runs are visible only to their owner
+- Repo picker (search, branch select), access verified against GitHub before a run starts (paused during V1 hold); runs are visible only to their owner
 - States: `queued, cloning, scanning, patching, reviewing, testing, awaiting_approval, completed, rejected, failed, cancelled`
-- Bounded correction loop (`MAX_ATTEMPTS`, default 2): reviewer `changes_requested` or failing tests feed back to the Coder
+- Bounded correction loop (`MAX_ATTEMPTS`, default 6): reviewer `changes_requested` or failing tests feed back to the Coder
 - Reviewer verdicts: `approved | changes_requested | rejected`
 - Manual approval binds the current attempt, base SHA and reviewed artifact digest. Remote delivery checks the branch and candidate before pushing.
 - Automated publication remains paused even for existing jobs. The API rejects new automatic delivery requests.
 - The fixture uses a local repository and no GitHub credentials. Existing eligible runs retain manual approval.
-- Frontend: landing scene, sign-in, repo and branch selection, live monitor, findings, diff, review, tests, approval panel, PR result
+- Frontend: sign-in, repo and branch selection, live monitor, findings, diff, review, tests, approval panel, PR result
 - Account-scoped report tabs, JSON export and optional selection of authorized target recordings
 
 ## GitHub setup and permissions
@@ -50,37 +52,81 @@ Create an OAuth App, callback `http://localhost:8000/auth/github/callback`, and 
 
 ## Postgres + Redis + queue mode (v3)
 Optional. Set both `DATABASE_URL` and `REDIS_URL` in `orchestr/.env` and runs persist in Postgres 16 (via PgBouncer, transaction mode) while the pipeline runs in an `arq` worker on Redis 7. Leave them unset and everything stays in memory as before.
-```
+
+Host ports in `docker-compose.yml` are configurable with `POSTGRES_PORT` (default `5432`), `PGBOUNCER_PORT` (default `6432`) and `REDIS_PORT` (default `6379`).
+
+Linux / macOS:
+```bash
 # conduit/ : copy .env.example to .env, set POSTGRES_PASSWORD and REDIS_PASSWORD
+cp .env.example .env
 docker compose up -d
 # conduit/orchestr/ : fill DATABASE_URL, MIGRATION_DATABASE_URL, REDIS_URL, TOKEN_ENCRYPTION_KEY in .env
 alembic upgrade head
 uvicorn app.main:app --port 8000      # API (.env is auto-loaded)
 arq app.worker.WorkerSettings         # worker, second terminal
 ```
+
+Windows (PowerShell):
+```powershell
+# conduit/ : copy .env.example to .env, set POSTGRES_PASSWORD and REDIS_PASSWORD
+Copy-Item .env.example .env
+docker compose up -d
+# conduit/orchestr/ : fill DATABASE_URL, MIGRATION_DATABASE_URL, REDIS_URL, TOKEN_ENCRYPTION_KEY in .env
+.\.venv\Scripts\python.exe -m alembic upgrade head
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --port 8000
+.\.venv\Scripts\python.exe -m arq app.worker.WorkerSettings
+```
+
 GitHub tokens are Fernet-encrypted before they enter a Redis job. Cancel works through a Redis flag checked at each stage boundary. `/ready` checks Postgres and Redis. The worker must run on a host with Docker, because tests run in sandbox containers.
 Note: this uses Python equivalents (SQLAlchemy 2 + asyncpg + Alembic, arq) rather than Drizzle/BullMQ, which are Node libraries.
 
 ## Not implemented
-GitHub App installation flow, automatic recovery of interrupted delivery, live target enrollment and per-run workspace quotas beyond Docker limits.
+GitHub App installation flow, automatic recovery of interrupted delivery, live target enrollment, database migrations `0002`/`0003` (proposals only), and full wiring of Yash's dependency/secret/config scanning and normalized rescan.
 
 ## Structure
 `viewr/` frontend and `orchestr/` backend share modules from `sukant/`, `pushkar/`, `yash/` and `soham/`. Keep these directories together.
 
 ## Prerequisites
-Python 3.11+, Node 18+, git, Docker (for sandboxed tests and optional Postgres/Redis). Optional but needed for real runs: Semgrep, Docker, an LLM API key.
+Python 3.10+, Node 18+, git, Docker (for sandboxed tests and optional Postgres/Redis). Optional but needed for real runs: Semgrep, Docker, an LLM API key.
 
 ## Setup
-Backend, from `conduit/orchestr`:
+Note: Semgrep crashes when started from the Claude desktop app's own shell; run the API from a normal terminal.
+
+### Sandbox image (required for test verification)
+From `conduit/orchestr`:
+```bash
+docker build -t conduit-python:3.12 -f sandbox/python.Dockerfile sandbox
 ```
-python -m venv .venv && source .venv/bin/activate
+Without this image, test checks are reported `"unavailable"` and no run can be verified.
+
+### Backend
+From `conduit/orchestr`:
+
+Linux / macOS:
+```bash
+python -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
+pip install -e "..[integration]"
 cp .env.example .env   # fill in LLM_API_KEY and LLM_MODEL
 uvicorn app.main:app --reload --port 8000
 pytest
 ```
-Frontend, from `conduit/viewr`:
+
+Windows (PowerShell):
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+pip install -e "..[integration]"
+Copy-Item .env.example .env   # fill in LLM_API_KEY and LLM_MODEL
+uvicorn app.main:app --reload --port 8000
+pytest
 ```
+
+### Frontend
+From `conduit/viewr`:
+```bash
 npm install
 npm run dev      # http://localhost:5173
 npm run build
@@ -91,10 +137,14 @@ Set `VITE_API_URL` if the backend isn't at `http://localhost:8000`.
 `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, `OAUTH_REDIRECT_URI`, `FRONTEND_URL`, `ENV`, `SESSION_TTL_SECONDS`, `MAX_ATTEMPTS`, `CORS_ORIGINS`, `LLM_API_KEY`, `LLM_MODEL`, `LLM_API_URL`, `SEMGREP_CONFIG`, `ALLOW_DOCKER_TESTS`, `STEP_TIMEOUT_SECONDS`. See `.env.example`.
 
 ## API (docs at `/docs`)
-`/auth/github/login|callback`, `/auth/demo`, `/auth/logout`, `/api/me`, `/api/repositories[/{owner}/{repo}/branches]`, `POST /api/runs`, `/api/runs/{id}` + `/report|/diff|/approve|/reject|/cancel|/revoke-automation|/pull-request`, `/health`
+- System: `GET /health`, `GET /ready`, `GET /api/runtime`
+- Auth: `GET /auth/github/login`, `GET /auth/github/callback`, `POST /auth/token`, `POST /auth/guest`, `POST /auth/demo`, `POST /auth/logout`, `GET /api/me`, `GET /api/auth-config`
+- Repositories: `GET /api/repositories`, `GET /api/repositories/branches-by-url`, `GET /api/repositories/{owner}/{repo}/branches`
+- Runs: `GET /api/runs/targets`, `GET /api/runs`, `POST /api/runs`, `GET /api/runs/{run_id}`, `GET /api/runs/{run_id}/events`, `GET /api/runs/{run_id}/report`, `GET /api/runs/{run_id}/diff`, `POST /api/runs/{run_id}/approve`, `POST /api/runs/{run_id}/approval`, `POST /api/runs/{run_id}/reconcile`, `POST /api/runs/{run_id}/reject`, `POST /api/runs/{run_id}/revoke-automation`, `POST /api/runs/{run_id}/cancel`, `GET /api/runs/{run_id}/pull-request`
+- Agent preview (local single-process fixture only): `POST /api/agent/targets/{target}/register`, `POST /api/agent/targets/{target}/confirm`, `POST /api/agent/enroll`, `GET /api/agent/targets/{target}`, `POST /api/agent/targets/{target}/rotate`, `POST /api/agent/targets/{target}/revoke`, `POST /api/agent/heartbeat`, `POST /api/agent/poll`
 
 ## Demo
-Start the API and UI from the same version. Use the bundled fixture in the run workspace. Local Git history is created from fixture files. Semgrep and the configured model may require external services. A successful sandbox run requires a preinstalled image with a compatible runner. Missing verification is reported as unavailable.
+Start the API and UI from the same version. Use the bundled fixture in the run workspace. Local Git history is created from fixture files. Semgrep and the configured model may require external services. A successful sandbox run requires the `conduit-python:3.12` image built above. Missing verification is reported as unavailable.
 
 ## Security notes
-Treat repository content as untrusted. Keep `ALLOW_HOST_TESTS=false`. Docker test containers use `--network none`, dropped capabilities and resource limits. Semgrep runs on the worker host. Prompt injection remains a risk and tests requiring network installs may be unavailable. Keep the deployment agent separate from Docker permissions. Host proposals require independent review and have no execution route.
+Treat repository content as untrusted. `ALLOW_HOST_TESTS` is `False` in `orchestr/app/config.py`. Docker test containers use `--network none`, dropped capabilities and resource limits. Semgrep runs on the worker host. Prompt injection remains a risk and tests requiring network installs may be unavailable. Keep the deployment agent separate from Docker permissions. Host proposals require independent review and have no execution route.

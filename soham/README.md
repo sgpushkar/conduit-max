@@ -1,21 +1,14 @@
 # Soham · Deployment and infrastructure inspection
 
-Read the [preservation policy](../TEAM_IMPLEMENTATION_OVERVIEW.md#existing-application-preservation-policy) first. Record what you will reuse before proposing new files. Pushkar coordinates integration after independent testing and review.
+Provides the read-only deployment inspection policy, redaction, collection, broker, analysis, and host proposal modules in `inspection/`.
 
-Own the standalone deployment agent, owner enrollment protocol, outbound HTTPS broker adapter, six-domain read-only evidence collection and infrastructure analysis. Supply scoped host advice to Pushkar. No host modification capability is authorized.
+## What exists
 
-**Current state** — Planning only at main b17961c. The proposed module and tests do not exist yet. Start with [coding instructions](AGENT_INSTRUCTIONS.md) and [implementation plan](IMPLEMENTATION_PLAN.md) after approval.
+- `inspection/`: Policy and operation registry (`policy.py`), bounded executor and secret redactor (`executor.py`, `redactor.py`), collectors (`host.py`, `network.py`, `proxy.py`, `dns.py`, `containers.py`), enrollment and outbound client (`enrollment.py`, `client.py`), broker and leases (`broker.py`, `leases.py`), six-domain analyzer and follow-up (`analyzer.py`, `followup.py`, `adapter.py`), inert host proposals (`proposals.py`), and CLI demo (`demo.py`).
+- `orchestr/app/services/team.py` integrates `inspection/analyzer.py::analyze_infrastructure`, `inspection/proposals.py::build_proposal_from_finding`, `inspection/host.py::Observation`, `inspection/policy.py`, and `inspection/redactor.py::redact_text` against operator-provisioned `CONDUIT_TARGET_RECORDS`.
+- `orchestr/app/api/agent.py` provides a local single-process enrollment/heartbeat/poll preview (disabled in production and queue mode). No live VPS transport is active.
+- `fixtures/`, `tests/` (`test_s01.py` through `test_s09.py`), and `requirements-dev.txt`.
 
-## First handoff
+## Documents
 
-Receive repository declarations from Yash through the graph. Supply Pushkar an immutable registry, owner/target protocol and inspector and infra_analyzer adapters. Give Sukant sanitized enrollment, offline, scope-denial and proposal examples. Pushkar owns all production schema, route and worker wiring.
-
-## Working documents
-
-- [Task sequence](TASK_BREAKDOWN.md) tracks S01 through S09.
-- [Ownership](FILE_OWNERSHIP.md) defines the edit boundary on main.
-- [Integration guide](INTEGRATION_GUIDE.md) contains the common contract, independent setup and production handoff.
-- [Test gates](TESTING_AND_ACCEPTANCE.md) define proof for acceptance.
-- [Implementation log](IMPLEMENTATION_LOG.md) records decisions, blockers and test evidence.
-
-Use the [team overview](../TEAM_IMPLEMENTATION_OVERVIEW.md) to coordinate dependencies. Roadmap numbers refer to future production integration. Local work may use contract fixtures while upstream modules are pending.
+- [Integration guide](INTEGRATION_GUIDE.md)

@@ -70,8 +70,7 @@ conduit/
 ├── ARCHITECTURE.md
 ├── AGENT_WORKFLOWS.md
 ├── INFRASTRUCTURE_INSPECTION.md
-├── SECURITY_MODEL.md
-└── ROADMAP.md
+└── SECURITY_MODEL.md
 ```
 
 ## Existing technology stack
@@ -108,7 +107,7 @@ conduit/
 - [Agent workflows](AGENT_WORKFLOWS.md)
 - [Infrastructure inspection design](INFRASTRUCTURE_INSPECTION.md)
 - [Security model](SECURITY_MODEL.md)
-- [Development roadmap](ROADMAP.md)
+- [Implementation roadmap](../../IMPLEMENTATION_ROADMAP.md)
 
 ## Important security principles
 

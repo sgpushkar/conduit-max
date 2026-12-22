@@ -1,21 +1,14 @@
 # Yash · Repository analysis and security scanning
 
-Read the [preservation policy](../TEAM_IMPLEMENTATION_OVERVIEW.md#existing-application-preservation-policy) first. Record what you will reuse before proposing new files. Pushkar coordinates integration after independent testing and review.
+Provides repository inventory, static analysis normalization, and rescan comparison modules in `repository_analysis/`.
 
-Own static inventory, Semgrep adaptation, offline dependency evidence, secrets and configuration checks, normalized findings, and repeatable rescans. Supply evidence to Pushkar without deciding whether a patch is verified.
+## What exists
 
-**Current state** — Planning only at main b17961c. The proposed module and tests do not exist yet. Start with [coding instructions](AGENT_INSTRUCTIONS.md) and [implementation plan](IMPLEMENTATION_PLAN.md) after approval.
+- `repository_analysis/`: Bounded snapshot reader (`snapshot.py`), repository context inventory and static route extraction (`inventory.py`, `routes.py`), Semgrep validation and compatibility (`semgrep_adapter.py`, `compatibility.py`), offline dependency/secret/config adapters (`dependencies.py`, `secrets_adapter.py`, `config_checks.py`), normalization and coverage (`normalize.py`, `coverage.py`), rescan comparison (`rescan.py`), adapter ports (`adapter.py`), and CLI demo (`demo.py`).
+- `orchestr/app/services/team.py` integrates `repository_analysis/adapter.py::run_inventory`.
+- Dependency advisory (`dependencies.py`), secret/config checks (`secrets_adapter.py`, `config_checks.py`), Semgrep record validation (`semgrep_adapter.py`), normalization (`normalize.py`), and normalized rescan (`rescan.py`) are tested in `yash/tests/` but not yet connected to `orchestr/app/`.
+- `fixtures/`, `tests/` (`test_y01.py` through `test_y10.py`), and `requirements-dev.txt`.
 
-## First handoff
+## Documents
 
-Give Pushkar the scanner and rescan port with stable location fields. Give Soham sanitized declared ports, routes and config references through RepoContext. Give Sukant coverage examples and separate severity and confidence. No module reads another developer’s live workspace.
-
-## Working documents
-
-- [Task sequence](TASK_BREAKDOWN.md) tracks Y01 through Y08.
-- [Ownership](FILE_OWNERSHIP.md) defines the edit boundary on main.
-- [Integration guide](INTEGRATION_GUIDE.md) contains the common contract, independent setup and production handoff.
-- [Test gates](TESTING_AND_ACCEPTANCE.md) define proof for acceptance.
-- [Implementation log](IMPLEMENTATION_LOG.md) records decisions, blockers and test evidence.
-
-Use the [team overview](../TEAM_IMPLEMENTATION_OVERVIEW.md) to coordinate dependencies. Roadmap numbers refer to future production integration. Local work may use contract fixtures while upstream modules are pending.
+- [Integration guide](INTEGRATION_GUIDE.md)

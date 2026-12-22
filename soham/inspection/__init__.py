@@ -1,6 +1,6 @@
-"""Standalone local deployment-inspection prototype (Soham · S01+).
+"""Deployment-inspection package (Soham).
 
-No production code, backend imports, or host operations belong in this package.
+Provides policy, redaction, collection, broker, analysis, and proposal modules.
 """
 
 from inspection.adapter import ADAPTER_VERSION, InspectionPortAdapter

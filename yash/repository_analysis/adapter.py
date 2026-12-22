@@ -1,9 +1,9 @@
-"""Independent, offline, injectable Y07 graph and rescan adapter ports.
+"""Repository inventory, scan-result processing, and rescan adapter ports.
 
 Exposes typed repository inventory, recorded scan-result processing, and
-rescan comparison interfaces aligned with Contract 1.0.0 local projections.
-Preserves legacy file/line projections for orchestr/app/models/schemas.py
-without importing production code or executing external tools.
+rescan comparison interfaces aligned with Contract 1.0.0.
+`run_inventory` is integrated via `orchestr/app/services/team.py`;
+scan and rescan ports are not yet wired into `orchestr/app/`.
 """
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass

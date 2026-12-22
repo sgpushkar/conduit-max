@@ -4,7 +4,7 @@
 
 Check `agent/` again on current main before coding. It is protected and absent at the reviewed revision. If supplied later, inventory its registry, transport and collectors first. Extend only uncovered capabilities. Reuse `orchestr/app/security/sessions.py::current` and `csrf` for browser actions, the ownership pattern in `orchestr/app/api/runs.py::_get`, and `orchestr/app/main.py` for coordinated router registration. Keep machine authorization separate. Never copy the backend, repurpose repository test Docker privileges or create a second daemon. Test owner isolation alongside `orchestr/tests/test_v2.py` and verify no target calls on code-only runs.
 
-Follow the [preservation policy](../TEAM_IMPLEMENTATION_OVERVIEW.md#existing-application-preservation-policy). Document exact destinations and symbols at the revision being integrated. Pushkar coordinates the wiring after independent tests and review. Keep test doubles out of production.
+Preserve `orchestr/` and `viewr/` application boundaries. Document exact destinations and symbols at the revision being integrated. Pushkar coordinates the wiring after independent tests and review. Keep test doubles out of production.
 
 ## Independent setup and execution
 

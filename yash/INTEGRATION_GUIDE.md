@@ -4,7 +4,7 @@
 
 Use `orchestr/app/agents/scanner.py::_resolve_semgrep` and `parse_semgrep` through the existing scan boundary. Add validation for incomplete output around the parser. Extend `orchestr/app/models/schemas.py` Finding and ScanResult through compatible projections. Preserve `orchestr/app/agents/coder.py::extract_windowed_context` inputs and `orchestr/app/agents/tester.py::verify_rescan` comparisons. Do not duplicate the Semgrep runner, workspace cloning or test execution. Compare old and new file, line, severity and rule fields using `orchestr/tests/test_improvements.py`.
 
-Follow the [preservation policy](../TEAM_IMPLEMENTATION_OVERVIEW.md#existing-application-preservation-policy). Document exact destinations and symbols at the revision being integrated. Pushkar coordinates the wiring after independent tests and review. Keep test doubles out of production.
+Preserve `orchestr/` and `viewr/` application boundaries. Document exact destinations and symbols at the revision being integrated. Pushkar coordinates the wiring after independent tests and review. Keep test doubles out of production.
 
 ## Independent setup and execution
 

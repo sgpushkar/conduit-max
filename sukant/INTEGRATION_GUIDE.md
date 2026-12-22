@@ -4,7 +4,7 @@
 
 Extend `viewr/src/App.tsx` and `viewr/src/lib/api.ts` through props, callbacks and existing session, run and SSE helpers. Reuse `viewr/src/components/ScannerHero.tsx`, `PipelineBoard.tsx`, `RunHistoryPanel.tsx` and `RemediationWorkspace.tsx` for selection, progress, history and evidence. Map report projections to `orchestr/app/api/runs.py::report` through Pushkar. Do not scaffold a second app, API client, authentication flow or event transport. Preserve the interactions in `viewr/src/__tests__/components.test.tsx` and test new panels through the existing toolchain.
 
-Follow the [preservation policy](../TEAM_IMPLEMENTATION_OVERVIEW.md#existing-application-preservation-policy). Document exact destinations and symbols at the revision being integrated. Pushkar coordinates the wiring after independent tests and review. Keep test doubles out of production.
+Preserve `orchestr/` and `viewr/` application boundaries. Document exact destinations and symbols at the revision being integrated. Pushkar coordinates the wiring after independent tests and review. Keep test doubles out of production.
 
 ## Independent setup and execution
 

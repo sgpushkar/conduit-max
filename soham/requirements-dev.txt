@@ -1,6 +1,6 @@
 # Local development and test dependencies for soham/inspection/
-# Approved exact pins aligned with orchestr/requirements.txt and IMPLEMENTATION_AUDIT.md.
-# Target Python: 3.11+ (locally verified on Python 3.11, cp311-win_amd64).
+# Approved exact pins aligned with orchestr/requirements.txt.
+# Target Python: 3.10+ (locally verified on Python 3.11, cp311-win_amd64).
 pydantic==2.14.1
 httpx==0.28.1
 pytest==9.1.1

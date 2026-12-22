@@ -4,7 +4,7 @@
 
 Keep `orchestr/app/services/orchestrator.py` as the sole Orchestrator facade. Wrap its injected Pipeline calls at `_execute`. Reuse `orchestr/app/models/schemas.py` for Run and transitions, `orchestr/app/services/store.py` and `orchestr/app/db/store.py` for persistence, `orchestr/app/services/events.py` for telemetry and `orchestr/app/worker.py::execute_run` for dispatch. Local modules may define graph nodes, policy checks and adapters for gaps. Do not fork the API, agent implementations, stores or worker. Compare legacy and graph traces using `orchestr/tests/test_conduit.py`, `test_store.py` and `test_v2.py` before cutover.
 
-Follow the [preservation policy](../TEAM_IMPLEMENTATION_OVERVIEW.md#existing-application-preservation-policy). Document exact destinations and symbols at the revision being integrated. Pushkar coordinates the wiring after independent tests and review. Keep test doubles out of production.
+Preserve `orchestr/` and `viewr/` application boundaries. Document exact destinations and symbols at the revision being integrated. Pushkar coordinates the wiring after independent tests and review. Keep test doubles out of production.
 
 ## Independent setup and execution
 

@@ -18,7 +18,7 @@ The first two commands exited 0 with 37 and 350 passes. The third exited 1 after
 
 | Owner | Revision inspected | Evidence and outstanding gate |
 |---|---|---|
-| Pushkar | P01–P11 through 0c8c270 plus this P12 change | [Local log](IMPLEMENTATION_LOG.md), tests/test_p01.py through tests/test_p12.py. Integration pending. |
+| Pushkar | P01–P11 through 0c8c270 plus this P12 change | `tests/test_p01.py` through `tests/test_p12.py`. Integration pending. |
 | Yash | 467f8e8 | Remote test files through Y03. Require Y07 inventory, baseline and candidate parity and Y08 labels. |
 | Soham | cacefd5 | Remote test files through S04. Require S08 broker claims, S09 advice, connectivity safeguards and labels. |
 | Sukant | 899d39e | Planning files. Require U06 report parity, U08 independently labeled evaluation and accessible 2D fallback. |
