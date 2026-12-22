@@ -45,7 +45,7 @@ class Pipeline:
     async def clone(self, run: Run, dest: Path, token: str = ""):
         if run.demo:
             shutil.copytree(FIXTURE, dest)
-            for a in (["init", "-q"], ["add", "."], ["-c", "user.name=c", "-c", "user.email=c@c", "commit", "-qm", "fixture"]):
+            for a in (["init", "-q", "-b", "main"], ["add", "."], ["-c", "user.name=c", "-c", "user.email=c@c", "commit", "-qm", "fixture"]):
                 await run_cmd(["git", *a], cwd=dest)
             return
         if not config.REMOTE_RUNS_RELEASED:
@@ -195,6 +195,7 @@ class Orchestrator:
                 self.runs.pop(run.id, None)
                 self._tokens.pop(run.id, None)
                 raise PolicyError(503, "Run dispatch unavailable") from None
+            self._tokens.pop(run.id, None)  # the queue job carries its own encrypted copy
         else:
             self.tasks[run.id] = asyncio.create_task(self._execute(run))
 
@@ -400,7 +401,10 @@ class Orchestrator:
                     feedback = "\n".join(f"{c.name} {c.status}: {c.output[-1500:]}" for c in failed_checks)
 
                 if not feedback or attempt == run.max_attempts:
-                    return await self._go(run, RunState.completed, "Not verified")
+                    missing = "; ".join(f"{c.name} unavailable ({c.output})"
+                                        for c in run.tests.checks if c.status == "unavailable")
+                    return await self._go(run, RunState.completed,
+                                          f"Not verified: {missing}" if missing else "Not verified")
                 return "patch"
 
             await team.execute(run, work, self.pipe, self.store, clone=clone, patch=patch,
@@ -486,6 +490,7 @@ class Orchestrator:
         except Exception as e:
             await self._fail(run, f"Internal error ({type(e).__name__})")
         finally:
+            self._tokens.pop(run.id, None)
             # Preserve workspace on disk for user inspection unless failed and unverified
             if (run.state in (RunState.failed, RunState.cancelled) and not run.verified
                     and not run.policy.get("generation")):
@@ -672,12 +677,15 @@ class Orchestrator:
     async def reject(self, run: Run):
         if run.state != RunState.awaiting_approval or run.policy.get("delivery_intent"):
             raise PolicyError(409, "Nothing to reject")
-        if run.local_path and Path(run.local_path).exists():
-            work = Path(run.local_path)
-            base = run.ref or "main"
-            await run_cmd(["git", "checkout", base], cwd=work)
+        work = Path(run.local_path) if run.local_path else None
+        # Without its own .git, Git would walk up and act on whatever repository contains the folder.
+        if work and (work / ".git").exists():
+            commands = [["git", "checkout", run.ref or "main"]]
             if run.branch:
-                await run_cmd(["git", "branch", "-D", run.branch], cwd=work)
+                commands.append(["git", "branch", "-D", run.branch])
+            for command in commands:
+                if (await run_cmd(command, cwd=work))[0] != 0:
+                    raise PolicyError(409, "Could not discard the local changes")
         await self._go(run, RunState.rejected, "Rejected by user")
 
     async def cancel(self, run_id: str) -> bool:

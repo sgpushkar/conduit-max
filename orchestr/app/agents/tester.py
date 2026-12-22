@@ -16,7 +16,7 @@ SANDBOX = ["--rm", "--network", "none", "--cap-drop", "ALL", "--security-opt", "
 
 def detect(workdir: Path):
     if (workdir / "pytest.ini").exists() or (workdir / "pyproject.toml").exists() or (workdir / "tests").is_dir():
-        return "pytest", "python:3.12-slim", "python -m pytest -q"
+        return "pytest", "conduit-python:3.12", "python -m pytest -q"  # sandbox/python.Dockerfile
     if (workdir / "package.json").exists():
         return "npm test", "node:20-slim", "npm test --silent"
     if (workdir / "go.mod").exists():
@@ -92,7 +92,7 @@ async def _suite(snapshot, suite, javascript):
     code, out = await run_cmd(args, timeout=config.STEP_TIMEOUT)
     if code in (None, 125, 126, 127):
         return CheckResult(name=name, command=cmd, status="unavailable", exit_code=code,
-                           output="Sandbox, image or test runner unavailable")
+                           output=f"Sandbox, image {image} or test runner unavailable")
     return CheckResult(name=name, command=cmd, status="passed" if code == 0 else "failed",
                        exit_code=code, output=out[:config.MAX_OUTPUT_CHARS])
 
