@@ -216,6 +216,7 @@ async def process_recovery(orch, queue, boundary):
 
 
 async def exercise():
+    from check_http_stream import check_http_stream
     from app.main import app, lifespan, ready
     from app.services.orchestrator import orchestrator
     from app.models.schemas import RunCreate, RunState
@@ -229,6 +230,7 @@ async def exercise():
     async with lifespan(app):
         assert (await ready())["mode"] == "postgres+redis"
         queue = orchestrator.queue
+        await check_http_stream(orchestrator)
         for boundary in BOUNDARIES:
             await process_recovery(orchestrator, queue, boundary)
         sid, session = sessions.new_session()
@@ -333,7 +335,8 @@ def main():
                               LLM_API_KEY="", DATABASE_URL=db + str(port("pool", "5432")) + "/test",
                               MIGRATION_DATABASE_URL=db + str(port("db", "5432")) + "/test",
                               REDIS_URL=f"redis://:{password}@127.0.0.1:{port('cache', '6379')}/0",
-                              WORKSPACE_DIR=str(Path(d) / "workspace"), CONDUIT_TARGET_RECORDS="",
+                              # A Windows 8.3 TEMP path would make recovery reject the workspace as redirected.
+                              WORKSPACE_DIR=str(Path(d).resolve() / "workspace"), CONDUIT_TARGET_RECORDS="",
                               TOKEN_ENCRYPTION_KEY=Fernet.generate_key().decode(),
                               GITHUB_TOKEN="", GITHUB_CLIENT_ID="", GITHUB_CLIENT_SECRET="",
                               ALLOW_DOCKER_TESTS="false", ALLOW_HOST_TESTS="false")

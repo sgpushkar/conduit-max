@@ -19,6 +19,7 @@
 - [ ] A9/A12/A14 — Exercise live OAuth and validate a designated staging repository, exact commit, PR creation and reconciliation with no duplicate effect.
 - [x] Cancel through the API while a separate worker is about to save approval. Check owner and CSRF enforcement, then confirm one cancelled outcome with and without a worker crash.
 - [x] Verify the queue-mode event route closes a revoked reader and supplies current history to an idle reader across worker replacement. Check stale and current reconnect IDs.
+- [x] Kill the loopback API under an open stream, reconnect to a new process with the last event ID, and withdraw target authorization while readers are connected. TCP backpressure and proxy behavior remain open.
 - [ ] A10/A14/A15 — Restart separate API and ARQ processes across checkpoint and provider boundaries. Confirm cancellation, a single terminal outcome and authorized SSE recovery.
 - [ ] A16–A18 — Prove capability reporting, account changes, authorization loss, reconnection and evidence-driven outcomes in a browser.
 - [ ] Validate owner-scoped read-only infrastructure on an approved testbed. No Docker access for the deployment agent.
