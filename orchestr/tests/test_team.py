@@ -169,12 +169,14 @@ async def test_duplicate_delivery_claim_is_denied(tmp_path):
 async def test_only_exact_reviewed_commit_can_leave_workspace(tmp_path, monkeypatch, changed):
     from app.services import orchestrator
     from app.models.schemas import Patch
+    from tests.test_patch_paths import repository, patch
+    await repository(tmp_path)
     run = Orchestrator().create(RunCreate(repo_url=URL))
     run.base_sha, run.commit_sha = BASE, "b" * 40
-    run.patch = Patch(status="ok", diff="reviewed")
+    run.patch = Patch(status="ok", diff=patch("two.txt"))
     run.artifact_digest = team.digest(run)
     calls = AsyncMock(side_effect=[(0, run.commit_sha), (0, BASE),
-                                 (0, "changed" if changed else "reviewed"), (0, "")])
+                                 (0, "changed" if changed else run.patch.diff), (0, "")])
     monkeypatch.setattr(orchestrator, "run_cmd", calls)
     action = Pipeline().commit_push(tmp_path, "conduit/test", "test", "fake", URL, reviewed=run)
     if changed:

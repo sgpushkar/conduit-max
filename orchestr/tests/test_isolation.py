@@ -19,7 +19,8 @@ async def candidate(root):
     (root / "example.py").write_text("x = 1\n")
     for args in (["init", "-q"], ["add", "."], ["-c", "user.name=test", "-c",
                                                 "user.email=test@example.invalid", "commit", "-qm", "fixture"]):
-        assert (await proc.run_cmd(["git", *args], cwd=root))[0] == 0
+        code, message = await proc.run_cmd(["git", *args], cwd=root)
+        assert code == 0, (args, message)
     (root / "app.js").write_text("void 1;\n")
     (root / "example.py").write_text("x = 2\n")
     (root / "untracked").write_text("private fixture")

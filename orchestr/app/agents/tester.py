@@ -5,6 +5,7 @@ from pathlib import Path
 from app import config
 from app.models.schemas import CheckResult, Finding, TestReport
 from app.services.proc import run_cmd
+from app.services.patches import apply_checked
 from app.services.sandbox import check_copy, identity
 
 SANDBOX = ["--rm", "--network", "none", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
@@ -109,13 +110,10 @@ async def run_tests(workdir: Path, patch_diff: str, baseline_findings: list[Find
             scratch = Path(directory).resolve()
             if scratch.is_relative_to(workdir.resolve()):
                 return failed("Unsafe scratch directory")
-            patch = scratch / "candidate.patch"
-            patch.write_bytes(patch_diff.encode())
             code, diff = await run_cmd(["git", "diff", "--no-ext-diff"], cwd=workdir)
             if code != 0 or (diff and diff != patch_diff):
                 return failed("Worktree does not match reviewed diff")
-            flags = ["--reverse", "--check"] if diff else []
-            code, _ = await run_cmd(["git", "apply", *flags, "--recount", "--", str(patch)], cwd=workdir)
+            code, _ = await apply_checked(workdir, patch_diff, reverse_check=bool(diff), command=run_cmd)
             if code != 0:
                 return failed("Patch application or reverse check failed", code)
             code, diff = await run_cmd(["git", "diff", "--no-ext-diff"], cwd=workdir)

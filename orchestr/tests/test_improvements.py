@@ -44,7 +44,8 @@ def test_detect_multiple_languages(tmp_path):
     assert tester.detect(mvn_dir)[0] == "mvn test"
 
 
-def test_coder_windowed_context_and_path_traversal_guard(tmp_path):
+async def test_coder_windowed_context_and_path_traversal_guard(tmp_path):
+    from tests.test_patch_paths import repository
     lines = [f"line_{i} = {i}" for i in range(1, 501)]
     lines[449] = "eval(user_input)"
     big = "\n".join(lines)
@@ -54,6 +55,7 @@ def test_coder_windowed_context_and_path_traversal_guard(tmp_path):
     assert "Lines 440-460" in ctx
 
     (tmp_path / "ok.py").write_text("x = 1\n")
+    await repository(tmp_path)
     outside = tmp_path.parent / "secret.txt"
     outside.write_text("keep")
     assert coder._safe_target_path(tmp_path, "../secret.txt") is None
@@ -61,8 +63,10 @@ def test_coder_windowed_context_and_path_traversal_guard(tmp_path):
 
 
 async def test_coder_batches_more_than_five_findings(tmp_path, monkeypatch):
+    from tests.test_patch_paths import repository
     monkeypatch.setattr(config, "MAX_FINDINGS_PER_RUN", 12)
     (tmp_path / "a.py").write_text("x = 1\n")
+    await repository(tmp_path)
     scan = ScanResult(
         status="ok",
         findings=[Finding(id=f"F{i}", rule="r", severity="high", file="a.py", line=1, message="m") for i in range(7)],
@@ -71,15 +75,10 @@ async def test_coder_batches_more_than_five_findings(tmp_path, monkeypatch):
 
     async def fake_batch(workdir, batch_findings, feedback=None, generate_regression_test=False):
         calls.append(len(batch_findings))
+        (workdir / "a.py").write_text("x = 2\n")
         return True, f"fixed {len(batch_findings)}", ""
 
-    async def fake_cmd(cmd, **kw):
-        if cmd[:2] == ["git", "diff"]:
-            return 0, "--- a/a.py\n+++ b/a.py\n@@ -1 +1 @@\n-x = 1\n+x = 2\n"
-        return 0, ""
-
     monkeypatch.setattr(coder, "_patch_batch", fake_batch)
-    monkeypatch.setattr(coder, "run_cmd", fake_cmd)
     res = await coder.patch(tmp_path, scan)
     assert res.status == "ok" and calls == [5, 2]
 

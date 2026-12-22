@@ -4,7 +4,7 @@ import sys
 from pathlib import Path
 from app import config
 from app.models.schemas import FileChange, Finding, Patch, ScanResult
-from app.services import llm
+from app.services import llm, patches
 from app.services.proc import run_cmd
 
 NODE_BUILTINS = set(getattr(sys, "stdlib_module_names", set())) | {
@@ -15,23 +15,19 @@ NODE_BUILTINS = set(getattr(sys, "stdlib_module_names", set())) | {
 }
 
 
-def _declared_npm_packages(workdir: Path) -> set[str]:
-    pkgs: set[str] = set()
-    for pjson in [workdir / "package.json", *[d / "package.json" for d in workdir.iterdir() if d.is_dir() and d.name not in ("node_modules", ".git")]]:
-        if pjson.is_file():
-            try:
-                data = json.loads(pjson.read_text(encoding="utf-8", errors="replace"))
-                for sec in ("dependencies", "devDependencies", "peerDependencies", "optionalDependencies"):
-                    pkgs.update((data.get(sec) or {}).keys())
-            except Exception:
-                pass
-    return pkgs
-
-
-def _find_uninstalled_npm_imports(workdir: Path, diff: str) -> list[str]:
-    if not any((workdir / sub).is_file() or (workdir / sub / "package.json").is_file() for sub in ["package.json", *[d.name for d in workdir.iterdir() if d.is_dir()]]):
+def _find_uninstalled_npm_imports(files: patches.TrackedFiles, diff: str) -> list[str]:
+    manifests = [name for name in files.names if name == "package.json"
+                 or (name.count("/") == 1 and name.endswith("/package.json"))]
+    if not manifests:
         return []
-    declared = _declared_npm_packages(workdir)
+    declared: set[str] = set()
+    for name in manifests:
+        data = json.loads(files.path(name).read_text(encoding="utf-8"))
+        if not isinstance(data, dict):
+            raise ValueError("Invalid manifest")
+        for section in ("dependencies", "devDependencies", "peerDependencies", "optionalDependencies"):
+            if isinstance(data.get(section), dict):
+                declared.update(data[section])
     missing: list[str] = []
     for line in diff.splitlines():
         if not line.startswith("+") or line.startswith("+++"):
@@ -72,20 +68,10 @@ SYS = (
 
 
 def _safe_target_path(workdir: Path, file_rel: str) -> Path | None:
-    """Resolve a relative path inside workdir and reject traversal outside it."""
-    root = workdir.resolve()
-    rel = file_rel.strip().strip("`").strip("'").strip('"').strip()
-    if not rel:
+    try:
+        return patches.TrackedFiles.read(workdir).path(file_rel)
+    except (OSError, ValueError):
         return None
-    candidate = (root / rel).resolve()
-    if root in candidate.parents and candidate.is_file():
-        return candidate
-    if not Path(rel).is_absolute():
-        matches = [p.resolve() for p in workdir.glob(f"**/{Path(rel).name}") if p.is_file()]
-        for m in matches:
-            if root in m.parents:
-                return m
-    return None
 
 
 def extract_windowed_context(content: str, findings: list[Finding], radius: int = 45, max_chars: int = 8000) -> str:
@@ -114,40 +100,47 @@ def extract_windowed_context(content: str, findings: list[Finding], radius: int 
     return joined[:max_chars]
 
 
-def apply_search_replace_blocks(workdir: Path, text: str) -> list[Path]:
+def apply_search_replace_blocks(workdir: Path, text: str, *, files=None, allowed=None) -> list[Path]:
     """Applies SEARCH/REPLACE blocks to files in workdir with exact and whitespace-tolerant matching."""
     pattern = r"(?:FILE|File):\s*([^\n\r]+)[\r\n]+<<<<<<< SEARCH[\r\n]+([\s\S]*?)[\r\n]+=======[\r\n]+([\s\S]*?)[\r\n]+>>>>>>> REPLACE"
     blocks = re.findall(pattern, text)
     if not blocks:
         return []
 
-    modified: list[Path] = []
-    for file_rel, search_block, replace_block in blocks:
-        f_path = _safe_target_path(workdir, file_rel)
-        if f_path and f_path.is_file():
-            content = f_path.read_text(encoding="utf-8", errors="replace")
-            norm_content = content.replace("\r\n", "\n")
-            norm_search = search_block.replace("\r\n", "\n").strip("\n")
-            norm_replace = replace_block.replace("\r\n", "\n").strip("\n")
-
-            if norm_search in norm_content:
-                new_content = norm_content.replace(norm_search, norm_replace, 1)
-                f_path.write_text(new_content, encoding="utf-8")
-                modified.append(f_path)
-            else:
-                # Whitespace-tolerant match
-                search_lines = [l.strip() for l in norm_search.splitlines() if l.strip()]
-                content_lines = norm_content.splitlines()
-                match_start = -1
-                for i in range(len(content_lines) - len(search_lines) + 1):
-                    if all(content_lines[i + j].strip() == search_lines[j] for j in range(len(search_lines))):
-                        match_start = i
-                        break
-                if match_start != -1:
-                    new_lines = content_lines[:match_start] + norm_replace.splitlines() + content_lines[match_start + len(search_lines):]
-                    f_path.write_text("\n".join(new_lines) + "\n", encoding="utf-8")
-                    modified.append(f_path)
-    return modified
+    if len(blocks) != text.count("<<<<<<< SEARCH") or len(blocks) != text.count(">>>>>>> REPLACE"):
+        return []
+    try:
+        files = files or patches.TrackedFiles.read(workdir)
+        originals = {}
+        edits = {}
+        for name, search_block, replace_block in blocks:
+            path = files.path(name, allowed)
+            if name not in originals:
+                originals[name] = path.read_bytes()
+                edits[name] = originals[name].decode("utf-8").replace("\r\n", "\n")
+            content = edits[name]
+            search = search_block.replace("\r\n", "\n").strip("\n")
+            replace = replace_block.replace("\r\n", "\n").strip("\n")
+            if not search.strip():
+                return []
+            if search in content:
+                edits[name] = content.replace(search, replace, 1)
+                continue
+            wanted = [line.strip() for line in search.splitlines()]
+            lines = content.splitlines()
+            offsets = [i for i in range(len(lines) - len(wanted) + 1)
+                       if [line.strip() for line in lines[i:i+len(wanted)]] == wanted]
+            if len(offsets) != 1:
+                return []
+            i = offsets[0]
+            edits[name] = "\n".join(lines[:i] + replace.splitlines() + lines[i+len(wanted):]) + "\n"
+        for name, content in edits.items():
+            if b"\r\n" in originals[name]:
+                content = content.replace("\n", "\r\n")
+            files.write(name, originals[name], content.encode())
+        return [files.path(name) for name in edits]
+    except (OSError, ValueError):
+        return []
 
 
 def extract_diff(raw: str) -> tuple[str, str]:
@@ -182,9 +175,18 @@ async def _patch_batch(
     for f in batch_findings:
         files_to_findings.setdefault(f.file, []).append(f)
 
+    try:
+        files = await patches.manifest(workdir)
+        allowed = set(files_to_findings)
+        for name in allowed:
+            files.path(name)
+        if generate_regression_test:
+            allowed.update(name for name in files.names if _is_test(name))
+    except (ValueError, OSError):
+        return False, "", "Unapproved finding path"
     ctx = []
     for rel_file, f_list in files_to_findings.items():
-        p = workdir / rel_file
+        p = files.path(rel_file)
         if p.is_file() and workdir.resolve() in p.resolve().parents:
             raw_content = p.read_text(encoding="utf-8", errors="replace")
             content = extract_windowed_context(raw_content, f_list)
@@ -212,19 +214,18 @@ async def _patch_batch(
 
     # Strategy 1: SEARCH/REPLACE blocks applied directly inside workdir
     if "<<<<<<< SEARCH" in diff_part:
-        modified = apply_search_replace_blocks(workdir, diff_part)
+        modified = apply_search_replace_blocks(workdir, diff_part, files=files, allowed=allowed)
         if modified:
             c, git_diff = await run_cmd(["git", "diff"], cwd=workdir)
             if c == 0 and git_diff.strip():
                 return True, why, ""
 
-    # Strategy 2: Standard or fuzzy unified diff applied in-place
+        return False, "", "Invalid or out-of-scope edit"
+
+    # Strategy 2: Git text edits within this batch.
     diff, extracted_why = extract_diff(raw)
     why = why or extracted_why
-    patch_file = workdir / ".conduit.patch"
-    patch_file.write_text(diff, encoding="utf-8")
-    code, out = await run_cmd(["git", "apply", "--recount", "--ignore-whitespace", ".conduit.patch"], cwd=workdir)
-    patch_file.unlink(missing_ok=True)
+    code, out = await patches.apply_checked(workdir, diff, allowed=allowed)
     if code == 0:
         return True, why, ""
     return False, diff, out
@@ -233,17 +234,20 @@ async def _patch_batch(
 async def _collect_file_changes(workdir: Path, rel_files: list[str]) -> list[FileChange]:
     """Capture exact before (HEAD) and after (in-place workdir) file contents for UI display."""
     changes: list[FileChange] = []
-    root = workdir.resolve()
+    files = await patches.manifest(workdir)
     for rel in rel_files:
-        target = (root / rel).resolve()
-        if root not in target.parents:
-            continue
+        target = files.path(rel)
         c_before, before_txt = await run_cmd(["git", "show", f"HEAD:{rel}"], cwd=workdir)
         # Match Path.read_text newline handling in the display model only.
         before = before_txt.replace("\r\n", "\n") if c_before == 0 else ""
         after = target.read_text(encoding="utf-8", errors="replace") if target.is_file() else ""
         changes.append(FileChange(file=rel, before=before, after=after))
     return changes
+
+
+def _is_test(name: str) -> bool:
+    path = "/" + name.lower()
+    return any(marker in path for marker in ("/test/", "/tests/", ".test.", ".spec.", "/test_", "_test."))
 
 
 async def patch(
@@ -253,13 +257,9 @@ async def patch(
     generate_regression_test: bool = False,
 ) -> Patch:
     # Prioritize application source code files over test harness files
-    def is_test(fpath: str) -> bool:
-        low = fpath.lower().replace("\\", "/")
-        return any(x in low for x in ("/test/", "/tests/", ".test.", ".spec.", "_test.", "security-tests"))
-
     SEV = {"critical": 4, "high": 3, "medium": 2, "low": 1, "info": 0}
-    src_findings = [f for f in scan.findings if not is_test(f.file)]
-    test_findings = [f for f in scan.findings if is_test(f.file)]
+    src_findings = [f for f in scan.findings if not _is_test(f.file)]
+    test_findings = [f for f in scan.findings if _is_test(f.file)]
     src_findings.sort(key=lambda f: SEV.get(f.severity.lower(), 1), reverse=True)
     test_findings.sort(key=lambda f: SEV.get(f.severity.lower(), 1), reverse=True)
     targets = (src_findings + test_findings)[:config.MAX_FINDINGS_PER_RUN]
@@ -270,11 +270,15 @@ async def patch(
     last_diff = ""
     last_err = ""
     batch_size = 5
-    _, initial_diff = await run_cmd(["git", "diff"], cwd=workdir)
+    code, initial_diff = await run_cmd(["git", "diff", "--no-ext-diff"], cwd=workdir)
+    if code != 0:
+        return Patch(status="failed", note="Cannot establish initial candidate")
     try:
         for i in range(0, len(targets), batch_size):
             batch = targets[i:i + batch_size]
-            _, pre_batch_diff = await run_cmd(["git", "diff"], cwd=workdir)
+            code, pre_batch_diff = await run_cmd(["git", "diff", "--no-ext-diff"], cwd=workdir)
+            if code != 0:
+                return Patch(status="failed", note="Cannot establish batch checkpoint")
             ok, payload, err = await _patch_batch(
                 workdir,
                 batch,
@@ -288,40 +292,32 @@ async def patch(
                 last_diff = payload
                 last_err = err
                 # Roll back only the failed batch while keeping prior valid edits
-                await run_cmd(["git", "checkout", "--", "."], cwd=workdir)
-                if pre_batch_diff.strip():
-                    pf = workdir / ".conduit.pre.patch"
-                    pf.write_text(pre_batch_diff, encoding="utf-8")
-                    await run_cmd(["git", "apply", "--recount", "--ignore-whitespace", ".conduit.pre.patch"], cwd=workdir)
-                    pf.unlink(missing_ok=True)
+                if not await patches.restore(workdir, pre_batch_diff):
+                    return Patch(status="failed", note="Batch recovery rejected")
                 if i == 0 and not pre_batch_diff.strip():
                     return Patch(status="failed", diff=last_diff, note=f"Generated diff does not apply: {last_err[-300:]}")
-    except llm.LLMUnavailable as e:
-        await run_cmd(["git", "checkout", "--", "."], cwd=workdir)
-        return Patch(status="unavailable", note=str(e))
-    except Exception as e:
-        await run_cmd(["git", "checkout", "--", "."], cwd=workdir)
-        if initial_diff.strip():
-            pf = workdir / ".conduit.init.patch"
-            pf.write_text(initial_diff, encoding="utf-8")
-            await run_cmd(["git", "apply", "--recount", "--ignore-whitespace", ".conduit.init.patch"], cwd=workdir)
-            pf.unlink(missing_ok=True)
-        return Patch(status="failed", note=f"LLM call failed: {type(e).__name__}: {str(e)[:150]}")
+    except llm.LLMUnavailable:
+        if not await patches.restore(workdir, initial_diff):
+            return Patch(status="failed", note="Recovery rejected")
+        return Patch(status="unavailable", note="Model unavailable")
+    except Exception:
+        await patches.restore(workdir, initial_diff)
+        return Patch(status="failed", note="Generation failed")
 
     c_diff, combined_diff = await run_cmd(["git", "diff"], cwd=workdir)
     if c_diff != 0 or not combined_diff.strip():
-        await run_cmd(["git", "checkout", "--", "."], cwd=workdir)
+        await patches.restore(workdir, initial_diff)
         return Patch(status="failed", diff=last_diff, note=f"Generated diff does not apply: {last_err[-300:]}")
 
     # Reject edits that introduce uninstalled npm packages
-    missing_pkgs = _find_uninstalled_npm_imports(workdir, combined_diff)
+    try:
+        files = await patches.manifest(workdir)
+        missing_pkgs = _find_uninstalled_npm_imports(files, combined_diff)
+    except (ValueError, OSError):
+        await patches.restore(workdir, initial_diff)
+        return Patch(status="failed", note="Cannot verify tracked dependencies")
     if missing_pkgs:
-        await run_cmd(["git", "checkout", "--", "."], cwd=workdir)
-        if initial_diff.strip():
-            pf = workdir / ".conduit.init.patch"
-            pf.write_text(initial_diff, encoding="utf-8")
-            await run_cmd(["git", "apply", "--recount", "--ignore-whitespace", ".conduit.init.patch"], cwd=workdir)
-            pf.unlink(missing_ok=True)
+        await patches.restore(workdir, initial_diff)
         return Patch(
             status="failed",
             diff=combined_diff,
@@ -329,15 +325,11 @@ async def patch(
         )
 
     # Verify patch reverses cleanly back to HEAD while keeping real-time edits on disk in workdir
-    patch_file = workdir / ".conduit.patch"
-    patch_file.write_text(combined_diff, encoding="utf-8")
-    code, out = await run_cmd(["git", "apply", "--reverse", "--check", "--recount", "--ignore-whitespace", ".conduit.patch"], cwd=workdir)
-    patch_file.unlink(missing_ok=True)
+    code, out = await patches.apply_checked(workdir, combined_diff, reverse_check=True)
     if code == 0:
-        c_names, out_names = await run_cmd(["git", "diff", "--name-only"], cwd=workdir)
-        rel_files = [l.strip() for l in out_names.splitlines() if l.strip()] if c_names == 0 else []
+        rel_files = (await patches.manifest(workdir)).targets(combined_diff)
         changes = await _collect_file_changes(workdir, rel_files)
         return Patch(status="ok", diff=combined_diff, explanation="\n\n".join(explanations), changes=changes)
 
-    await run_cmd(["git", "checkout", "--", "."], cwd=workdir)
+    await patches.restore(workdir, initial_diff)
     return Patch(status="failed", diff=combined_diff, note=f"Generated diff does not apply: {out[-300:]}")

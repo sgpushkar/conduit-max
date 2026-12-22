@@ -9,7 +9,7 @@ from app.services.events import event_bus
 from app.services.github import GitHub
 from app.services.proc import run_cmd
 from app.services.store import MemoryStore
-from app.services import team
+from app.services import patches, team
 
 FIXTURE = Path(__file__).resolve().parents[2] / "fixtures" / "vulnerable_app"
 DEMO_URL = "https://github.com/conduit-demo/vulnerable-fixture"
@@ -67,10 +67,15 @@ class Pipeline:
         commit = await self.head_sha(work)
         if not re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", commit):
             raise PolicyError(409, "Missing candidate commit")
+        if not reviewed.patch or url != reviewed.repo_url:
+            raise PolicyError(409, "Missing reviewed repository or patch")
+        paths = await patches.candidate_paths(work, reviewed.patch.diff, committed=commit != reviewed.base_sha)
+        if not paths:
+            raise PolicyError(409, "Unsafe or changed candidate paths")
         if commit == reviewed.base_sha:
-            code, _ = await run_cmd(["git", "-c", "user.name=CONDUIT", "-c",
+            code, _ = await run_cmd(["git", "--literal-pathspecs", "-c", "user.name=CONDUIT", "-c",
                                      "user.email=conduit@users.noreply.github.com",
-                                     "commit", "-am", msg], cwd=work)
+                                     "commit", "--only", "-m", msg, "--", *paths], cwd=work)
             if code:
                 raise PolicyError(409, "Cannot reconstruct candidate")
             commit = await self.head_sha(work)
@@ -91,10 +96,7 @@ class Pipeline:
             raise PolicyError(502, "Push requires reconciliation")
 
     async def apply(self, work: Path, diff: str) -> bool:
-        (work / ".conduit.patch").write_text(diff)
-        c, _ = await run_cmd(["git", "apply", "--recount", "--ignore-whitespace", ".conduit.patch"], cwd=work)
-        (work / ".conduit.patch").unlink(missing_ok=True)
-        return c == 0
+        return (await patches.apply_checked(work, diff))[0] == 0
 
     scan = staticmethod(scanner.scan)
     patch = staticmethod(coder.patch)
@@ -245,15 +247,8 @@ class Orchestrator:
                     active_scan = run.scan
                 attempt = run.attempts + 1
                 if attempt > 1 and restore_checkpoint and (work / ".git").exists():
-                    if (await run_cmd(["git", "checkout", "--", "."], cwd=work))[0] != 0:
-                        return await self._fail(run, "Workspace restore failed")
-                    if last_good_diff.strip():
-                        pf = work / ".conduit.ckpt.patch"
-                        pf.write_text(last_good_diff, encoding="utf-8")
-                        restored, _ = await run_cmd(["git", "apply", "--recount", "--ignore-whitespace", ".conduit.ckpt.patch"], cwd=work)
-                        pf.unlink(missing_ok=True)
-                        if restored != 0:
-                            return await self._fail(run, "Patch restore failed")
+                    if not await patches.restore(work, last_good_diff):
+                        return await self._fail(run, "Patch restore failed")
                 run.attempts = attempt
                 await self._go(run, RunState.patching, f"iteration {attempt}/{run.max_attempts} ({len(active_scan.findings)} finding(s))")
                 if _accepts_extra_args(self.pipe.patch, 3):
@@ -366,6 +361,10 @@ class Orchestrator:
             # In-place remediation: Create dedicated branch and commit fixes locally
             branch_name = f"conduit/fix-{run.id[:8]}"
             if (work / ".git").exists():
+                paths = await patches.candidate_paths(work, run.patch.diff)
+                if not paths:
+                    run.verified = False
+                    return await self._fail(run, "Candidate changed after testing")
                 if (await run_cmd(["git", "checkout", "-B", branch_name], cwd=work))[0] != 0:
                     run.verified = False
                     return await self._fail(run, "Could not create candidate branch")
@@ -374,8 +373,8 @@ class Orchestrator:
                     f"Remediated {len(run.scan.findings)} vulnerability finding(s)."
                 )
                 committed, _ = await run_cmd([
-                    "git", "-c", "user.name=CONDUIT", "-c", "user.email=conduit@users.noreply.github.com",
-                    "commit", "-am", commit_msg
+                    "git", "--literal-pathspecs", "-c", "user.name=CONDUIT", "-c", "user.email=conduit@users.noreply.github.com",
+                    "commit", "--only", "-m", commit_msg, "--", *paths
                 ], cwd=work)
                 if committed != 0:
                     run.verified = False
