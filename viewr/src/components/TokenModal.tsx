@@ -94,13 +94,13 @@ export default function TokenModal({
               style={{
                 width: 34,
                 height: 34,
-                borderRadius: 8,
-                background: "rgba(255, 255, 255, 0.06)",
-                border: "1px solid var(--border-subtle)",
+                borderRadius: 12,
+                background: "var(--accent-soft)",
+                border: "1px solid var(--accent-border)",
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
-                color: "#fff",
+                color: "var(--accent)",
               }}
             >
               <Github size={18} />
@@ -129,7 +129,7 @@ export default function TokenModal({
         {user?.has_token ? (
           <div
             style={{
-              background: "rgba(16, 185, 129, 0.08)",
+              background: "var(--emerald-soft)",
               border: "1px solid var(--emerald-border)",
               borderRadius: 12,
               padding: 16,
@@ -211,17 +211,16 @@ export default function TokenModal({
                   justifyContent: "center",
                   gap: 10,
                   padding: "12px 18px",
-                  borderRadius: 10,
-                  background: "#24292f",
-                  color: "#ffffff",
-                  border: "1px solid rgba(255, 255, 255, 0.15)",
+                  borderRadius: 999,
+                  background: "var(--button)",
+                  color: "var(--on-button)",
+                  border: "1px solid var(--accent-border)",
                   fontSize: "14px",
                   fontWeight: 600,
                   transition: "all 0.2s ease",
-                  boxShadow: "0 2px 8px rgba(0, 0, 0, 0.3)",
                 }}
-                onMouseOver={(e) => (e.currentTarget.style.background = "#2f363d")}
-                onMouseOut={(e) => (e.currentTarget.style.background = "#24292f")}
+                onMouseOver={(e) => (e.currentTarget.style.background = "var(--button-hover)")}
+                onMouseOut={(e) => (e.currentTarget.style.background = "var(--button)")}
               >
                 <Github size={18} />
                 <span>Continue with GitHub</span>
@@ -261,9 +260,9 @@ export default function TokenModal({
               {showOAuthHelp && !oauthConfigured && (
                 <div
                   style={{
-                    background: "rgba(255, 255, 255, 0.03)",
+                    background: "var(--bg-input)",
                     border: "1px solid var(--border-subtle)",
-                    borderRadius: 8,
+                    borderRadius: 12,
                     padding: 12,
                     fontSize: "12px",
                     color: "var(--fg-muted)",
@@ -278,9 +277,9 @@ export default function TokenModal({
                     <code
                       style={{
                         display: "block",
-                        background: "rgba(0,0,0,0.5)",
+                        background: "var(--bg-main)",
                         padding: "3px 6px",
-                        borderRadius: 4,
+                        borderRadius: 6,
                         color: "var(--accent)",
                         fontSize: "11px",
                         margin: "4px 0",

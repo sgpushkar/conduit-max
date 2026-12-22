@@ -98,7 +98,7 @@ export default function TargetManagerModal({
       style={{
         position: "fixed",
         inset: 0,
-        background: "rgba(2, 6, 23, 0.8)",
+        background: "rgba(10, 6, 6, 0.82)",
         display: "flex",
         alignItems: "center",
         justifyContent: "center",
@@ -112,10 +112,10 @@ export default function TargetManagerModal({
           maxWidth: 720,
           maxHeight: "90vh",
           overflowY: "auto",
-          borderRadius: 12,
-          border: "1px solid #334155",
-          background: "#0f172a",
-          color: "#e2e8f0",
+          borderRadius: 18,
+          border: "1px solid var(--border-subtle, #341416)",
+          background: "var(--bg-card, #170a0b)",
+          color: "var(--fg-main, #f5e9e6)",
           padding: 20,
           display: "flex",
           flexDirection: "column",
@@ -125,7 +125,7 @@ export default function TargetManagerModal({
         <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
           <div>
             <h2 style={{ margin: 0, fontSize: 18 }}>Authorized Deployment Targets</h2>
-            <p style={{ margin: "4px 0 0", fontSize: 12, color: "#94a3b8" }}>
+            <p style={{ margin: "4px 0 0", fontSize: 12, color: "var(--fg-muted, #bfa3a1)" }}>
               {recordingsOnly ? "Only current, authorized recordings are listed. An operator manages enrollment and revocation." : "Owner enrollment only · Read-only mode"}
             </p>
           </div>
@@ -133,11 +133,11 @@ export default function TargetManagerModal({
             type="button"
             onClick={onClose}
             style={{
-              padding: "6px 12px",
-              borderRadius: 6,
-              border: "1px solid #475569",
-              background: "#1e293b",
-              color: "#f8fafc",
+              padding: "6px 14px",
+              borderRadius: 999,
+              border: "1px solid var(--border-subtle, #341416)",
+              background: "var(--bg-card-hover, #1e0c0d)",
+              color: "var(--fg-main, #f5e9e6)",
               cursor: "pointer",
               fontSize: 12,
             }}
@@ -147,7 +147,7 @@ export default function TargetManagerModal({
         </header>
 
         {!isOwner && !recordingsOnly && (
-          <div role="alert" style={{ padding: 10, borderRadius: 6, background: "#7f1d1d", color: "#fee2e2", fontSize: 12 }}>
+          <div role="alert" style={{ padding: 10, borderRadius: 12, background: "var(--crimson-soft, rgba(255, 107, 74, 0.10))", border: "1px solid var(--crimson-border, rgba(255, 107, 74, 0.30))", color: "var(--crimson, #ff6b4a)", fontSize: 12 }}>
             Only authenticated target owners can register, rotate, or revoke targets.
           </div>
         )}
@@ -156,7 +156,7 @@ export default function TargetManagerModal({
           <div
             role="status"
             data-testid="ephemeral-setup-token"
-            style={{ padding: 10, borderRadius: 6, background: "#1e3a8a", color: "#dbeafe", fontSize: 12 }}
+            style={{ padding: 10, borderRadius: 12, background: "var(--accent-soft, rgba(232, 180, 160, 0.10))", border: "1px solid var(--accent-border, #712428)", color: "var(--accent, #e8b4a0)", fontSize: 12 }}
           >
             <strong>
               {ephemeralToken.kind === "setup" ? "One-use setup token" : "Rotated token"} for{" "}
@@ -166,7 +166,7 @@ export default function TargetManagerModal({
           </div>
         )}
 
-        {!recordingsOnly && <form onSubmit={handleRegisterSubmit} style={{ border: "1px solid #334155", borderRadius: 8, padding: 12, display: "grid", gap: 10 }}>
+        {!recordingsOnly && <form onSubmit={handleRegisterSubmit} style={{ border: "1px solid var(--border-subtle, #341416)", borderRadius: 12, padding: 12, display: "grid", gap: 10 }}>
           <h3 style={{ margin: 0, fontSize: 14 }}>Register New Target (read_only)</h3>
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
             <label htmlFor="target-reg-label" style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12 }}>
@@ -191,7 +191,7 @@ export default function TargetManagerModal({
                 value="read_only"
                 readOnly
                 disabled
-                style={{ ...inputStyle, color: "#94a3b8" }}
+                style={{ ...inputStyle, color: "var(--fg-muted, #bfa3a1)" }}
               />
             </label>
             <label htmlFor="target-reg-domains" style={{ display: "flex", flexDirection: "column", gap: 4, fontSize: 12 }}>
@@ -232,7 +232,7 @@ export default function TargetManagerModal({
             />
           </label>
           {formError && (
-            <div role="alert" style={{ fontSize: 12, color: "#fca5a5" }}>
+            <div role="alert" style={{ fontSize: 12, color: "var(--crimson, #ff6b4a)" }}>
               {formError}
             </div>
           )}
@@ -241,11 +241,11 @@ export default function TargetManagerModal({
               type="submit"
               disabled={!isOwner}
               style={{
-                padding: "7px 14px",
-                borderRadius: 6,
+                padding: "7px 16px",
+                borderRadius: 999,
                 border: "none",
-                background: isOwner ? "#2563eb" : "#475569",
-                color: "#f8fafc",
+                background: isOwner ? "var(--button, #963238)" : "var(--bg-card-active, #2d1012)",
+                color: isOwner ? "var(--on-button, #fff4f1)" : "var(--fg-dim, #957775)",
                 cursor: isOwner ? "pointer" : "not-allowed",
                 fontWeight: 600,
                 fontSize: 12,
@@ -263,10 +263,10 @@ export default function TargetManagerModal({
               key={t.target_id}
               data-testid={`target-row-${t.target_id}`}
               style={{
-                border: "1px solid #334155",
-                borderRadius: 8,
+                border: "1px solid var(--border-subtle, #341416)",
+                borderRadius: 12,
                 padding: 10,
-                background: "#020617",
+                background: "var(--bg-input, #0f0708)",
                 display: "flex",
                 justifyContent: "space-between",
                 alignItems: "center",
@@ -279,20 +279,25 @@ export default function TargetManagerModal({
                 <span
                   data-testid={`target-status-${t.target_id}`}
                   style={{
-                    padding: "2px 6px",
+                    padding: "2px 8px",
                     borderRadius: 999,
                     background:
                       t.status === "active"
-                        ? "#065f46"
+                        ? "var(--emerald-soft, rgba(74, 222, 155, 0.10))"
                         : t.status === "revoked"
-                        ? "#7f1d1d"
-                        : "#78350f",
-                    color: "#f8fafc",
+                        ? "var(--crimson-soft, rgba(255, 107, 74, 0.10))"
+                        : "var(--amber-soft, rgba(245, 192, 74, 0.10))",
+                    color:
+                      t.status === "active"
+                        ? "var(--emerald, #4ade9b)"
+                        : t.status === "revoked"
+                        ? "var(--crimson, #ff6b4a)"
+                        : "var(--amber, #f5c04a)",
                   }}
                 >
                   {t.status}
                 </span>
-                <div style={{ color: "#94a3b8", marginTop: 4 }}>
+                <div style={{ color: "var(--fg-muted, #bfa3a1)", marginTop: 4 }}>
                   {recordingsOnly ? <>
                     Read only · Revision {t.policy_revision} · {t.allowed_domains.join(", ")}
                   </> : <>
@@ -323,7 +328,12 @@ export default function TargetManagerModal({
                   <button
                     type="button"
                     onClick={() => onRevoke(t.target_id)}
-                    style={{ ...smallBtn, border: "1px solid #ef4444", background: "#7f1d1d" }}
+                    style={{
+                      ...smallBtn,
+                      border: "1px solid var(--crimson-border, rgba(255, 107, 74, 0.30))",
+                      background: "var(--crimson-soft, rgba(255, 107, 74, 0.10))",
+                      color: "var(--crimson, #ff6b4a)",
+                    }}
                   >
                     Revoke
                   </button>
@@ -338,19 +348,19 @@ export default function TargetManagerModal({
 }
 
 const inputStyle: React.CSSProperties = {
-  padding: "6px 8px",
-  borderRadius: 4,
-  border: "1px solid #475569",
-  background: "#020617",
-  color: "#f8fafc",
+  padding: "6px 10px",
+  borderRadius: 12,
+  border: "1px solid var(--border-subtle, #341416)",
+  background: "var(--bg-input, #0f0708)",
+  color: "var(--fg-main, #f5e9e6)",
 };
 
 const smallBtn: React.CSSProperties = {
-  padding: "5px 10px",
-  borderRadius: 6,
-  border: "1px solid #475569",
-  background: "#1e293b",
-  color: "#f8fafc",
+  padding: "5px 12px",
+  borderRadius: 999,
+  border: "1px solid var(--border-subtle, #341416)",
+  background: "var(--bg-card-hover, #1e0c0d)",
+  color: "var(--fg-main, #f5e9e6)",
   cursor: "pointer",
   fontSize: 11,
 };

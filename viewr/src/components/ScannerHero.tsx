@@ -134,40 +134,19 @@ export default function ScannerHero({ user, onLaunch, busy, onOpenAuth, serverTo
   return (
     <section className="hero-section" id="scanner-hero">
       <div className="hero-top">
-        <h1 className="hero-title">Repository & infrastructure</h1>
+        <h1 className="hero-title">What should we secure today?</h1>
         <p className="hero-subtitle">Scan code, review recorded evidence and verify patches.</p>
       </div>
 
       {/* COMMAND CONSOLE CARD */}
       <div className="scan-card" style={{ width: "100%", textAlign: "left" }}>
-        <div className="scan-header">
-          <div className="scan-header-left">
-            <div>
-              <h2 className="scan-header-title">Repository</h2>
-              <p className="scan-header-desc">{fixtureOnly ? "Bundled fixture only. Remote runs and automated publication are paused." : "Enter a Git URL or pick a repository"}</p>
-            </div>
-          </div>
-
-          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <button
-              type="button"
-              className="btn-secondary"
-              onClick={() => setIsExplorerOpen(true)}
-              id="btn-browse-repos" disabled={fixtureOnly}
-            >
-              <FolderGit2 size={13} />
-              <span>Browse</span>
-            </button>
-          </div>
-        </div>
-
         {/* Selected Repo Pill Banner */}
         {selectedRepo && (
           <div
             style={{
-              background: "rgba(255, 255, 255, 0.02)",
+              background: "var(--bg-input)",
               border: "1px solid var(--border-hover)",
-              borderRadius: 10,
+              borderRadius: 12,
               padding: "10px 14px",
               display: "flex",
               alignItems: "center",
@@ -223,95 +202,88 @@ export default function ScannerHero({ user, onLaunch, busy, onOpenAuth, serverTo
         <TargetManagerModal recordingsOnly isOpen={manager} onClose={() => setManager(false)}
           isOwner={Boolean(user?.has_token && !user.demo)} targets={targets} />
         <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-          <details className="scope-options">
-            <summary>{targetId ? "Code + recorded infrastructure · " + targetId : "Code only · Deployment targets"}</summary>
-            {targetError && <p role="alert">Target list unavailable. Only code analysis is available.</p>}
-            <TargetSelector repoUrl={repoUrl} refName={branch} targets={fixtureOnly ? [] : available}
-              selectedTargetId={targetId} onSelectTarget={id => { selectTarget(id); setAutoPr(false); }}
-              onOpenManager={() => setManager(true)} isGuest={!user?.has_token && !user?.demo} isDemo={Boolean(user?.demo)} />
-          </details>
-          <div className="input-grid">
-            <div className="input-group">
-              <label className="input-label" htmlFor="repo-url-input">
-                <span>Repository URL</span>
-                <span style={{ fontSize: "11px", color: "var(--fg-dim)" }}>HTTPS Git URI</span>
-              </label>
-              <div className="input-box-wrapper">
-                <Search size={15} className="input-icon" />
-                <input
-                  id="repo-url-input"
-                  className="text-input"
-                  type="url"
-                  placeholder="https://github.com/owner/repository"
-                  value={repoUrl} readOnly={fixtureOnly}
-                  onChange={(e) => {
-                    setRepoUrl(e.target.value);
-                    setSelectedRepo(null);
-                  }}
-                  disabled={busy}
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="input-group">
-              <label className="input-label" htmlFor="branch-select">
-                <span>Target Branch</span>
-                {fetchingBranches && (
-                  <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: "11px", color: "var(--accent)" }}>
-                    <Loader2 size={10} className="spin" /> detecting
-                  </span>
-                )}
-              </label>
-              <div className="input-box-wrapper">
-                <GitBranch size={15} className="input-icon" />
-                <select
-                  id="branch-select"
-                  className="select-input"
-                  value={branch}
-                  onChange={(e) => setBranch(e.target.value)}
-                  disabled={busy || fixtureOnly || fetchingBranches}
-                >
-                  {branchesList.map((b) => (
-                    <option key={b} value={b}>
-                      {b}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
+          <div className="input-box-wrapper url-field">
+            <label className="sr-only" htmlFor="repo-url-input">Repository URL</label>
+            <Search size={18} className="input-icon" />
+            <input
+              id="repo-url-input"
+              className="text-input"
+              type="url"
+              placeholder="https://github.com/owner/repository"
+              value={repoUrl} readOnly={fixtureOnly}
+              onChange={(e) => {
+                setRepoUrl(e.target.value);
+                setSelectedRepo(null);
+              }}
+              disabled={busy}
+              required
+            />
           </div>
 
-          {/* ADVANCED SETTINGS ACCORDION */}
-          <div className="settings-drawer">
+          <div className="launch-row">
+            <div className="input-box-wrapper branch-chip">
+              <label className="sr-only" htmlFor="branch-select">Target Branch</label>
+              <GitBranch size={13} className="input-icon" />
+              <select
+                id="branch-select"
+                className="select-input"
+                value={branch}
+                onChange={(e) => setBranch(e.target.value)}
+                disabled={busy || fixtureOnly || fetchingBranches}
+              >
+                {branchesList.map((b) => (
+                  <option key={b} value={b}>
+                    {b}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {fetchingBranches && <Loader2 size={12} className="spin" aria-label="Detecting branches" />}
+
             <button
               type="button"
-              className="settings-toggle"
+              className="btn-secondary"
+              onClick={() => setIsExplorerOpen(true)}
+              id="btn-browse-repos" disabled={fixtureOnly}
+            >
+              <FolderGit2 size={13} />
+              <span>Browse</span>
+            </button>
+
+            <button
+              type="button"
+              className="btn-secondary"
+              aria-expanded={showAdvanced}
               onClick={() => setShowAdvanced(!showAdvanced)}
             >
-              <span style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
-                <Lock size={13} color="var(--accent)" />
-                <span>Options & Credentials</span>
-              </span>
-              {showAdvanced ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+              <Lock size={13} />
+              <span>Options & Credentials</span>
+              {showAdvanced ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
             </button>
+
+
+            <button
+              id="btn-launch-pipeline"
+              type="submit"
+              className="btn-primary"
+              disabled={busy || !repoUrl.trim()}
+            >
+              {busy ? (
+                <>
+                  <Loader2 size={15} className="spin" />
+                  <span>Remediating...</span>
+                </>
+              ) : (
+                <>
+                  <Play size={14} fill="currentColor" />
+                  <span>Launch Remediation</span>
+                </>
+              )}
+            </button>
+          </div>
 
             {showAdvanced && (
               <div className="options-row">
-                <label className="checkbox-card" htmlFor="check-auto-pr">
-                  <input
-                    id="check-auto-pr"
-                    type="checkbox"
-                    checked={autoPr}
-                    disabled={busy || fixtureOnly || !allowAutoPublish || !!targetId}
-                    onChange={(e) => setAutoPr(e.target.checked)}
-                  />
-                  <div className="checkbox-text">
-                    <b>Autonomous Pull Request</b>
-                    <small>Push a verified <code>conduit/*</code> branch and open a PR immediately once review and tests pass.</small>
-                  </div>
-                </label>
-
                 <label className="checkbox-card" htmlFor="check-regression-test">
                   <input
                     id="check-regression-test"
@@ -359,49 +331,34 @@ export default function ScannerHero({ user, onLaunch, busy, onOpenAuth, serverTo
                 )}
               </div>
             )}
-          </div>
 
-          {/* LAUNCH BAR */}
-          <div className="launch-bar">
-            <label style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: "12px", color: "var(--fg-muted)", cursor: "pointer" }}>
+          <div className="auto-pr-row">
+            <label className="auto-pr">
               <input
                 type="checkbox"
                 checked={autoPr}
                 disabled={busy || fixtureOnly || !allowAutoPublish || !!targetId}
                 onChange={(e) => setAutoPr(e.target.checked)}
-                style={{ accentColor: "#ededef" }}
               />
               <span>Auto-raise PR to <code>{branch || "main"}</code> when verified</span>
-              {autoPr && !user?.has_token && !customPat.trim() && !serverTokenConfigured && (
-                <button
-                  type="button"
-                  onClick={onOpenAuth}
-                  style={{ color: "var(--amber)", fontSize: "11px", textDecoration: "underline" }}
-                >
-                  Connect GitHub / PAT
-                </button>
-              )}
             </label>
-
-            <button
-              id="btn-launch-pipeline"
-              type="submit"
-              className="btn-primary"
-              disabled={busy || !repoUrl.trim()}
-            >
-              {busy ? (
-                <>
-                  <Loader2 size={15} className="spin" />
-                  <span>Remediating...</span>
-                </>
-              ) : (
-                <>
-                  <Play size={14} fill="currentColor" />
-                  <span>Launch Remediation</span>
-                </>
-              )}
-            </button>
+            {autoPr && !user?.has_token && !customPat.trim() && !serverTokenConfigured && (
+              <button type="button" onClick={onOpenAuth} className="auto-pr-warning">
+                Connect GitHub / PAT
+              </button>
+            )}
           </div>
+
+          <details className="scope-options">
+            <summary>{targetId ? "Code + recorded infrastructure · " + targetId : "Code only · Deployment targets"}</summary>
+            {targetError && <p role="alert">Target list unavailable. Only code analysis is available.</p>}
+            <TargetSelector repoUrl={repoUrl} refName={branch} targets={fixtureOnly ? [] : available}
+              selectedTargetId={targetId} onSelectTarget={id => { selectTarget(id); setAutoPr(false); }}
+              onOpenManager={() => setManager(true)} isGuest={!user?.has_token && !user?.demo} isDemo={Boolean(user?.demo)} />
+          </details>
+
+          {fixtureOnly && <p className="launch-note">Bundled fixture only. Remote runs and automated publication are paused.</p>}
+
         </form>
       </div>
 

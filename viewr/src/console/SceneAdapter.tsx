@@ -68,15 +68,15 @@ const STATUS_VISUALS: Record<
   AgentDisplayStatus,
   { color: string; badgeBg: string; badgeColor: string; label: string }
 > = {
-  unvisited: { color: "#475569", badgeBg: "#1e293b", badgeColor: "#cbd5e1", label: "unvisited" },
-  queued: { color: "#64748b", badgeBg: "#334155", badgeColor: "#f1f5f9", label: "queued" },
-  running: { color: "#3b82f6", badgeBg: "#1d4ed8", badgeColor: "#f8fafc", label: "running" },
-  completed: { color: "#10b981", badgeBg: "#065f46", badgeColor: "#ecfdf5", label: "completed" },
-  incomplete: { color: "#f59e0b", badgeBg: "#78350f", badgeColor: "#fef3c7", label: "incomplete" },
-  unavailable: { color: "#71717a", badgeBg: "#3f3f46", badgeColor: "#e4e4e7", label: "unavailable" },
-  failed: { color: "#ef4444", badgeBg: "#7f1d1d", badgeColor: "#fee2e2", label: "failed" },
-  skipped: { color: "#64748b", badgeBg: "#334155", badgeColor: "#e2e8f0", label: "skipped" },
-  cancelled: { color: "#a855f7", badgeBg: "#581c87", badgeColor: "#f3e8ff", label: "cancelled" },
+  unvisited: { color: "var(--fg-dim, #957775)", badgeBg: "var(--bg-card-hover, #1e0c0d)", badgeColor: "var(--fg-dim, #957775)", label: "unvisited" },
+  queued: { color: "var(--fg-muted, #bfa3a1)", badgeBg: "var(--bg-card-active, #2d1012)", badgeColor: "var(--fg-muted, #bfa3a1)", label: "queued" },
+  running: { color: "var(--accent, #e8b4a0)", badgeBg: "var(--accent-soft, rgba(232, 180, 160, 0.10))", badgeColor: "var(--accent, #e8b4a0)", label: "running" },
+  completed: { color: "var(--emerald, #4ade9b)", badgeBg: "var(--emerald-soft, rgba(74, 222, 155, 0.10))", badgeColor: "var(--emerald, #4ade9b)", label: "completed" },
+  incomplete: { color: "var(--amber, #f5c04a)", badgeBg: "var(--amber-soft, rgba(245, 192, 74, 0.10))", badgeColor: "var(--amber, #f5c04a)", label: "incomplete" },
+  unavailable: { color: "var(--fg-dim, #957775)", badgeBg: "var(--bg-card-hover, #1e0c0d)", badgeColor: "var(--fg-dim, #957775)", label: "unavailable" },
+  failed: { color: "var(--crimson, #ff6b4a)", badgeBg: "var(--crimson-soft, rgba(255, 107, 74, 0.10))", badgeColor: "var(--crimson, #ff6b4a)", label: "failed" },
+  skipped: { color: "var(--fg-muted, #bfa3a1)", badgeBg: "var(--bg-card-hover, #1e0c0d)", badgeColor: "var(--fg-muted, #bfa3a1)", label: "skipped" },
+  cancelled: { color: "var(--crimson, #ff6b4a)", badgeBg: "var(--crimson-soft, rgba(255, 107, 74, 0.10))", badgeColor: "var(--crimson, #ff6b4a)", label: "cancelled" },
 };
 
 /**
@@ -122,11 +122,11 @@ export default function SceneAdapter({
       data-testid={use2DFallback ? "scene-2d-fallback" : "scene-adapter-active"}
       data-mode={use2DFallback ? "2d-fallback" : "adapter-ready"}
       style={{
-        border: "1px solid #334155",
-        borderRadius: 10,
+        border: "1px solid var(--border-subtle, #341416)",
+        borderRadius: 18,
         padding: 16,
-        background: "#0f172a",
-        color: "#e2e8f0",
+        background: "var(--bg-card, #170a0b)",
+        color: "var(--fg-main, #f5e9e6)",
         display: "flex",
         flexDirection: "column",
         gap: 12,
@@ -146,7 +146,7 @@ export default function SceneAdapter({
           <h3 style={{ margin: 0, fontSize: 16 }}>
             {use2DFallback ? "2D Pipeline Status Fallback" : "Optional 3D Scene Adapter"}
           </h3>
-          <p style={{ margin: "4px 0 0", fontSize: 12, color: "#94a3b8", overflowWrap: "anywhere" }}>
+          <p style={{ margin: "4px 0 0", fontSize: 12, color: "var(--fg-muted, #bfa3a1)", overflowWrap: "anywhere" }}>
             Run <code>{stream.run_id}</code> · State:{" "}
             <strong data-testid="scene-run-state">{stream.state}</strong> · Seq:{" "}
             <code data-testid="scene-last-seq">{stream.last_seq}</code>
@@ -158,10 +158,11 @@ export default function SceneAdapter({
           style={{
             fontSize: 11,
             fontWeight: 600,
-            padding: "4px 8px",
+            padding: "4px 10px",
             borderRadius: 999,
-            background: use2DFallback ? "#334155" : "#1e3a8a",
-            color: "#f8fafc",
+            background: use2DFallback ? "var(--bg-card-hover, #1e0c0d)" : "var(--accent-soft, rgba(232, 180, 160, 0.10))",
+            border: `1px solid ${use2DFallback ? "var(--border-subtle, #341416)" : "var(--accent-border, #712428)"}`,
+            color: use2DFallback ? "var(--fg-muted, #bfa3a1)" : "var(--accent, #e8b4a0)",
           }}
         >
           {use2DFallback ? "2D Fallback (3D Deferred)" : "Adapter Active (No WebGL Bundle)"}
@@ -174,10 +175,10 @@ export default function SceneAdapter({
           data-testid="scene-deferral-notice"
           style={{
             padding: 10,
-            borderRadius: 6,
-            background: "#1e293b",
-            border: "1px solid #334155",
-            color: "#e2e8f0",
+            borderRadius: 12,
+            background: "var(--bg-card-hover, #1e0c0d)",
+            border: "1px solid var(--border-subtle, #341416)",
+            color: "var(--fg-main, #f5e9e6)",
             fontSize: 12,
           }}
         >
@@ -192,10 +193,10 @@ export default function SceneAdapter({
           data-testid="scene-adapter-notice"
           style={{
             padding: 10,
-            borderRadius: 6,
-            background: "#020617",
-            border: "1px solid #334155",
-            color: "#cbd5e1",
+            borderRadius: 12,
+            background: "var(--bg-input, #0f0708)",
+            border: "1px solid var(--border-subtle, #341416)",
+            color: "var(--fg-muted, #bfa3a1)",
             fontSize: 12,
           }}
         >
@@ -222,10 +223,10 @@ export default function SceneAdapter({
             data-status={node.status}
             data-pulse={String(node.pulse)}
             style={{
-              border: "1px solid #334155",
-              borderRadius: 8,
+              border: "1px solid var(--border-subtle, #341416)",
+              borderRadius: 12,
               padding: 10,
-              background: "#020617",
+              background: "var(--bg-input, #0f0708)",
               display: "flex",
               flexDirection: "column",
               gap: 6,
@@ -246,7 +247,7 @@ export default function SceneAdapter({
                 data-testid={`scene-node-status-${node.agent_id}`}
                 style={{
                   fontSize: 11,
-                  padding: "2px 6px",
+                  padding: "2px 8px",
                   borderRadius: 999,
                   background: node.badgeBg,
                   color: node.badgeColor,
@@ -255,12 +256,12 @@ export default function SceneAdapter({
                 {node.status}
               </span>
             </div>
-            <span style={{ fontSize: 11, color: "#94a3b8", overflowWrap: "anywhere" }}>
+            <span style={{ fontSize: 11, color: "var(--fg-muted, #bfa3a1)", overflowWrap: "anywhere" }}>
               {node.summary}
               {node.attempt !== null ? ` (attempt #${node.attempt})` : ""}
             </span>
             {!use2DFallback && (
-              <span style={{ fontSize: 10, color: "#64748b" }}>
+              <span style={{ fontSize: 10, color: "var(--fg-dim, #957775)" }}>
                 coords: [{node.position.join(", ")}] · pulse: {node.pulse ? "active" : "static"}
               </span>
             )}
@@ -271,7 +272,7 @@ export default function SceneAdapter({
       <footer
         style={{
           fontSize: 11,
-          color: "#94a3b8",
+          color: "var(--fg-muted, #bfa3a1)",
           display: "flex",
           flexWrap: "wrap",
           gap: 12,

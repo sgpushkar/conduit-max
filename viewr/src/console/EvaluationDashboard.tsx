@@ -15,21 +15,21 @@ export interface EvaluationDashboardProps {
 
 const GATE_BANNER_STYLE = {
   passed: {
-    bg: "#064e3b",
-    borderColor: "#10b981",
-    color: "#ecfdf5",
+    bg: "var(--emerald-soft, rgba(74, 222, 155, 0.10))",
+    borderColor: "var(--emerald-border, rgba(74, 222, 155, 0.30))",
+    color: "var(--emerald, #4ade9b)",
     label: "PASSED",
   },
   failed: {
-    bg: "#7f1d1d",
-    borderColor: "#ef4444",
-    color: "#fef2f2",
+    bg: "var(--crimson-soft, rgba(255, 107, 74, 0.10))",
+    borderColor: "var(--crimson-border, rgba(255, 107, 74, 0.30))",
+    color: "var(--crimson, #ff6b4a)",
     label: "FAILED — FALSE VERIFICATION DETECTED",
   },
   unavailable: {
-    bg: "#1e293b",
-    borderColor: "#64748b",
-    color: "#e2e8f0",
+    bg: "var(--bg-card-hover, #1e0c0d)",
+    borderColor: "var(--border-hover, #551a1e)",
+    color: "var(--fg-muted, #bfa3a1)",
     label: "UNAVAILABLE — EMPTY DATASET",
   },
 } as const;
@@ -46,29 +46,29 @@ function MetricCard({ testId, label, metric, displayValue, formula }: MetricCard
   return (
     <div
       style={{
-        background: "#020617",
+        background: "var(--bg-input, #0f0708)",
         borderStyle: "solid",
         borderWidth: 1,
-        borderColor: metric.status === "unavailable" ? "#334155" : "#475569",
-        borderRadius: 8,
+        borderColor: metric.status === "unavailable" ? "var(--border-subtle, #341416)" : "var(--border-hover, #551a1e)",
+        borderRadius: 12,
         padding: 12,
         display: "flex",
         flexDirection: "column",
         gap: 4,
       }}
     >
-      <div style={{ fontSize: 12, color: "#94a3b8" }}>{label}</div>
+      <div style={{ fontSize: 12, color: "var(--fg-muted, #bfa3a1)" }}>{label}</div>
       <div
         data-testid={testId}
         style={{
           fontSize: 16,
           fontWeight: 600,
-          color: metric.status === "unavailable" ? "#94a3b8" : "#e2e8f0",
+          color: metric.status === "unavailable" ? "var(--fg-muted, #bfa3a1)" : "var(--fg-main, #f5e9e6)",
         }}
       >
         {displayValue}
       </div>
-      <div style={{ fontSize: 11, color: "#64748b" }}>
+      <div style={{ fontSize: 11, color: "var(--fg-dim, #957775)" }}>
         {metric.status === "unavailable" ? metric.reason : formula}
       </div>
     </div>
@@ -89,11 +89,11 @@ export default function EvaluationDashboard({
       style={{
         borderStyle: "solid",
         borderWidth: 1,
-        borderColor: "#334155",
-        borderRadius: 10,
+        borderColor: "var(--border-subtle, #341416)",
+        borderRadius: 18,
         padding: 16,
-        background: "#0f172a",
-        color: "#e2e8f0",
+        background: "var(--bg-card, #170a0b)",
+        color: "var(--fg-main, #f5e9e6)",
         display: "flex",
         flexDirection: "column",
         gap: 14,
@@ -110,7 +110,7 @@ export default function EvaluationDashboard({
       >
         <div>
           <h3 style={{ margin: 0, fontSize: 16 }}>Evaluation Dashboard (Offline Adjudication)</h3>
-          <p style={{ margin: "4px 0 0", fontSize: 12, color: "#94a3b8" }}>
+          <p style={{ margin: "4px 0 0", fontSize: 12, color: "var(--fg-muted, #bfa3a1)" }}>
             Independent benchmark metrics — separate from live run execution. Sources:{" "}
             <code>{dataset.label_sources.join(", ")}</code>
             {dataset.synthetic ? " · Synthetic fixture" : ""}
@@ -120,7 +120,7 @@ export default function EvaluationDashboard({
 
         {datasets && datasets.length > 0 && onSelectDataset && (
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <label htmlFor="eval-dataset-select" style={{ fontSize: 12, color: "#94a3b8" }}>
+            <label htmlFor="eval-dataset-select" style={{ fontSize: 12, color: "var(--fg-muted, #bfa3a1)" }}>
               Dataset
             </label>
             <select
@@ -129,12 +129,12 @@ export default function EvaluationDashboard({
               value={dataset.id}
               onChange={(e) => onSelectDataset(e.target.value)}
               style={{
-                background: "#020617",
-                color: "#e2e8f0",
+                background: "var(--bg-input, #0f0708)",
+                color: "var(--fg-main, #f5e9e6)",
                 borderStyle: "solid",
                 borderWidth: 1,
-                borderColor: "#334155",
-                borderRadius: 6,
+                borderColor: "var(--border-subtle, #341416)",
+                borderRadius: 12,
                 padding: "5px 8px",
                 fontSize: 12,
               }}
@@ -159,7 +159,7 @@ export default function EvaluationDashboard({
           borderWidth: 1,
           borderColor: banner.borderColor,
           color: banner.color,
-          borderRadius: 8,
+          borderRadius: 12,
           padding: "10px 12px",
           display: "flex",
           flexDirection: "column",
@@ -171,7 +171,7 @@ export default function EvaluationDashboard({
       </div>
 
       <div>
-        <h4 style={{ margin: "0 0 8px", fontSize: 13, color: "#cbd5e1" }}>Confusion Matrix</h4>
+        <h4 style={{ margin: "0 0 8px", fontSize: 13, color: "var(--fg-muted, #bfa3a1)" }}>Confusion Matrix</h4>
         <div
           style={{
             display: "grid",
@@ -181,60 +181,60 @@ export default function EvaluationDashboard({
         >
           <div
             style={{
-              background: "#020617",
+              background: "var(--bg-input, #0f0708)",
               borderStyle: "solid",
               borderWidth: 1,
-              borderColor: "#334155",
-              borderRadius: 8,
+              borderColor: "var(--border-subtle, #341416)",
+              borderRadius: 12,
               padding: 10,
             }}
           >
-            <div style={{ fontSize: 11, color: "#94a3b8" }}>True Positives (TP)</div>
+            <div style={{ fontSize: 11, color: "var(--fg-muted, #bfa3a1)" }}>True Positives (TP)</div>
             <div data-testid="eval-tp" style={{ fontSize: 18, fontWeight: 700 }}>
               {metrics.tp}
             </div>
           </div>
           <div
             style={{
-              background: "#020617",
+              background: "var(--bg-input, #0f0708)",
               borderStyle: "solid",
               borderWidth: 1,
-              borderColor: "#334155",
-              borderRadius: 8,
+              borderColor: "var(--border-subtle, #341416)",
+              borderRadius: 12,
               padding: 10,
             }}
           >
-            <div style={{ fontSize: 11, color: "#94a3b8" }}>False Positives (FP)</div>
+            <div style={{ fontSize: 11, color: "var(--fg-muted, #bfa3a1)" }}>False Positives (FP)</div>
             <div data-testid="eval-fp" style={{ fontSize: 18, fontWeight: 700 }}>
               {metrics.fp}
             </div>
           </div>
           <div
             style={{
-              background: "#020617",
+              background: "var(--bg-input, #0f0708)",
               borderStyle: "solid",
               borderWidth: 1,
-              borderColor: "#334155",
-              borderRadius: 8,
+              borderColor: "var(--border-subtle, #341416)",
+              borderRadius: 12,
               padding: 10,
             }}
           >
-            <div style={{ fontSize: 11, color: "#94a3b8" }}>True Negatives (TN)</div>
+            <div style={{ fontSize: 11, color: "var(--fg-muted, #bfa3a1)" }}>True Negatives (TN)</div>
             <div data-testid="eval-tn" style={{ fontSize: 18, fontWeight: 700 }}>
               {metrics.tn}
             </div>
           </div>
           <div
             style={{
-              background: "#020617",
+              background: "var(--bg-input, #0f0708)",
               borderStyle: "solid",
               borderWidth: 1,
-              borderColor: "#334155",
-              borderRadius: 8,
+              borderColor: "var(--border-subtle, #341416)",
+              borderRadius: 12,
               padding: 10,
             }}
           >
-            <div style={{ fontSize: 11, color: "#94a3b8" }}>False Negatives (FN)</div>
+            <div style={{ fontSize: 11, color: "var(--fg-muted, #bfa3a1)" }}>False Negatives (FN)</div>
             <div data-testid="eval-fn" style={{ fontSize: 18, fontWeight: 700 }}>
               {metrics.fn}
             </div>
@@ -243,7 +243,7 @@ export default function EvaluationDashboard({
       </div>
 
       <div>
-        <h4 style={{ margin: "0 0 8px", fontSize: 13, color: "#cbd5e1" }}>
+        <h4 style={{ margin: "0 0 8px", fontSize: 13, color: "var(--fg-muted, #bfa3a1)" }}>
           Detection &amp; Remediation Metrics
         </h4>
         <div

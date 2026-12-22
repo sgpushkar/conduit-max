@@ -126,11 +126,11 @@ export default function TargetSelector({
     <section
       aria-label="Run Target Selection"
       style={{
-        border: "1px solid #334155",
-        borderRadius: 10,
+        border: "1px solid var(--border-subtle, #341416)",
+        borderRadius: 18,
         padding: 16,
-        background: "#0f172a",
-        color: "#e2e8f0",
+        background: "var(--bg-card, #170a0b)",
+        color: "var(--fg-main, #f5e9e6)",
         display: "flex",
         flexDirection: "column",
         gap: 12,
@@ -139,7 +139,7 @@ export default function TargetSelector({
       <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
         <div>
           <h3 style={{ margin: 0, fontSize: 16 }}>Target Selection (Defaults to Code-Only)</h3>
-          <p style={{ margin: "4px 0 0", fontSize: 12, color: "#94a3b8" }}>
+          <p style={{ margin: "4px 0 0", fontSize: 12, color: "var(--fg-muted, #bfa3a1)" }}>
             Repo: <code>{repoUrl}</code> · Ref: <code>{refName || "default"}</code> · Mode:{" "}
             <strong>{payload.target_id ? "code + read_only infra" : "code-only (C1)"}</strong>
           </p>
@@ -149,11 +149,11 @@ export default function TargetSelector({
             type="button"
             onClick={onOpenManager}
             style={{
-              padding: "6px 12px",
-              borderRadius: 6,
-              border: "1px solid #475569",
-              background: "#1e293b",
-              color: "#f8fafc",
+              padding: "6px 14px",
+              borderRadius: 999,
+              border: "1px solid var(--border-subtle, #341416)",
+              background: "var(--bg-card-hover, #1e0c0d)",
+              color: "var(--fg-main, #f5e9e6)",
               cursor: "pointer",
               fontSize: 12,
             }}
@@ -167,7 +167,7 @@ export default function TargetSelector({
         <div
           role="status"
           data-testid="target-blocked-banner"
-          style={{ padding: 10, borderRadius: 6, background: "#451a03", color: "#fde68a", fontSize: 12 }}
+          style={{ padding: 10, borderRadius: 12, background: "var(--amber-soft, rgba(245, 192, 74, 0.10))", border: "1px solid var(--amber-border, rgba(245, 192, 74, 0.30))", color: "var(--amber, #f5c04a)", fontSize: 12 }}
         >
           {isGuest ? "Guest" : "Demo"} sessions cannot enroll or select deployment targets. Runs are limited to code-only.
         </div>
@@ -177,14 +177,14 @@ export default function TargetSelector({
         <div
           role="alert"
           data-testid="target-revoked-banner"
-          style={{ padding: 10, borderRadius: 6, background: "#7f1d1d", color: "#fee2e2", fontSize: 12 }}
+          style={{ padding: 10, borderRadius: 12, background: "var(--crimson-soft, rgba(255, 107, 74, 0.10))", border: "1px solid var(--crimson-border, rgba(255, 107, 74, 0.30))", color: "var(--crimson, #ff6b4a)", fontSize: 12 }}
         >
           Previously selected target is no longer active. Selection was cleared to code-only.
         </div>
       )}
 
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-        <label htmlFor="target-selector-select" style={{ fontSize: 12, color: "#cbd5e1" }}>
+        <label htmlFor="target-selector-select" style={{ fontSize: 12, color: "var(--fg-muted, #bfa3a1)" }}>
           Authorized Deployment Target (read_only only)
         </label>
         <select
@@ -194,11 +194,11 @@ export default function TargetSelector({
           disabled={blockedUser}
           onChange={(e) => onSelectTarget(e.target.value || null)}
           style={{
-            padding: "8px 10px",
-            borderRadius: 6,
-            border: "1px solid #475569",
-            background: blockedUser ? "#1e293b" : "#020617",
-            color: blockedUser ? "#64748b" : "#f8fafc",
+            padding: "8px 12px",
+            borderRadius: 12,
+            border: "1px solid var(--border-subtle, #341416)",
+            background: blockedUser ? "var(--bg-card-hover, #1e0c0d)" : "var(--bg-input, #0f0708)",
+            color: blockedUser ? "var(--fg-dim, #957775)" : "var(--fg-main, #f5e9e6)",
             fontSize: 13,
           }}
         >
@@ -211,11 +211,13 @@ export default function TargetSelector({
         </select>
       </div>
 
-      <div style={{ fontSize: 12, background: "#020617", padding: 10, borderRadius: 6, border: "1px solid #1e293b" }}>
-        <span style={{ color: "#94a3b8" }}>Effective launch payload preview:</span>
+      <div style={{ fontSize: 12, background: "var(--bg-input, #0f0708)", padding: 10, borderRadius: 12, border: "1px solid var(--border-subtle, #341416)" }}>
+        <details>
+        <summary style={{ color: "var(--fg-muted, #bfa3a1)", cursor: "pointer" }}>Request preview</summary>
         <pre data-testid="launch-payload-preview" style={{ margin: "6px 0 0", whiteSpace: "pre-wrap" }}>
           {JSON.stringify(payload, null, 2)}
         </pre>
+        </details>
       </div>
 
       {onLaunch && (
@@ -224,11 +226,11 @@ export default function TargetSelector({
             type="button"
             onClick={() => onLaunch(payload)}
             style={{
-              padding: "8px 14px",
-              borderRadius: 6,
+              padding: "8px 16px",
+              borderRadius: 999,
               border: "none",
-              background: "#2563eb",
-              color: "#f8fafc",
+              background: "var(--button, #963238)",
+              color: "var(--on-button, #fff4f1)",
               cursor: "pointer",
               fontWeight: 600,
               fontSize: 13,

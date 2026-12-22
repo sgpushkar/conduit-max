@@ -54,25 +54,25 @@ const OUTCOME_ORDER: readonly FindingOutcome["status"][] = [
 
 function severityBadgeStyle(severity: string): React.CSSProperties {
   if (severity === "critical" || severity === "high") {
-    return { backgroundColor: "#450a0a", color: "#fca5a5", borderColor: "#991b1b" };
+    return { backgroundColor: "var(--crimson-soft, rgba(255, 107, 74, 0.10))", color: "var(--crimson, #ff6b4a)", borderColor: "var(--crimson-border, rgba(255, 107, 74, 0.30))" };
   }
   if (severity === "medium") {
-    return { backgroundColor: "#451a03", color: "#fcd34d", borderColor: "#92400e" };
+    return { backgroundColor: "var(--amber-soft, rgba(245, 192, 74, 0.10))", color: "var(--amber, #f5c04a)", borderColor: "var(--amber-border, rgba(245, 192, 74, 0.30))" };
   }
-  return { backgroundColor: "#1e293b", color: "#cbd5e1", borderColor: "#475569" };
+  return { backgroundColor: "var(--bg-card-hover, #1e0c0d)", color: "var(--fg-muted, #bfa3a1)", borderColor: "var(--border-subtle, #341416)" };
 }
 
 function statusBadgeStyle(status: string): React.CSSProperties {
   if (status === "fixed_verified" || status === "passed" || status === "approved") {
-    return { backgroundColor: "#052e16", color: "#86efac", borderColor: "#166534" };
+    return { backgroundColor: "var(--emerald-soft, rgba(74, 222, 155, 0.10))", color: "var(--emerald, #4ade9b)", borderColor: "var(--emerald-border, rgba(74, 222, 155, 0.30))" };
   }
   if (status === "unresolved" || status === "not_performed" || status === "unavailable" || status === "failed") {
-    return { backgroundColor: "#450a0a", color: "#fca5a5", borderColor: "#991b1b" };
+    return { backgroundColor: "var(--crimson-soft, rgba(255, 107, 74, 0.10))", color: "var(--crimson, #ff6b4a)", borderColor: "var(--crimson-border, rgba(255, 107, 74, 0.30))" };
   }
   if (status === "incomplete" || status === "partial" || status === "inconclusive") {
-    return { backgroundColor: "#451a03", color: "#fcd34d", borderColor: "#92400e" };
+    return { backgroundColor: "var(--amber-soft, rgba(245, 192, 74, 0.10))", color: "var(--amber, #f5c04a)", borderColor: "var(--amber-border, rgba(245, 192, 74, 0.30))" };
   }
-  return { backgroundColor: "#1e293b", color: "#cbd5e1", borderColor: "#475569" };
+  return { backgroundColor: "var(--bg-card-hover, #1e0c0d)", color: "var(--fg-muted, #bfa3a1)", borderColor: "var(--border-subtle, #341416)" };
 }
 
 function badgeBase(): React.CSSProperties {
@@ -84,17 +84,17 @@ function badgeBase(): React.CSSProperties {
     borderRadius: "9999px",
     borderWidth: "1px",
     borderStyle: "solid",
-    borderColor: "#334155",
+    borderColor: "var(--border-subtle, #341416)",
   };
 }
 
 function cardStyle(): React.CSSProperties {
   return {
-    backgroundColor: "#020617",
+    backgroundColor: "var(--bg-input, #0f0708)",
     borderWidth: "1px",
     borderStyle: "solid",
-    borderColor: "#334155",
-    borderRadius: "8px",
+    borderColor: "var(--border-subtle, #341416)",
+    borderRadius: "12px",
     padding: "12px",
   };
 }
@@ -173,14 +173,14 @@ export default function ReportsDrawer({
       id="reports-drawer"
       aria-label="Reports and exports"
       style={{
-        backgroundColor: "#0f172a",
-        color: "#e2e8f0",
+        backgroundColor: "var(--bg-card, #170a0b)",
+        color: "var(--fg-main, #f5e9e6)",
         borderWidth: "1px",
         borderStyle: "solid",
-        borderColor: "#334155",
-        borderRadius: "10px",
+        borderColor: "var(--border-subtle, #341416)",
+        borderRadius: "18px",
         padding: "16px",
-        fontFamily: "system-ui, -apple-system, sans-serif",
+        fontFamily: "var(--font-sans, 'Urbanist', system-ui, sans-serif)",
       }}
     >
       <header
@@ -194,10 +194,10 @@ export default function ReportsDrawer({
         }}
       >
         <div>
-          <h2 style={{ margin: 0, fontSize: "18px", fontWeight: 700, color: "#f8fafc" }}>
+          <h2 style={{ margin: 0, fontSize: "18px", fontWeight: 700, color: "var(--fg-main, #f5e9e6)" }}>
             Reports &amp; Exports
           </h2>
-          <p style={{ margin: "4px 0 0", fontSize: "12px", color: "#94a3b8" }}>
+          <p style={{ margin: "4px 0 0", fontSize: "12px", color: "var(--fg-muted, #bfa3a1)" }}>
             Run <strong>{bundle.run_id}</strong> &middot; Repo <strong>{bundle.scope.repo_id}</strong>
             {bundle.scope.target_id ? ` · Target ${bundle.scope.target_id}` : ""} &middot; Schema{" "}
             <strong>{bundle.schema_version}</strong>
@@ -211,13 +211,13 @@ export default function ReportsDrawer({
             type="button"
             onClick={() => handleExport("json")}
             style={{
-              backgroundColor: "#1e293b",
-              color: "#e2e8f0",
+              backgroundColor: "var(--bg-card-hover, #1e0c0d)",
+              color: "var(--fg-main, #f5e9e6)",
               borderWidth: "1px",
               borderStyle: "solid",
-              borderColor: "#475569",
-              borderRadius: "6px",
-              padding: "6px 12px",
+              borderColor: "var(--border-subtle, #341416)",
+              borderRadius: "999px",
+              padding: "6px 14px",
               fontSize: "12px",
               fontWeight: 600,
               cursor: "pointer",
@@ -231,13 +231,13 @@ export default function ReportsDrawer({
             type="button"
             onClick={() => handleExport("markdown")}
             style={{
-              backgroundColor: "#1d4ed8",
-              color: "#f8fafc",
+              backgroundColor: "var(--button, #963238)",
+              color: "var(--on-button, #fff4f1)",
               borderWidth: "1px",
               borderStyle: "solid",
-              borderColor: "#3b82f6",
-              borderRadius: "6px",
-              padding: "6px 12px",
+              borderColor: "var(--accent-border, #712428)",
+              borderRadius: "999px",
+              padding: "6px 14px",
               fontSize: "12px",
               fontWeight: 600,
               cursor: "pointer",
@@ -254,12 +254,12 @@ export default function ReportsDrawer({
               onClick={onClose}
               style={{
                 backgroundColor: "transparent",
-                color: "#94a3b8",
+                color: "var(--fg-muted, #bfa3a1)",
                 borderWidth: "1px",
                 borderStyle: "solid",
-                borderColor: "#334155",
-                borderRadius: "6px",
-                padding: "6px 10px",
+                borderColor: "var(--border-subtle, #341416)",
+                borderRadius: "999px",
+                padding: "6px 12px",
                 fontSize: "12px",
                 cursor: "pointer",
               }}
@@ -275,12 +275,12 @@ export default function ReportsDrawer({
           id="export-denial-alert"
           role="alert"
           style={{
-            backgroundColor: "#450a0a",
-            color: "#fecaca",
+            backgroundColor: "var(--crimson-soft, rgba(255, 107, 74, 0.10))",
+            color: "var(--crimson, #ff6b4a)",
             borderWidth: "1px",
             borderStyle: "solid",
-            borderColor: "#b91c1c",
-            borderRadius: "8px",
+            borderColor: "var(--crimson-border, rgba(255, 107, 74, 0.30))",
+            borderRadius: "12px",
             padding: "10px 12px",
             fontSize: "13px",
             marginBottom: "14px",
@@ -295,12 +295,12 @@ export default function ReportsDrawer({
           id="export-success-status"
           role="status"
           style={{
-            backgroundColor: "#052e16",
-            color: "#bbf7d0",
+            backgroundColor: "var(--emerald-soft, rgba(74, 222, 155, 0.10))",
+            color: "var(--emerald, #4ade9b)",
             borderWidth: "1px",
             borderStyle: "solid",
-            borderColor: "#15803d",
-            borderRadius: "8px",
+            borderColor: "var(--emerald-border, rgba(74, 222, 155, 0.30))",
+            borderRadius: "12px",
             padding: "10px 12px",
             fontSize: "13px",
             marginBottom: "14px",
@@ -321,38 +321,38 @@ export default function ReportsDrawer({
         }}
       >
         <div style={cardStyle()}>
-          <div style={{ fontSize: "11px", color: "#94a3b8" }}>Total Findings</div>
+          <div style={{ fontSize: "11px", color: "var(--fg-muted, #bfa3a1)" }}>Total Findings</div>
           <div data-testid="count-total-findings" style={{ fontSize: "20px", fontWeight: 700 }}>
             {counts.total_findings}
           </div>
         </div>
         <div style={cardStyle()}>
-          <div style={{ fontSize: "11px", color: "#94a3b8" }}>Unresolved Outcomes</div>
-          <div data-testid="count-outcome-unresolved" style={{ fontSize: "20px", fontWeight: 700, color: "#fca5a5" }}>
+          <div style={{ fontSize: "11px", color: "var(--fg-muted, #bfa3a1)" }}>Unresolved Outcomes</div>
+          <div data-testid="count-outcome-unresolved" style={{ fontSize: "20px", fontWeight: 700, color: "var(--crimson, #ff6b4a)" }}>
             {counts.counts_by_outcome.unresolved}
           </div>
         </div>
         <div style={cardStyle()}>
-          <div style={{ fontSize: "11px", color: "#94a3b8" }}>Req. Checks Passed</div>
-          <div data-testid="count-req-checks-passed" style={{ fontSize: "20px", fontWeight: 700, color: "#86efac" }}>
+          <div style={{ fontSize: "11px", color: "var(--fg-muted, #bfa3a1)" }}>Req. Checks Passed</div>
+          <div data-testid="count-req-checks-passed" style={{ fontSize: "20px", fontWeight: 700, color: "var(--emerald, #4ade9b)" }}>
             {counts.required_checks_passed}
           </div>
         </div>
         <div style={cardStyle()}>
-          <div style={{ fontSize: "11px", color: "#94a3b8" }}>Req. Checks Missing</div>
-          <div data-testid="count-req-checks-missing" style={{ fontSize: "20px", fontWeight: 700, color: "#fcd34d" }}>
+          <div style={{ fontSize: "11px", color: "var(--fg-muted, #bfa3a1)" }}>Req. Checks Missing</div>
+          <div data-testid="count-req-checks-missing" style={{ fontSize: "20px", fontWeight: 700, color: "var(--amber, #f5c04a)" }}>
             {counts.required_checks_missing}
           </div>
         </div>
         <div style={cardStyle()}>
-          <div style={{ fontSize: "11px", color: "#94a3b8" }}>Coverage Gaps</div>
+          <div style={{ fontSize: "11px", color: "var(--fg-muted, #bfa3a1)" }}>Coverage Gaps</div>
           <div data-testid="count-coverage-gaps" style={{ fontSize: "20px", fontWeight: 700 }}>
             {counts.coverage_gaps_count}
           </div>
         </div>
         <div style={cardStyle()}>
-          <div style={{ fontSize: "11px", color: "#94a3b8" }}>Evidence Warnings</div>
-          <div data-testid="count-evidence-warnings" style={{ fontSize: "20px", fontWeight: 700, color: "#fcd34d" }}>
+          <div style={{ fontSize: "11px", color: "var(--fg-muted, #bfa3a1)" }}>Evidence Warnings</div>
+          <div data-testid="count-evidence-warnings" style={{ fontSize: "20px", fontWeight: 700, color: "var(--amber, #f5c04a)" }}>
             {counts.missing_evidence_warnings_count}
           </div>
         </div>
@@ -368,7 +368,7 @@ export default function ReportsDrawer({
           flexWrap: "wrap",
           borderBottomWidth: "1px",
           borderBottomStyle: "solid",
-          borderBottomColor: "#334155",
+          borderBottomColor: "var(--border-subtle, #341416)",
           paddingBottom: "8px",
           marginBottom: "14px",
         }}
@@ -385,13 +385,13 @@ export default function ReportsDrawer({
               aria-controls={`report-panel-${tab.id}`}
               onClick={() => setActiveTab(tab.id)}
               style={{
-                backgroundColor: selected ? "#1e293b" : "transparent",
-                color: selected ? "#f8fafc" : "#94a3b8",
+                backgroundColor: selected ? "var(--bg-card-active, #2d1012)" : "transparent",
+                color: selected ? "var(--accent, #e8b4a0)" : "var(--fg-muted, #bfa3a1)",
                 borderWidth: "1px",
                 borderStyle: "solid",
-                borderColor: selected ? "#64748b" : "#334155",
-                borderRadius: "6px",
-                padding: "6px 10px",
+                borderColor: selected ? "var(--accent-border, #712428)" : "var(--border-subtle, #341416)",
+                borderRadius: "999px",
+                padding: "6px 12px",
                 fontSize: "12px",
                 fontWeight: selected ? 600 : 500,
                 cursor: "pointer",
@@ -457,21 +457,21 @@ export default function ReportsDrawer({
           <div
             aria-label="Missing evidence warnings"
             style={{
-              backgroundColor: "#291802",
+              backgroundColor: "var(--amber-soft, rgba(245, 192, 74, 0.10))",
               borderWidth: "1px",
               borderStyle: "solid",
-              borderColor: "#92400e",
-              borderRadius: "8px",
+              borderColor: "var(--amber-border, rgba(245, 192, 74, 0.30))",
+              borderRadius: "12px",
               padding: "12px",
             }}
           >
-            <h3 style={{ margin: "0 0 6px", fontSize: "14px", color: "#fde68a" }}>
+            <h3 style={{ margin: "0 0 6px", fontSize: "14px", color: "var(--amber, #f5c04a)" }}>
               Missing Evidence Warnings ({counts.missing_evidence_warnings_count})
             </h3>
             {exec.missing_evidence_warnings.length === 0 ? (
-              <p style={{ margin: 0, fontSize: "13px", color: "#cbd5e1" }}>None.</p>
+              <p style={{ margin: 0, fontSize: "13px", color: "var(--fg-muted, #bfa3a1)" }}>None.</p>
             ) : (
-              <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "13px", color: "#fef3c7" }}>
+              <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "13px", color: "var(--amber, #f5c04a)" }}>
                 {exec.missing_evidence_warnings.map((w, idx) => (
                   <li key={idx} style={{ marginBottom: "4px" }}>
                     {w}
@@ -482,13 +482,13 @@ export default function ReportsDrawer({
           </div>
 
           <div style={cardStyle()} aria-label="Coverage gaps">
-            <h3 style={{ margin: "0 0 6px", fontSize: "14px", color: "#e2e8f0" }}>
+            <h3 style={{ margin: "0 0 6px", fontSize: "14px", color: "var(--fg-main, #f5e9e6)" }}>
               Coverage Gaps ({counts.coverage_gaps_count})
             </h3>
             {exec.coverage_gaps.length === 0 ? (
-              <p style={{ margin: 0, fontSize: "13px", color: "#94a3b8" }}>None.</p>
+              <p style={{ margin: 0, fontSize: "13px", color: "var(--fg-muted, #bfa3a1)" }}>None.</p>
             ) : (
-              <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "13px", color: "#cbd5e1" }}>
+              <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "13px", color: "var(--fg-muted, #bfa3a1)" }}>
                 {exec.coverage_gaps.map((g, idx) => (
                   <li key={idx} style={{ marginBottom: "4px" }}>
                     {g}
@@ -507,7 +507,7 @@ export default function ReportsDrawer({
           aria-labelledby="report-tab-repository_security"
           style={{ display: "flex", flexDirection: "column", gap: "10px" }}
         >
-          <p style={{ margin: 0, fontSize: "12px", color: "#94a3b8" }}>
+          <p style={{ margin: 0, fontSize: "12px", color: "var(--fg-muted, #bfa3a1)" }}>
             Repo {repo.repo_id} &middot; Base SHA {repo.base_sha} &middot; Findings: {repo.findings.length}
           </p>
           {repo.findings.map((f) => (
@@ -521,8 +521,8 @@ export default function ReportsDrawer({
                   <span style={{ ...badgeBase(), ...statusBadgeStyle(f.status) }}>{f.status}</span>
                 </div>
               </div>
-              <p style={{ margin: "6px 0", fontSize: "12px", color: "#cbd5e1" }}>{f.description}</p>
-              <p style={{ margin: 0, fontSize: "11px", color: "#94a3b8" }}>
+              <p style={{ margin: "6px 0", fontSize: "12px", color: "var(--fg-muted, #bfa3a1)" }}>{f.description}</p>
+              <p style={{ margin: 0, fontSize: "11px", color: "var(--fg-dim, #957775)" }}>
                 {f.affected_resource.locator}
                 {f.affected_resource.line ? `:${f.affected_resource.line}` : ""} &middot; Rule: {f.rule}
               </p>
@@ -530,7 +530,7 @@ export default function ReportsDrawer({
           ))}
           <div style={cardStyle()}>
             <h3 style={{ margin: "0 0 6px", fontSize: "13px" }}>Coverage</h3>
-            <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "12px", color: "#cbd5e1" }}>
+            <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "12px", color: "var(--fg-muted, #bfa3a1)" }}>
               {repo.coverage.map((c, idx) => (
                 <li key={idx}>
                   {c.domain} ({c.tool}): <strong>{c.status}</strong>
@@ -545,7 +545,7 @@ export default function ReportsDrawer({
           {repo.limitations.length > 0 && (
             <div style={cardStyle()}>
               <h3 style={{ margin: "0 0 6px", fontSize: "13px" }}>Limitations</h3>
-              <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "12px", color: "#cbd5e1" }}>
+              <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "12px", color: "var(--fg-muted, #bfa3a1)" }}>
                 {repo.limitations.map((l, idx) => (
                   <li key={idx}>{l}</li>
                 ))}
@@ -562,7 +562,7 @@ export default function ReportsDrawer({
           aria-labelledby="report-tab-infrastructure_security"
           style={{ display: "flex", flexDirection: "column", gap: "10px" }}
         >
-          <p style={{ margin: 0, fontSize: "12px", color: "#94a3b8" }}>
+          <p style={{ margin: 0, fontSize: "12px", color: "var(--fg-muted, #bfa3a1)" }}>
             Target {infra.target_id ?? "none"} &middot; Findings: {infra.findings.length}
           </p>
           {infra.findings.map((f) => (
@@ -576,15 +576,15 @@ export default function ReportsDrawer({
                   <span style={{ ...badgeBase(), ...statusBadgeStyle(f.status) }}>{f.status}</span>
                 </div>
               </div>
-              <p style={{ margin: "6px 0", fontSize: "12px", color: "#cbd5e1" }}>{f.description}</p>
-              <p style={{ margin: 0, fontSize: "11px", color: "#94a3b8" }}>
+              <p style={{ margin: "6px 0", fontSize: "12px", color: "var(--fg-muted, #bfa3a1)" }}>{f.description}</p>
+              <p style={{ margin: 0, fontSize: "11px", color: "var(--fg-dim, #957775)" }}>
                 Resource: {f.affected_resource.locator}
               </p>
             </div>
           ))}
           <div style={cardStyle()}>
             <h3 style={{ margin: "0 0 6px", fontSize: "13px" }}>Coverage</h3>
-            <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "12px", color: "#cbd5e1" }}>
+            <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "12px", color: "var(--fg-muted, #bfa3a1)" }}>
               {infra.coverage.map((c, idx) => (
                 <li key={idx}>
                   {c.domain} ({c.tool}): <strong>{c.status}</strong>
@@ -596,7 +596,7 @@ export default function ReportsDrawer({
           {infra.observations.length > 0 && (
             <div style={cardStyle()}>
               <h3 style={{ margin: "0 0 6px", fontSize: "13px" }}>Observations</h3>
-              <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "12px", color: "#cbd5e1" }}>
+              <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "12px", color: "var(--fg-muted, #bfa3a1)" }}>
                 {infra.observations.map((o) => (
                   <li key={o.id}>
                     <strong>{o.id}</strong> ({o.domain}): {o.summary}
@@ -619,7 +619,7 @@ export default function ReportsDrawer({
             <h3 style={{ margin: "0 0 6px", fontSize: "13px" }}>
               Proposals ({remediation.proposals.length})
             </h3>
-            <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "12px", color: "#cbd5e1" }}>
+            <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "12px", color: "var(--fg-muted, #bfa3a1)" }}>
               {remediation.proposals.map((p) => (
                 <li key={p.id} style={{ marginBottom: "6px" }}>
                   <strong>{p.id}</strong>{" "}
@@ -629,9 +629,9 @@ export default function ReportsDrawer({
                       style={{
                         ...badgeBase(),
                         marginLeft: "6px",
-                        backgroundColor: "#1e293b",
-                        color: "#fcd34d",
-                        borderColor: "#92400e",
+                        backgroundColor: "var(--amber-soft, rgba(245, 192, 74, 0.10))",
+                        color: "var(--amber, #f5c04a)",
+                        borderColor: "var(--amber-border, rgba(245, 192, 74, 0.30))",
                       }}
                     >
                       inert manual proposal
@@ -647,7 +647,7 @@ export default function ReportsDrawer({
             <h3 style={{ margin: "0 0 6px", fontSize: "13px" }}>
               Reviews ({remediation.reviews.length})
             </h3>
-            <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "12px", color: "#cbd5e1" }}>
+            <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "12px", color: "var(--fg-muted, #bfa3a1)" }}>
               {remediation.reviews.map((r, idx) => (
                 <li key={idx} style={{ marginBottom: "4px" }}>
                   digest <strong>{r.artifact_digest}</strong>:{" "}
@@ -663,7 +663,7 @@ export default function ReportsDrawer({
               Verification Checks (Required passed: {remediation.required_checks_passed}, missing:{" "}
               {remediation.required_checks_missing})
             </h3>
-            <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "12px", color: "#cbd5e1" }}>
+            <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "12px", color: "var(--fg-muted, #bfa3a1)" }}>
               {remediation.checks.map((c) => (
                 <li key={c.id} style={{ marginBottom: "4px" }}>
                   <strong>{c.id}</strong> (digest: {c.artifact_digest},{" "}
@@ -677,7 +677,7 @@ export default function ReportsDrawer({
 
           <div style={cardStyle()}>
             <h3 style={{ margin: "0 0 6px", fontSize: "13px" }}>Outcomes</h3>
-            <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "12px", color: "#cbd5e1" }}>
+            <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "12px", color: "var(--fg-muted, #bfa3a1)" }}>
               {remediation.outcomes.map((o) => (
                 <li key={o.finding_id} style={{ marginBottom: "4px" }}>
                   <strong>{o.finding_id}</strong>:{" "}
@@ -700,7 +700,7 @@ export default function ReportsDrawer({
           <h3 style={{ margin: "0 0 8px", fontSize: "13px" }}>
             Execution History Appendix ({history.events.length} events)
           </h3>
-          <ol style={{ margin: 0, paddingLeft: "20px", fontSize: "12px", color: "#cbd5e1" }}>
+          <ol style={{ margin: 0, paddingLeft: "20px", fontSize: "12px", color: "var(--fg-muted, #bfa3a1)" }}>
             {history.events.map((ev) => (
               <li key={`${ev.seq}-${ev.at}`} style={{ marginBottom: "6px" }}>
                 <strong>#{ev.seq}</strong> [{ev.at}] ({ev.type} &middot; {ev.state}

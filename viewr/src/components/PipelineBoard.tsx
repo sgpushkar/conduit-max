@@ -83,14 +83,14 @@ export default function PipelineBoard({ run, liveMode = "idle", onRunUpdate }: P
             {formatRepoName(run.repo_url)}
           </span>
           {run.base_sha && (
-            <span style={{ fontFamily: "var(--font-mono)", fontSize: "11px", color: "var(--fg-dim)", background: "rgba(255,255,255,0.04)", padding: "1px 6px", borderRadius: 4 }}>
+            <span style={{ fontFamily: "var(--font-mono)", fontSize: "11px", color: "var(--fg-dim)", background: "var(--accent-soft)", padding: "1px 8px", borderRadius: 999 }}>
               {run.base_sha.slice(0, 7)}
             </span>
           )}
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           {(liveMode === "poll" || (scene && liveMode === "sse")) && isActive && (
-            <span style={{ fontFamily: "var(--font-mono)", fontSize: "10px", color: "var(--emerald)", border: "1px solid var(--emerald-border)", background: "var(--emerald-soft)", padding: "1px 6px", borderRadius: 4 }}>
+            <span style={{ fontFamily: "var(--font-mono)", fontSize: "10px", color: "var(--emerald)", border: "1px solid var(--emerald-border)", background: "var(--emerald-soft)", padding: "2px 8px", borderRadius: 999 }}>
               {liveMode === "sse" ? "LIVE SSE" : "POLLING"}
             </span>
           )}

@@ -127,7 +127,7 @@ export default function RepoExplorerModal({
         </div>
 
         {/* Search & Tabs */}
-        <div style={{ padding: "14px 24px", display: "flex", flexDirection: "column", gap: 12, borderBottom: "1px solid var(--border-subtle)", background: "rgba(255, 255, 255, 0.01)" }}>
+        <div style={{ padding: "14px 24px", display: "flex", flexDirection: "column", gap: 12, borderBottom: "1px solid var(--border-subtle)", background: "var(--bg-subtle)" }}>
           <div className="input-box-wrapper">
             <Search size={15} className="input-icon" />
             <input
@@ -146,7 +146,7 @@ export default function RepoExplorerModal({
               type="button"
               className={`preset-chip ${tab === "all" ? "active" : ""}`}
               onClick={() => setTab("all")}
-              style={tab === "all" ? { background: "rgba(255, 255, 255, 0.1)", color: "#fff", borderColor: "var(--border-hover)" } : {}}
+              style={tab === "all" ? { background: "var(--bg-card-active)", color: "var(--fg-main)", borderColor: "var(--border-hover)" } : {}}
             >
               All Repositories ({counts.all})
             </button>
@@ -154,7 +154,7 @@ export default function RepoExplorerModal({
               type="button"
               className={`preset-chip ${tab === "github" ? "active" : ""}`}
               onClick={() => setTab("github")}
-              style={tab === "github" ? { background: "rgba(255, 255, 255, 0.1)", color: "#fff", borderColor: "var(--border-hover)" } : {}}
+              style={tab === "github" ? { background: "var(--bg-card-active)", color: "var(--fg-main)", borderColor: "var(--border-hover)" } : {}}
             >
               <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
                 <Github size={12} /> GitHub ({counts.github})
@@ -164,7 +164,7 @@ export default function RepoExplorerModal({
               type="button"
               className={`preset-chip ${tab === "workspace" ? "active" : ""}`}
               onClick={() => setTab("workspace")}
-              style={tab === "workspace" ? { background: "rgba(255, 255, 255, 0.1)", color: "#fff", borderColor: "var(--border-hover)" } : {}}
+              style={tab === "workspace" ? { background: "var(--bg-card-active)", color: "var(--fg-main)", borderColor: "var(--border-hover)" } : {}}
             >
               <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
                 <HardDrive size={12} /> Local Workspaces ({counts.workspace})
@@ -174,7 +174,7 @@ export default function RepoExplorerModal({
               type="button"
               className={`preset-chip ${tab === "benchmark" ? "active" : ""}`}
               onClick={() => setTab("benchmark")}
-              style={tab === "benchmark" ? { background: "rgba(255, 255, 255, 0.1)", color: "#fff", borderColor: "var(--border-hover)" } : {}}
+              style={tab === "benchmark" ? { background: "var(--bg-card-active)", color: "var(--fg-main)", borderColor: "var(--border-hover)" } : {}}
             >
               <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
                 <ShieldAlert size={12} /> Benchmarks ({counts.benchmark})
@@ -194,9 +194,9 @@ export default function RepoExplorerModal({
           {tab === "github" && !user?.has_token && (
             <div
               style={{
-                background: "rgba(56, 189, 248, 0.06)",
-                border: "1px solid rgba(56, 189, 248, 0.2)",
-                borderRadius: 8,
+                background: "var(--accent-soft)",
+                border: "1px solid var(--accent-border)",
+                borderRadius: 12,
                 padding: "10px 14px",
                 display: "flex",
                 alignItems: "center",
@@ -254,7 +254,7 @@ export default function RepoExplorerModal({
           )}
 
           {filtered.map((r) => {
-            const langColor = r.language ? (LANGUAGE_COLORS[r.language] || "#94a3b8") : "#94a3b8";
+            const langColor = r.language ? (LANGUAGE_COLORS[r.language] || "var(--fg-dim)") : "var(--fg-dim)";
 
             return (
               <div
@@ -362,7 +362,7 @@ export default function RepoExplorerModal({
         </div>
 
         {/* Footer */}
-        <div style={{ padding: "12px 24px", borderTop: "1px solid var(--border-subtle)", display: "flex", alignItems: "center", justifyContent: "space-between", background: "rgba(255, 255, 255, 0.01)" }}>
+        <div style={{ padding: "12px 24px", borderTop: "1px solid var(--border-subtle)", display: "flex", alignItems: "center", justifyContent: "space-between", background: "var(--bg-subtle)" }}>
           <span style={{ fontSize: "12px", color: "var(--fg-dim)" }}>
             Showing {filtered.length} of {repoList.length} repositories
           </span>

@@ -414,16 +414,15 @@ export default function RemediationWorkspace({ run, onRunUpdate, onReset, onOpen
       {activeTab === "review" && (
         <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           {run.review ? (
-            <div style={{ background: "rgba(255, 255, 255, 0.02)", border: "1px solid var(--border-subtle)", borderRadius: 12, padding: "18px", display: "flex", flexDirection: "column", gap: 12 }}>
+            <div style={{ background: "var(--bg-input)", border: "1px solid var(--border-subtle)", borderRadius: 12, padding: "18px", display: "flex", flexDirection: "column", gap: 12 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <span style={{ fontSize: "13px", color: "var(--fg-dim)" }}>Verdict:</span>
                 <span
                   style={{
                     fontSize: "11px",
                     fontWeight: 700,
-                    textTransform: "uppercase",
-                    padding: "2px 8px",
-                    borderRadius: 5,
+                    padding: "2px 10px",
+                    borderRadius: 999,
                     background: run.review.verdict === "approved" ? "var(--emerald-soft)" : "var(--crimson-soft)",
                     color: run.review.verdict === "approved" ? "var(--emerald)" : "var(--crimson)",
                     border: `1px solid ${run.review.verdict === "approved" ? "var(--emerald-border)" : "var(--crimson-border)"}`,
@@ -470,9 +469,9 @@ export default function RemediationWorkspace({ run, onRunUpdate, onReset, onOpen
             <div
               key={idx}
               style={{
-                background: "#06070a",
+                background: "var(--bg-input)",
                 border: "1px solid var(--border-subtle)",
-                borderRadius: 10,
+                borderRadius: 12,
                 overflow: "hidden",
               }}
             >
@@ -482,7 +481,7 @@ export default function RemediationWorkspace({ run, onRunUpdate, onReset, onOpen
                   alignItems: "center",
                   justifyContent: "space-between",
                   padding: "8px 14px",
-                  background: "rgba(255, 255, 255, 0.02)",
+                  background: "var(--bg-subtle)",
                   borderBottom: "1px solid var(--border-subtle)",
                   fontSize: "12px",
                 }}
@@ -492,14 +491,13 @@ export default function RemediationWorkspace({ run, onRunUpdate, onReset, onOpen
                     style={{
                       fontSize: "10px",
                       fontWeight: 700,
-                      textTransform: "uppercase",
-                      padding: "1px 6px",
-                      borderRadius: 4,
+                      padding: "2px 8px",
+                      borderRadius: 999,
                       background:
                         chk.status === "passed"
                           ? "var(--emerald-soft)"
                           : chk.status === "skipped"
-                            ? "rgba(245, 158, 11, 0.14)"
+                            ? "var(--amber-soft)"
                             : "var(--crimson-soft)",
                       color:
                         chk.status === "passed"
@@ -526,7 +524,7 @@ export default function RemediationWorkspace({ run, onRunUpdate, onReset, onOpen
                   padding: "12px 14px",
                   fontSize: "12px",
                   fontFamily: "var(--font-mono)",
-                  color: "#94a3b8",
+                  color: "var(--fg-muted)",
                   maxHeight: "240px",
                   overflow: "auto",
                   lineHeight: 1.5,

@@ -129,11 +129,11 @@ export default function ApprovalPanel({
     <section
       aria-label="Bound Delivery Approval"
       style={{
-        border: "1px solid #334155",
-        borderRadius: 10,
+        border: "1px solid var(--border-subtle, #341416)",
+        borderRadius: 18,
         padding: 16,
-        background: "#0f172a",
-        color: "#e2e8f0",
+        background: "var(--bg-card, #170a0b)",
+        color: "var(--fg-main, #f5e9e6)",
         display: "flex",
         flexDirection: "column",
         gap: 12,
@@ -142,17 +142,18 @@ export default function ApprovalPanel({
       <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
         <div>
           <h3 style={{ margin: 0, fontSize: 16 }}>Bound Delivery Approval</h3>
-          <p style={{ margin: "4px 0 0", fontSize: 12, color: "#94a3b8" }}>
+          <p style={{ margin: "4px 0 0", fontSize: 12, color: "var(--fg-muted, #bfa3a1)" }}>
             Run <code>{candidate.runId}</code> · Attempt #{candidate.attempt} of #{candidate.currentAttempt}
           </p>
         </div>
         <span
           style={{
             fontSize: 12,
-            padding: "4px 8px",
+            padding: "4px 10px",
             borderRadius: 999,
-            background: eligibility.isCurrentAttempt ? "#1e3a8a" : "#475569",
-            color: "#f8fafc",
+            background: eligibility.isCurrentAttempt ? "var(--accent-soft, rgba(232, 180, 160, 0.10))" : "var(--bg-card-hover, #1e0c0d)",
+            border: `1px solid ${eligibility.isCurrentAttempt ? "var(--accent-border, #712428)" : "var(--border-subtle, #341416)"}`,
+            color: eligibility.isCurrentAttempt ? "var(--accent, #e8b4a0)" : "var(--fg-muted, #bfa3a1)",
           }}
         >
           {eligibility.isCurrentAttempt ? "Current Candidate" : "Past Attempt (Read-Only)"}
@@ -166,34 +167,35 @@ export default function ApprovalPanel({
           gap: "4px 12px",
           margin: 0,
           fontSize: 13,
-          background: "#1e293b",
+          background: "var(--bg-input, #0f0708)",
+          border: "1px solid var(--border-subtle, #341416)",
           padding: 10,
-          borderRadius: 6,
+          borderRadius: 12,
         }}
       >
-        <dt style={{ color: "#94a3b8" }}>Reviewed Base SHA</dt>
+        <dt style={{ color: "var(--fg-muted, #bfa3a1)" }}>Reviewed Base SHA</dt>
         <dd style={{ margin: 0 }}>
           <code data-testid="approval-base-sha">{candidate.baseSha || "missing"}</code>
         </dd>
-        <dt style={{ color: "#94a3b8" }}>Artifact Digest</dt>
+        <dt style={{ color: "var(--fg-muted, #bfa3a1)" }}>Artifact Digest</dt>
         <dd style={{ margin: 0 }}>
           <code data-testid="approval-digest">{candidate.artifactDigest || "missing"}</code>
         </dd>
-        <dt style={{ color: "#94a3b8" }}>Schema Version</dt>
+        <dt style={{ color: "var(--fg-muted, #bfa3a1)" }}>Schema Version</dt>
         <dd style={{ margin: 0 }}>
           <code>{candidate.isLegacy ? "legacy" : candidate.schemaVersion ?? "missing"}</code>
         </dd>
       </dl>
 
       {!eligibility.isCurrentAttempt ? (
-        <div role="status" style={{ padding: 10, borderRadius: 6, background: "#334155", fontSize: 13 }}>
+        <div role="status" style={{ padding: 10, borderRadius: 12, background: "var(--bg-card-hover, #1e0c0d)", border: "1px solid var(--border-subtle, #341416)", fontSize: 13 }}>
           Past attempts are read-only and expose no acceptance action. Select Attempt #
           {candidate.currentAttempt} to review the current candidate.
         </div>
       ) : (
         <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          <fieldset style={{ border: "1px solid #334155", borderRadius: 6, padding: 10 }}>
-            <legend style={{ fontSize: 12, color: "#93c5fd", padding: "0 4px" }}>
+          <fieldset style={{ border: "1px solid var(--border-subtle, #341416)", borderRadius: 12, padding: 10 }}>
+            <legend style={{ fontSize: 12, color: "var(--accent, #e8b4a0)", padding: "0 4px" }}>
               Remote Delivery (Requires Full Verification &amp; Review)
             </legend>
             {(["pr", "branch"] as DeliveryAction[]).map((action) => (
@@ -220,19 +222,19 @@ export default function ApprovalPanel({
                   value={branchName}
                   onChange={(e) => setBranchName(e.target.value)}
                   style={{
-                    padding: "6px 8px",
-                    borderRadius: 4,
-                    border: "1px solid #475569",
-                    background: "#020617",
-                    color: "#f8fafc",
+                    padding: "6px 10px",
+                    borderRadius: 12,
+                    border: "1px solid var(--border-subtle, #341416)",
+                    background: "var(--bg-input, #0f0708)",
+                    color: "var(--fg-main, #f5e9e6)",
                   }}
                 />
               </label>
             )}
           </fieldset>
 
-          <fieldset style={{ border: "1px solid #334155", borderRadius: 6, padding: 10 }}>
-            <legend style={{ fontSize: 12, color: "#cbd5e1", padding: "0 4px" }}>
+          <fieldset style={{ border: "1px solid var(--border-subtle, #341416)", borderRadius: 12, padding: 10 }}>
+            <legend style={{ fontSize: 12, color: "var(--fg-muted, #bfa3a1)", padding: "0 4px" }}>
               Local / No Remote Push (Distinct From Delivery)
             </legend>
             {(["local", "discard"] as DeliveryAction[]).map((action) => (
@@ -255,7 +257,7 @@ export default function ApprovalPanel({
             <div
               role="alert"
               data-testid="approval-block-reasons"
-              style={{ padding: 10, borderRadius: 6, background: "#451a03", color: "#fde68a", fontSize: 12 }}
+              style={{ padding: 10, borderRadius: 12, background: "var(--amber-soft, rgba(245, 192, 74, 0.10))", border: "1px solid var(--amber-border, rgba(245, 192, 74, 0.30))", color: "var(--amber, #f5c04a)", fontSize: 12 }}
             >
               <strong>Actions restricted:</strong> {eligibility.reasons.join(", ")}
             </div>
@@ -269,6 +271,7 @@ export default function ApprovalPanel({
               checked={confirmed}
               onChange={(e) => setConfirmed(e.target.checked)}
               disabled={disabled || submitting || !actionAllowed}
+              style={{ accentColor: "var(--accent, #e8b4a0)" }}
             />
             I manually confirm <strong>{ACTION_LABELS[selectedAction].title}</strong> for base{" "}
             <code>{candidate.baseSha}</code> and digest <code>{candidate.artifactDigest}</code>.
@@ -279,11 +282,11 @@ export default function ApprovalPanel({
               type="submit"
               disabled={disabled || submitting || !actionAllowed || !confirmed}
               style={{
-                padding: "8px 14px",
-                borderRadius: 6,
+                padding: "8px 16px",
+                borderRadius: 999,
                 border: "none",
-                background: actionAllowed && confirmed ? "#2563eb" : "#475569",
-                color: "#f8fafc",
+                background: actionAllowed && confirmed ? "var(--button, #963238)" : "var(--bg-card-active, #2d1012)",
+                color: actionAllowed && confirmed ? "var(--on-button, #fff4f1)" : "var(--fg-dim, #957775)",
                 cursor: actionAllowed && confirmed ? "pointer" : "not-allowed",
                 fontWeight: 600,
               }}
@@ -300,15 +303,27 @@ export default function ApprovalPanel({
           data-testid="approval-status"
           style={{
             padding: 10,
-            borderRadius: 6,
+            borderRadius: 12,
             fontSize: 13,
             background:
               statusMessage.kind === "accepted"
-                ? "#064e3b"
+                ? "var(--emerald-soft, rgba(74, 222, 155, 0.10))"
                 : statusMessage.kind === "conflict"
-                ? "#7c2d12"
-                : "#450a0a",
-            color: "#f8fafc",
+                ? "var(--amber-soft, rgba(245, 192, 74, 0.10))"
+                : "var(--crimson-soft, rgba(255, 107, 74, 0.10))",
+            border: `1px solid ${
+              statusMessage.kind === "accepted"
+                ? "var(--emerald-border, rgba(74, 222, 155, 0.30))"
+                : statusMessage.kind === "conflict"
+                ? "var(--amber-border, rgba(245, 192, 74, 0.30))"
+                : "var(--crimson-border, rgba(255, 107, 74, 0.30))"
+            }`,
+            color:
+              statusMessage.kind === "accepted"
+                ? "var(--emerald, #4ade9b)"
+                : statusMessage.kind === "conflict"
+                ? "var(--amber, #f5c04a)"
+                : "var(--crimson, #ff6b4a)",
           }}
         >
           <strong>

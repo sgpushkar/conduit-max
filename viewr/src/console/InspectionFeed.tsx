@@ -27,7 +27,7 @@ function formatFactValue(value: unknown): string {
 function EvidenceRefList({ refs }: { refs: EvidenceRef[] }) {
   if (refs.length === 0) {
     return (
-      <p style={{ margin: 0, fontSize: 12, color: "#94a3b8" }}>
+      <p style={{ margin: 0, fontSize: 12, color: "var(--fg-muted, #bfa3a1)" }}>
         No linked evidence references recorded.
       </p>
     );
@@ -36,19 +36,19 @@ function EvidenceRefList({ refs }: { refs: EvidenceRef[] }) {
   return (
     <ul style={{ margin: "6px 0 0", paddingLeft: 18, display: "flex", flexDirection: "column", gap: 6 }}>
       {refs.map((ev) => (
-        <li key={ev.id} style={{ fontSize: 12, color: "#cbd5e1" }}>
+        <li key={ev.id} style={{ fontSize: 12, color: "var(--fg-muted, #bfa3a1)" }}>
           <div>
             <strong>{ev.id}</strong> · <code>{ev.source_agent}</code> · <span>{ev.source_type}</span>{" "}
-            · ref <code>{ev.ref_id}</code> · <span style={{ color: "#94a3b8" }}>{ev.captured_at}</span>
+            · ref <code>{ev.ref_id}</code> · <span style={{ color: "var(--fg-dim, #957775)" }}>{ev.captured_at}</span>
           </div>
           <pre
             style={{
               margin: "4px 0",
               padding: "6px 8px",
-              borderRadius: 6,
-              background: "#020617",
-              border: "1px solid #334155",
-              color: "#e2e8f0",
+              borderRadius: 12,
+              background: "var(--bg-input, #0f0708)",
+              border: "1px solid var(--border-subtle, #341416)",
+              color: "var(--fg-main, #f5e9e6)",
               fontSize: 11,
               whiteSpace: "pre-wrap",
               wordBreak: "break-word",
@@ -57,7 +57,7 @@ function EvidenceRefList({ refs }: { refs: EvidenceRef[] }) {
             {ev.excerpt_redacted}
           </pre>
           {ev.limitations.length > 0 && (
-            <div style={{ fontSize: 11, color: "#fbbf24" }}>
+            <div style={{ fontSize: 11, color: "var(--amber, #f5c04a)" }}>
               Limitations: {ev.limitations.join(" | ")}
             </div>
           )}
@@ -77,11 +77,11 @@ export default function InspectionFeed({
     <section
       aria-label="Inspection Feed"
       style={{
-        border: "1px solid #334155",
-        borderRadius: 10,
+        border: "1px solid var(--border-subtle, #341416)",
+        borderRadius: 18,
         padding: 16,
-        background: "#0f172a",
-        color: "#e2e8f0",
+        background: "var(--bg-card, #170a0b)",
+        color: "var(--fg-main, #f5e9e6)",
         display: "flex",
         flexDirection: "column",
         gap: 14,
@@ -98,7 +98,7 @@ export default function InspectionFeed({
       >
         <div>
           <h3 style={{ margin: 0, fontSize: 16 }}>Read-Only Inspection Feed</h3>
-          <p style={{ margin: "4px 0 0", fontSize: 12, color: "#94a3b8" }}>
+          <p style={{ margin: "4px 0 0", fontSize: 12, color: "var(--fg-muted, #bfa3a1)" }}>
             Masked observations, linked evidence references, and inspection limitations. No host actions are executed.
           </p>
         </div>
@@ -107,11 +107,11 @@ export default function InspectionFeed({
             style={{
               fontSize: 11,
               fontWeight: 600,
-              padding: "4px 8px",
+              padding: "4px 10px",
               borderRadius: 999,
-              background: "#1e293b",
-              color: "#e2e8f0",
-              border: "1px solid #334155",
+              background: "var(--bg-card-hover, #1e0c0d)",
+              color: "var(--fg-main, #f5e9e6)",
+              border: "1px solid var(--border-subtle, #341416)",
             }}
           >
             {scenarioLabel}
@@ -125,11 +125,11 @@ export default function InspectionFeed({
           data-testid="zero-code-findings-notice"
           style={{
             padding: 10,
-            borderRadius: 8,
-            background: "#020617",
-            border: "1px solid #334155",
+            borderRadius: 12,
+            background: "var(--bg-input, #0f0708)",
+            border: "1px solid var(--border-subtle, #341416)",
             fontSize: 13,
-            color: "#cbd5e1",
+            color: "var(--fg-muted, #bfa3a1)",
           }}
         >
           <strong>Code findings: 0</strong> — No code findings reported in this scope. Infrastructure observations remain read-only.
@@ -142,10 +142,10 @@ export default function InspectionFeed({
           data-testid="c2-disconnect-gap"
           style={{
             padding: 12,
-            borderRadius: 8,
-            background: "#451a03",
-            border: "1px solid #b45309",
-            color: "#fef3c7",
+            borderRadius: 12,
+            background: "var(--amber-soft, rgba(245, 192, 74, 0.10))",
+            border: "1px solid var(--amber-border, rgba(245, 192, 74, 0.30))",
+            color: "var(--amber, #f5c04a)",
             display: "flex",
             flexDirection: "column",
             gap: 6,
@@ -165,14 +165,14 @@ export default function InspectionFeed({
             <strong>{disconnectGap.affected_domains.join(", ") || "unspecified"}</strong>
             {disconnectGap.disconnected_at ? ` · Disconnected at ${disconnectGap.disconnected_at}` : ""}
           </div>
-          <div style={{ fontSize: 11, color: "#fde68a" }}>
+          <div style={{ fontSize: 11, color: "var(--amber, #f5c04a)" }}>
             Follow-up required: {disconnectGap.follow_up_required ? "yes" : "no"} · Read-only gap recorded; reconnect must be performed outside this console. No host action available.
           </div>
         </div>
       )}
 
       {observations.length === 0 ? (
-        <p style={{ margin: 0, fontSize: 13, color: "#94a3b8" }}>
+        <p style={{ margin: 0, fontSize: 13, color: "var(--fg-muted, #bfa3a1)" }}>
           No masked observations recorded.
         </p>
       ) : (
@@ -185,10 +185,10 @@ export default function InspectionFeed({
                 aria-label={`Observation ${obs.id}`}
                 data-testid={`observation-${obs.id}`}
                 style={{
-                  border: "1px solid #334155",
-                  borderRadius: 8,
+                  border: "1px solid var(--border-subtle, #341416)",
+                  borderRadius: 12,
                   padding: 12,
-                  background: "#020617",
+                  background: "var(--bg-input, #0f0708)",
                   display: "flex",
                   flexDirection: "column",
                   gap: 8,
@@ -212,16 +212,16 @@ export default function InspectionFeed({
                       fontSize: 11,
                       padding: "2px 8px",
                       borderRadius: 999,
-                      background: "#1e293b",
-                      color: "#cbd5e1",
-                      border: "1px solid #334155",
+                      background: "var(--bg-card-hover, #1e0c0d)",
+                      color: "var(--fg-muted, #bfa3a1)",
+                      border: "1px solid var(--border-subtle, #341416)",
                     }}
                   >
                     masked
                   </span>
                 </div>
 
-                <p style={{ margin: 0, fontSize: 13, color: "#e2e8f0" }}>{obs.summary}</p>
+                <p style={{ margin: 0, fontSize: 13, color: "var(--fg-main, #f5e9e6)" }}>{obs.summary}</p>
 
                 {factEntries.length > 0 && (
                   <dl
@@ -231,15 +231,15 @@ export default function InspectionFeed({
                       gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))",
                       gap: 8,
                       padding: 8,
-                      borderRadius: 6,
-                      background: "#0f172a",
-                      border: "1px solid #1e293b",
+                      borderRadius: 12,
+                      background: "var(--bg-card, #170a0b)",
+                      border: "1px solid var(--border-subtle, #341416)",
                     }}
                   >
                     {factEntries.map(([key, value]) => (
                       <div key={key}>
-                        <dt style={{ fontSize: 11, color: "#94a3b8" }}>{key}</dt>
-                        <dd style={{ margin: "2px 0 0", fontSize: 12, color: "#e2e8f0", wordBreak: "break-word" }}>
+                        <dt style={{ fontSize: 11, color: "var(--fg-muted, #bfa3a1)" }}>{key}</dt>
+                        <dd style={{ margin: "2px 0 0", fontSize: 12, color: "var(--fg-main, #f5e9e6)", wordBreak: "break-word" }}>
                           <code>{formatFactValue(value)}</code>
                         </dd>
                       </div>
@@ -248,18 +248,18 @@ export default function InspectionFeed({
                 )}
 
                 <div>
-                  <h4 style={{ margin: 0, fontSize: 12, color: "#cbd5e1" }}>Linked Evidence</h4>
+                  <h4 style={{ margin: 0, fontSize: 12, color: "var(--fg-muted, #bfa3a1)" }}>Linked Evidence</h4>
                   <EvidenceRefList refs={obs.evidence_refs} />
                 </div>
 
                 <div>
-                  <h4 style={{ margin: 0, fontSize: 12, color: "#fbbf24" }}>Limitations</h4>
+                  <h4 style={{ margin: 0, fontSize: 12, color: "var(--amber, #f5c04a)" }}>Limitations</h4>
                   {obs.limitations.length === 0 ? (
-                    <p style={{ margin: "4px 0 0", fontSize: 12, color: "#94a3b8" }}>
+                    <p style={{ margin: "4px 0 0", fontSize: 12, color: "var(--fg-muted, #bfa3a1)" }}>
                       None reported.
                     </p>
                   ) : (
-                    <ul style={{ margin: "4px 0 0", paddingLeft: 18, fontSize: 12, color: "#fde68a" }}>
+                    <ul style={{ margin: "4px 0 0", paddingLeft: 18, fontSize: 12, color: "var(--amber, #f5c04a)" }}>
                       {obs.limitations.map((lim, idx) => (
                         <li key={idx}>{lim}</li>
                       ))}

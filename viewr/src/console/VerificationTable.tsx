@@ -19,11 +19,11 @@ export interface VerificationTableProps {
 }
 
 const STATUS_BADGE_STYLE: Record<CheckStatus, { bg: string; color: string; border: string }> = {
-  passed: { bg: "#065f46", color: "#ecfdf5", border: "#059669" },
-  failed: { bg: "#7f1d1d", color: "#fee2e2", border: "#dc2626" },
-  skipped: { bg: "#334155", color: "#e2e8f0", border: "#64748b" },
-  not_performed: { bg: "#451a03", color: "#fef3c7", border: "#d97706" },
-  inconclusive: { bg: "#312e81", color: "#e0e7ff", border: "#6366f1" },
+  passed: { bg: "var(--emerald-soft, rgba(74, 222, 155, 0.10))", color: "var(--emerald, #4ade9b)", border: "var(--emerald-border, rgba(74, 222, 155, 0.30))" },
+  failed: { bg: "var(--crimson-soft, rgba(255, 107, 74, 0.10))", color: "var(--crimson, #ff6b4a)", border: "var(--crimson-border, rgba(255, 107, 74, 0.30))" },
+  skipped: { bg: "var(--bg-card-hover, #1e0c0d)", color: "var(--fg-muted, #bfa3a1)", border: "var(--border-subtle, #341416)" },
+  not_performed: { bg: "var(--amber-soft, rgba(245, 192, 74, 0.10))", color: "var(--amber, #f5c04a)", border: "var(--amber-border, rgba(245, 192, 74, 0.30))" },
+  inconclusive: { bg: "var(--accent-soft, rgba(232, 180, 160, 0.10))", color: "var(--accent, #e8b4a0)", border: "var(--accent-border, #712428)" },
 };
 
 export interface FindingVerificationRow {
@@ -96,11 +96,11 @@ export default function VerificationTable({
     <section
       aria-label="Verification Checks Table"
       style={{
-        border: "1px solid #334155",
-        borderRadius: 10,
+        border: "1px solid var(--border-subtle, #341416)",
+        borderRadius: 18,
         padding: 16,
-        background: "#0f172a",
-        color: "#e2e8f0",
+        background: "var(--bg-card, #170a0b)",
+        color: "var(--fg-main, #f5e9e6)",
         display: "flex",
         flexDirection: "column",
         gap: 14,
@@ -117,7 +117,7 @@ export default function VerificationTable({
       >
         <div>
           <h3 style={{ margin: 0, fontSize: 16 }}>Per-Finding Verification Checks</h3>
-          <p style={{ margin: "4px 0 0", fontSize: 12, color: "#94a3b8" }}>
+          <p style={{ margin: "4px 0 0", fontSize: 12, color: "var(--fg-muted, #bfa3a1)" }}>
             All check statuses are reported explicitly as text with reasons for every non-pass result.
             {candidateDigest ? (
               <>
@@ -160,10 +160,10 @@ export default function VerificationTable({
           data-testid="c3-partial-verification-warning"
           style={{
             padding: 12,
-            borderRadius: 8,
-            background: "#451a03",
-            border: "1px solid #d97706",
-            color: "#fef3c7",
+            borderRadius: 12,
+            background: "var(--amber-soft, rgba(245, 192, 74, 0.10))",
+            border: "1px solid var(--amber-border, rgba(245, 192, 74, 0.30))",
+            color: "var(--amber, #f5c04a)",
             display: "flex",
             flexDirection: "column",
             gap: 4,
@@ -190,7 +190,7 @@ export default function VerificationTable({
             ) : null}
           </div>
           {candidateDigest && (
-            <div style={{ fontSize: 11, color: "#fde68a" }}>
+            <div style={{ fontSize: 11, color: "var(--amber, #f5c04a)" }}>
               Candidate <code>{candidateDigest}</code> remains unresolved despite review approval when required proof is incomplete.
             </div>
           )}
@@ -198,7 +198,7 @@ export default function VerificationTable({
       )}
 
       {rows.length === 0 ? (
-        <p style={{ margin: 0, fontSize: 13, color: "#94a3b8" }}>
+        <p style={{ margin: 0, fontSize: 13, color: "var(--fg-muted, #bfa3a1)" }}>
           No verification checks recorded.
         </p>
       ) : (
@@ -209,19 +209,19 @@ export default function VerificationTable({
               width: "100%",
               borderCollapse: "collapse",
               fontSize: 12,
-              background: "#020617",
-              border: "1px solid #334155",
+              background: "var(--bg-input, #0f0708)",
+              border: "1px solid var(--border-subtle, #341416)",
             }}
           >
             <thead>
-              <tr style={{ background: "#1e293b", textAlign: "left" }}>
-                <th scope="col" style={{ padding: "8px 10px", borderBottom: "1px solid #334155" }}>Finding</th>
-                <th scope="col" style={{ padding: "8px 10px", borderBottom: "1px solid #334155" }}>Check ID</th>
-                <th scope="col" style={{ padding: "8px 10px", borderBottom: "1px solid #334155" }}>Digest</th>
-                <th scope="col" style={{ padding: "8px 10px", borderBottom: "1px solid #334155" }}>Requirement</th>
-                <th scope="col" style={{ padding: "8px 10px", borderBottom: "1px solid #334155" }}>Status</th>
-                <th scope="col" style={{ padding: "8px 10px", borderBottom: "1px solid #334155" }}>Reason</th>
-                <th scope="col" style={{ padding: "8px 10px", borderBottom: "1px solid #334155" }}>Evidence</th>
+              <tr style={{ background: "var(--bg-card-hover, #1e0c0d)", textAlign: "left" }}>
+                <th scope="col" style={{ padding: "8px 10px", borderBottom: "1px solid var(--border-subtle, #341416)" }}>Finding</th>
+                <th scope="col" style={{ padding: "8px 10px", borderBottom: "1px solid var(--border-subtle, #341416)" }}>Check ID</th>
+                <th scope="col" style={{ padding: "8px 10px", borderBottom: "1px solid var(--border-subtle, #341416)" }}>Digest</th>
+                <th scope="col" style={{ padding: "8px 10px", borderBottom: "1px solid var(--border-subtle, #341416)" }}>Requirement</th>
+                <th scope="col" style={{ padding: "8px 10px", borderBottom: "1px solid var(--border-subtle, #341416)" }}>Status</th>
+                <th scope="col" style={{ padding: "8px 10px", borderBottom: "1px solid var(--border-subtle, #341416)" }}>Reason</th>
+                <th scope="col" style={{ padding: "8px 10px", borderBottom: "1px solid var(--border-subtle, #341416)" }}>Evidence</th>
               </tr>
             </thead>
             <tbody>
@@ -235,14 +235,14 @@ export default function VerificationTable({
                   <tr
                     key={`${findingId}-${check.id}-${idx}`}
                     data-testid={`check-row-${check.id}-${findingId}`}
-                    style={{ borderBottom: "1px solid #1e293b", verticalAlign: "top" }}
+                    style={{ borderBottom: "1px solid var(--border-subtle, #341416)", verticalAlign: "top" }}
                   >
                     <td style={{ padding: "8px 10px" }}>
                       <div>
                         <code>{findingId}</code>
                       </div>
-                      <div style={{ color: "#94a3b8", fontSize: 11 }}>{findingTitle}</div>
-                      <div style={{ color: "#cbd5e1", fontSize: 11 }}>
+                      <div style={{ color: "var(--fg-muted, #bfa3a1)", fontSize: 11 }}>{findingTitle}</div>
+                      <div style={{ color: "var(--fg-muted, #bfa3a1)", fontSize: 11 }}>
                         status: <strong>{findingStatus}</strong>
                       </div>
                     </td>
@@ -254,7 +254,7 @@ export default function VerificationTable({
                     </td>
                     <td style={{ padding: "8px 10px" }}>
                       <div>{check.required ? "required" : "optional"}</div>
-                      <div style={{ color: "#94a3b8", fontSize: 11 }}>
+                      <div style={{ color: "var(--fg-muted, #bfa3a1)", fontSize: 11 }}>
                         {check.applicable ? "applicable" : "not applicable"}
                       </div>
                     </td>
@@ -275,12 +275,12 @@ export default function VerificationTable({
                         {check.status}
                       </span>
                     </td>
-                    <td style={{ padding: "8px 10px", maxWidth: 260, color: isNonPass ? "#fde68a" : "#94a3b8" }}>
+                    <td style={{ padding: "8px 10px", maxWidth: 260, color: isNonPass ? "var(--amber, #f5c04a)" : "var(--fg-muted, #bfa3a1)" }}>
                       {reasonText}
                     </td>
                     <td style={{ padding: "8px 10px" }}>
                       {check.evidence_refs.length === 0 ? (
-                        <span style={{ color: "#94a3b8" }}>none</span>
+                        <span style={{ color: "var(--fg-muted, #bfa3a1)" }}>none</span>
                       ) : (
                         <ul style={{ margin: 0, paddingLeft: 16, display: "flex", flexDirection: "column", gap: 4 }}>
                           {check.evidence_refs.map((ev) => (

@@ -284,20 +284,16 @@ export default function App() {
         user={user}
         onOpenAuth={() => setIsAuthModalOpen(true)}
         onUserUpdate={initUser}
-      />
-
-      <main className="app-container">
-        <div aria-label="Runtime observations" style={{color: "var(--fg-dim)", fontSize: 13}}>{runtime}</div>
-        {globalError && (
-          <div className="alert-error" role="alert" style={{ maxWidth: 980, margin: "0 auto", width: "100%" }}>
-            <span>{globalError}</span>
-          </div>
-        )}
-
+        runtime={runtime}
+      >
         <nav className="console-switch" aria-label="Security console">
           <button aria-pressed={!evaluation} onClick={() => setEvaluation(false)}>Run workspace</button>
           <button aria-pressed={evaluation} onClick={() => setEvaluation(true)}>Evaluation dashboard</button>
         </nav>
+      </Navbar>
+
+      <div className="app-main">
+      <main className="app-container">
         {evaluation && <div className="console-stack">
           <p>Benchmark fixtures only. These scores describe labeled examples, not your repository or live runs.</p>
           <EvaluationDashboard dataset={dataset} datasets={datasets}
@@ -314,6 +310,12 @@ export default function App() {
           onOpenAuth={() => setIsAuthModalOpen(true)}
           serverTokenConfigured={config.server_token_configured}
         />
+
+        {globalError && (
+          <div className="alert-error" role="alert">
+            <span>{globalError}</span>
+          </div>
+        )}
 
         <RunHistoryPanel
           runs={recentRuns}
@@ -344,6 +346,7 @@ export default function App() {
         </div>
         </div>
       </main>
+      </div>
 
       <TokenModal
         isOpen={isAuthModalOpen}
