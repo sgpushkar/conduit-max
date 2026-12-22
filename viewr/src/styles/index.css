@@ -868,29 +868,6 @@ input, select, textarea {
   border-bottom: 1px solid var(--border-subtle);
 }
 
-/* APPROVAL PANEL */
-.approval-panel {
-  background: var(--bg-input);
-  border: 1px solid var(--border-subtle);
-  border-radius: 8px;
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.approval-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-
-@media (max-width: 640px) {
-  .approval-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
 /* PRINCIPLES FOOTNOTE */
 .principles-grid {
   display: grid;

@@ -178,7 +178,6 @@ export const tokenLogin = async (token: string) => {
   return m;
 };
 
-export const demoLogin = () => post<Me>("/auth/demo");
 export const logout = async () => {
   const result = await post<{ ok: boolean }>("/auth/logout");
   session.logout();
@@ -186,7 +185,6 @@ export const logout = async () => {
 };
 
 export const repos = (q = "") => f<Repo[]>(`/api/repositories?q=${encodeURIComponent(q)}`);
-export const branches = (full: string) => f<string[]>(`/api/repositories/${full}/branches`);
 export const branchesByUrl = (repo_url: string) =>
   f<string[]>(`/api/repositories/branches-by-url?repo_url=${encodeURIComponent(repo_url)}`);
 
@@ -264,5 +262,3 @@ export const approve = (
       commit_sha: reviewed?.base_sha, attempt: reviewed?.attempts, diff_hash: reviewed?.artifact_digest }
   );
 };
-
-export const reject = (id: string) => post<{ ok: boolean }>(`/api/runs/${id}/reject`);
