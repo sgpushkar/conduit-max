@@ -4,10 +4,14 @@
 
 This update supersedes the release instructions below. The earlier 926-test integration record remains historical. [Current test evidence](TEST_RESULTS.md) · [Deployment boundaries](DEPLOYMENT_SECURITY_MODEL.md) · [Follow-up audit](IMPLEMENTATION_AUDIT_2026_12_22_FOLLOWUP.md)
 
-Deploy the API, worker and console together only to a controlled test environment. No new schema, dependencies or secret values are required. The legacy host-test and dependency-install flags are inert. Fixture-only admission is enforced in code. Existing sessions and manual approval shapes remain supported.
+Deploy the API, worker and console together only to a controlled test environment. The production worker requires the direct PostgreSQL checkpoint configuration and separate provisioning described in the [deployment model](DEPLOYMENT_SECURITY_MODEL.md). The existing run table holds cancellation and claim generation fields in its JSON document. Drain old workers before upgrading. The legacy host-test and dependency-install flags are inert. Fixture-only admission remains enforced.
 
 | Interface | Behavior during the hold |
 | --- | --- |
+| GET /api/runtime | Reports queue, database, worker and sandbox observations without exposing host information. |
+| GET /api/runs/{id}/events | Distributed clients receive redacted, authorized snapshots. Reconnecting with the latest event ID suppresses duplicate data. |
+| POST /api/runs/{id}/reconcile | Requires owner access, CSRF and a user credential. Disabled during the remote hold. Tests simulate recovery with provider reads only. |
+| /api/agent | Optional single-process fixture enrollment and heartbeat preview. No command dispatch or host changes. |
 | GET /api/auth-config | `direct_scan=false` and additive `auto_publish=false`. The UI defaults to the bundled fixture. |
 | POST /api/runs | Use `https://github.com/conduit-demo/vulnerable-fixture` as the fixture identifier. It is served locally with demo semantics. Existing demo sessions always map to that fixture. Remote runs, fixture targets and auto-PR requests return 403. |
 | Branch discovery | Invalid repository URLs return 422 before Git or provider access. Remote discovery returns 403. Fixture branch is main. |

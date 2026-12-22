@@ -45,10 +45,19 @@ class GitHub:
             if exc.status != 422 and exc.status < 500:
                 raise
             # A timeout can follow successful creation. Never replay the POST.
-            rows = await self._req("GET", path, params={"head": f"{o}:{head}", "base": base, "state": "open"})
-            if not isinstance(rows, list) or len(rows) != 1:
-                raise GitHubError(409, "Ambiguous provider outcome") from None
-            pr = rows[0]
+            return await self.find_pr(o, r, head, base, repository_id=repository_id,
+                                      base_sha=base_sha, candidate=candidate)
+        return self._checked_pr(pr, o, r, head, base, repository_id, base_sha, candidate)
+
+    async def find_pr(self, o, r, head, base, *, repository_id, base_sha, candidate):
+        rows = await self._req("GET", f"/repos/{o}/{r}/pulls",
+                               params={"head": f"{o}:{head}", "base": base, "state": "open"})
+        if not isinstance(rows, list) or len(rows) != 1:
+            raise GitHubError(409, "Ambiguous provider outcome")
+        return self._checked_pr(rows[0], o, r, head, base, repository_id, base_sha, candidate)
+
+    @staticmethod
+    def _checked_pr(pr, o, r, head, base, repository_id, base_sha, candidate):
         try:
             number = pr["number"]
             if (type(number) is int and number > 0 and pr["state"] == "open"

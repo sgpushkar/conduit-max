@@ -9,6 +9,10 @@
 - [ ] A6/A7/A8/A11/A13 — Verify aggregate guest quotas, destination enforcement, tracked-only edits and restoration, outbound filtering and atomic reservations.
 - [x] Exercise single-use OAuth state with memory and Redis, simulated provider errors and concurrent requests.
 - [x] Reject mismatched approval and PR identities in local fixtures.
+- [x] Interrupt a fixture after the scan row commits and recover with a second ARQ process and PostgreSQL LangGraph saver.
+- [x] Confirm browser account changes clear an open report and block the old run's report and diff.
+- [x] Exercise owner confirmation, credential rotation and revocation in a local agent transport.
+- [x] Replay the recorded Y08 scenarios and separately count unsupported coverage.
 - [ ] A9/A12/A14 — Exercise live OAuth and validate a designated staging repository, exact commit, PR creation and reconciliation with no duplicate effect.
 - [ ] A10/A14/A15 — Restart separate API and ARQ processes across checkpoint and provider boundaries. Confirm cancellation, a single terminal outcome and authorized SSE recovery.
 - [ ] A16–A18 — Prove capability reporting, account changes, authorization loss, reconnection and evidence-driven outcomes in a browser.

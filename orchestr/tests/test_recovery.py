@@ -49,6 +49,32 @@ async def test_durable_cancel(tmp_path):
     assert await store.is_cancelled(run.id)
 
 
+@pytest.mark.parametrize("cancelled", [False, True])
+async def test_recover_lost_dispatch_once(tmp_path, monkeypatch, cancelled):
+    from app import config
+    from app.models.schemas import ScanResult
+    from app.services.orchestrator import Orchestrator, Pipeline
+
+    class Local(Pipeline):
+        async def scan(self, work):
+            return ScanResult(status="ok")
+
+    monkeypatch.setattr(config, "WORKSPACE_DIR", tmp_path / "work")
+    store = await mk(tmp_path)
+    run = Run(repo_url=DEMO_URL, demo=True)
+    assert await store.reserve(run, 1)
+    if cancelled:
+        await store.request_cancel(run.id)
+    await expire(store, run)
+    ctx = {"orch": Orchestrator(Local(), store=store)}
+    await recover_run(ctx, run.id)
+    await execute_run(ctx, run.id)
+    saved = await store.get(run.id)
+    assert saved.state == (RunState.cancelled if cancelled else RunState.completed)
+    assert sum(h.state == RunState.cloning for h in saved.history) == int(not cancelled)
+    assert await store.reserve(Run(repo_url=DEMO_URL, demo=True), 1)
+
+
 @pytest.mark.parametrize("tamper", [False, True])
 @pytest.mark.parametrize("checkpointed", [False, True])
 async def test_resume_saved_scan_once(tmp_path, monkeypatch, tamper, checkpointed):

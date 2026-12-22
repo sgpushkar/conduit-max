@@ -195,6 +195,17 @@ async def approve(run_id: str, body: Approval, s: Session = Depends(csrf)):
         raise HTTPException(e.status, e.msg)
 
 
+@router.post("/{run_id}/reconcile", response_model=Run)
+async def reconcile(run_id: str, s: Session = Depends(csrf)):
+    run = await _get(run_id, s)
+    if s.demo or not s.token or not config.REMOTE_RUNS_RELEASED:
+        raise HTTPException(403, "Remote reconciliation unavailable")
+    try:
+        return await orch.reconcile(run, s.token)
+    except PolicyError as exc:
+        raise HTTPException(exc.status, exc.msg) from None
+
+
 @router.post("/{run_id}/reject")
 async def reject(run_id: str, s: Session = Depends(csrf)):
     try:

@@ -6,7 +6,7 @@ from app.agents import coder, reviewer, scanner, tester
 from app.models.schemas import ALLOWED, TERMINAL, PatchAttempt, Review, Run, RunCreate, RunState, ScanResult, StageEvent, TestReport
 from app.security.validation import validate_ref
 from app.services.events import event_bus
-from app.services.github import GitHub
+from app.services.github import GitHub, GitHubError
 from app.services.proc import run_cmd
 from app.services.store import MemoryStore
 from app.services import patches, team
@@ -447,6 +447,54 @@ class Orchestrator:
             else:
                 run.local_path = str(work.resolve())
 
+    async def reconcile(self, run: Run, token: str):
+        """Resolve only an existing, exact delivery intent using provider reads."""
+        if not token or run.demo or (self.gh is GitHub and not config.REMOTE_RUNS_RELEASED):
+            raise PolicyError(403, "Remote reconciliation unavailable")
+        intent = run.policy.get("delivery_intent") or {}
+        action, branch = intent.get("action"), intent.get("branch")
+        repository = run.policy.get("repository_id")
+        if (run.state != RunState.awaiting_approval or not run.verified or not run.ref
+                or action not in {"branch", "pr"} or not isinstance(branch, str)
+                or not branch.startswith("conduit/") or branch == run.ref
+                or type(repository) is not int or repository <= 0 or not run.commit_sha
+                or not run.base_sha or run.base_sha == run.commit_sha
+                or not run.artifact_digest or run.artifact_digest != team.digest(run)
+                or await self.store.is_cancelled(run.id)):
+            raise PolicyError(409, "No matching approved delivery")
+        owner, repo = run.repo_url.rstrip("/").split("/")[-2:]
+        provider = self.gh(token)
+        try:
+            validate_ref(branch)
+            validate_ref(run.ref)
+            if run.target_id:
+                team.selected(run)
+            info = await provider.repo(owner, repo)
+            if (info["id"] != repository or info["full_name"].casefold() != f"{owner}/{repo}".casefold()
+                    or not info["permissions"]["push"]
+                    or await provider.branch_sha(owner, repo, run.ref) != run.base_sha
+                    or await provider.branch_sha(owner, repo, branch) != run.commit_sha):
+                raise PolicyError(409, "Provider identity or branch changed")
+            url = None
+            if action == "pr":
+                pr = await provider.find_pr(owner, repo, branch, run.ref, repository_id=repository,
+                                            base_sha=run.base_sha, candidate=run.commit_sha)
+                url = pr["html_url"]
+            if run.target_id:
+                team.selected(run)
+        except (GitHubError, KeyError, ValueError, PermissionError, TypeError, AttributeError):
+            raise PolicyError(409, "Delivery remains unresolved") from None
+        current = await self.store.get(run.id)
+        if (not current or current.state != RunState.awaiting_approval
+                or current.user_id != run.user_id or not current.verified
+                or current.artifact_digest != run.artifact_digest or team.digest(current) != run.artifact_digest
+                or current.policy.get("delivery_intent") != intent or await self.store.is_cancelled(run.id)):
+            raise PolicyError(409, "Delivery claim changed")
+        current.branch, current.pr_url, current.error = branch, url, ""
+        current.policy["delivery_intent"]["branch_pushed"] = True
+        await self._go(current, RunState.completed, "Existing delivery confirmed by provider reads")
+        return current
+
     async def publish(
         self,
         run: Run,
@@ -479,6 +527,8 @@ class Orchestrator:
         if run.demo:
             raise PolicyError(403, "Demo mode performs no GitHub operations. Use 'Keep Local Only' or download the patch.")
 
+        if self.gh is GitHub and not config.REMOTE_RUNS_RELEASED:
+            raise PolicyError(403, "Remote delivery is on hold")
         if not token and self.gh is GitHub:
             raise PolicyError(401, "GitHub token required to push branch and raise a Pull Request.")
 
