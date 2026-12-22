@@ -1,0 +1,36 @@
+# CONDUIT V1 follow-up audit • 22 December 2026
+
+**Release decision — HOLD.** Starting revision `6b2311a` on main. The historical [implementation audit](IMPLEMENTATION_AUDIT.md), its 18 IDs and earlier dated assessment remain unchanged. The merged code is newer than the 926-test integration record. The independently measured starting count was 939. See [execution results](TEST_RESULTS.md) for the current count and the limits of these tests.
+
+## Scope and method
+
+Reviewed the audit, roadmap, integration record, team overview, Git history, application boundaries, configuration and tests. The source inventory read all tracked files and parsed 133 Python modules. Manual review focused on the runtime and regression paths in this register. This is a milestone review, not an independent whole-system certification. No tracked top-level `agent/` was present. No application schema or dependency changes were needed.
+
+The existing scanner, coder, reviewer and tester remain behind the seven-stage facade. This milestone changes admission, subprocess boundaries and isolated testing. Other rows identify existing evidence and remaining work. **B** means `orchestr/app/`, **T** means `orchestr/tests/`, **V** means `viewr/src/`. A dash in the change column means no dedicated fix in this milestone. Test names below refer to passed cases unless a required validation is explicitly listed as pending. No row is designated VERIFIED.
+
+## Findings
+
+| ID | Status | Changed files or existing boundary | Evidence and remaining decision |
+|---|---|---|---|
+| A1 | ADDRESSED | B/agents/tester.py, pushkar/tests/test_legacy.py | Empty, mismatched and non-reversing patches fail. T/test_team.py and test_block_legacy_false_verification cover the negative paths. Complete A8 before trusting externally generated paths. |
+| A2 | PARTIAL | B/agents/tester.py | T/test_team.py::test_invalid_scanner_data and legacy unavailable-rescan case pass. Snapshot rescans must still be validated against pinned live rules and independent coverage. |
+| A3 | ADDRESSED | B/agents/tester.py, T/test_improvements.py | T/test_conduit.py and T/test_isolation.py::test_unavailable_for_no_supported_suite show missing execution is not proof. Per-finding verification remains separate. |
+| A4 | ADDRESSED | B/config.py, agents/tester.py, services/proc.py | Host fallback and ambient credential inheritance removed. T/test_isolation.py::test_unsafe_flags_cannot_enable_host_or_network and test_child_credentials_are_scoped pass. Real Node isolation tested. Other runtime images and independent review pending. |
+| A5 | PARTIAL | B/services/sandbox.py, agents/tester.py, orchestr/scripts/check_sandbox.py | Read-only tracked snapshot, private writable tmpfs, no image pulls or dependency installation. T/test_isolation.py tests candidate tampering, staged changes and changed rescan input. Node smoke passed. Validate all runners, filesystem races and timeout cleanup. |
+| A6 | PARTIAL | B/api/auth.py, api/repos.py, api/runs.py | Owner-history discovery, no guest workspace enumeration, no fixture credentials or target access. T/test_isolation.py fixture and workspace tests pass. Aggregate guest budget pending. |
+| A7 | PARTIAL | B/api/repos.py, services/github.py | Removed Git branch lookup from URL input. Validate before I/O, hold remote discovery, reject provider redirects. Six malformed URL cases pass in T/test_isolation.py. Validate DNS resolution and enforce egress before reopening. |
+| A8 | PARTIAL | B/agents/tester.py, services/sandbox.py, agents/coder.py | Tester scratch patch outside checkout. Staged-content regression passes. Coder change only normalizes display text. Coder basename matching, scratch and orchestration restore paths need a shared exact-path policy. |
+| A9 | PARTIAL | B/config.py, services/orchestrator.py, api/runs.py, V/App.tsx, components/ScannerHero.tsx, lib/api.ts | Automatic publishing paused, including persisted requests. T/test_isolation.py::test_stale_automation_policy_cannot_publish, T/test_team.py exact commit tests and V/__tests__/components.test.tsx pass. Real authentication and staging delivery pending. |
+| A10 | ADDRESSED | — B/models/schemas.py and services/team.py | Retry transitions bounded. T/test_improvements.py multi-iteration case and pushkar/tests/test_p07.py traces pass. Restart testing pending under A14. |
+| A11 | OPEN | — B/services/llm.py | Child-environment controls address only A4. No provider, log, SSE or retention leak suite yet. Central filtering, header credentials and canary tests required. |
+| A12 | PARTIAL | — B/api/auth.py and security/sessions.py | Disposable Redis session revocation passed in check_services.py. Concurrent OAuth callback and failed-exchange replay tests pending. |
+| A13 | OPEN | — B/api/runs.py and security/ratelimit.py | T/test_improvements.py checks sequential limits. No atomic multi-process reservation or release proof. |
+| A14 | PARTIAL | B/services/orchestrator.py, T/test_team.py | Stale automation blocked. Competing claims and worker replay pass in T/test_team.py and check_services.py. Provider reconciliation, durable graph recovery and separate-process crash tests pending. |
+| A15 | PARTIAL | — B/services/events.py and V/App.tsx | Redis notification smoke passed. App subscriber queues remain process-local. Separate worker SSE delivery, reconnect and authorization loss pending. |
+| A16 | PARTIAL | — B/main.py | Memory lifecycle and pooled readiness passed in rehearsal and check_services.py. Worker and runtime capability probing pending. |
+| A17 | PARTIAL | — V/App.tsx and lib/api.ts | V/__tests__/team.test.tsx blocks stale exports and rejected approval replay. Browser account switches during open reports remain pending. |
+| A18 | PARTIAL | B/api/auth.py, V/App.tsx, components/ScannerHero.tsx, lib/api.ts | Fixture-only admission displayed from server capabilities. V/__tests__/components.test.tsx and check_browser.py pass. Separate-process cancellation and live capability reporting pending. |
+
+## Decision sequence
+
+Use [hardening status](SECURITY_HARDENING_STATUS.md) for dependencies and [release checklist](RELEASE_READINESS_CHECKLIST.md) for acceptance. The next change should consolidate tracked-path validation across generation, restore and delivery before remote processing can be reconsidered.

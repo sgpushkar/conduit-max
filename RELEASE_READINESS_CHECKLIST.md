@@ -1,0 +1,15 @@
+# CONDUIT V1 release gates • 22 December 2026
+
+**HOLD** — A checked box records a narrow result. Release requires evidence for every remaining item and an independent security review.
+
+- [x] Establish the six-suite baseline at `6b2311a` and preserve the historical audits.
+- [x] Stop untrusted intake, production clone and automated delivery paths by default.
+- [x] Prove denied host fallback, limited subprocess credentials and a disposable Node test container on an inert repository.
+- [ ] A4/A5 — Validate all runner images, timeout cleanup, output limits, execution isolation and source identity under independent review.
+- [ ] A6/A7/A8/A11/A13 — Verify aggregate guest quotas, destination enforcement, tracked-only edits and restoration, outbound filtering and atomic reservations.
+- [ ] A9/A12/A14 — Consume OAuth state once and validate a designated staging repository, exact commit, PR creation and reconciliation with no duplicate effect.
+- [ ] A10/A14/A15 — Restart separate API and ARQ processes across checkpoint and provider boundaries. Confirm cancellation, a single terminal outcome and authorized SSE recovery.
+- [ ] A16–A18 — Prove capability reporting, account changes, authorization loss, reconnection and evidence-driven outcomes in a browser.
+- [ ] Validate owner-scoped read-only infrastructure on an approved testbed. No Docker access for the deployment agent.
+- [ ] Evaluate independently labeled cases, document denominators, source labels, false verification and missing coverage.
+- [ ] Repeat regression, migration, restore and integration tests on the exact release build. Resolve [known limitations](KNOWN_LIMITATIONS.md) and obtain final security approval before changing either hold.

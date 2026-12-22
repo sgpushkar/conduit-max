@@ -1,5 +1,23 @@
 # CONDUIT team integration
 
+## V1 hardening update • 22 December 2026
+
+This update supersedes the release instructions below. The earlier 926-test integration record remains historical. [Current test evidence](TEST_RESULTS.md) · [Deployment boundaries](DEPLOYMENT_SECURITY_MODEL.md) · [Follow-up audit](IMPLEMENTATION_AUDIT_2026_12_22_FOLLOWUP.md)
+
+Deploy the API, worker and console together only to a controlled test environment. No new schema, dependencies or secret values are required. The legacy host-test and dependency-install flags are inert. Fixture-only admission is enforced in code. Existing sessions and manual approval shapes remain supported.
+
+| Interface | Behavior during the hold |
+| --- | --- |
+| GET /api/auth-config | `direct_scan=false` and additive `auto_publish=false`. The UI defaults to the bundled fixture. |
+| POST /api/runs | Use `https://github.com/conduit-demo/vulnerable-fixture` as the fixture identifier. It is served locally with demo semantics. Existing demo sessions always map to that fixture. Remote runs, fixture targets and auto-PR requests return 403. |
+| Branch discovery | Invalid repository URLs return 422 before Git or provider access. Remote discovery returns 403. Fixture branch is main. |
+| Workspace picker | Recent owned non-target workspaces only for authenticated users. Guest sessions cannot enumerate checkouts. |
+| Test reports | No supported suite or absent isolation now returns an explicit unavailable check. The production workflow cannot verify incomplete evidence. |
+
+The API and worker must both be restarted to apply the hold. Do not leave older workers consuming jobs. The application does not support live target enrollment in this milestone.
+
+## Original integration record
+
 The `integration/conduit-team` branch combines main at `899d39e` with Pushkar at `4265f3f`, Yash at `b1b1558`, Soham at `b2eb22d` and Sukant at `27ad43b`. The checkout contains no separate tracked `agent/` application.
 
 ## Running the combined application

@@ -3,11 +3,13 @@
 
 See [team integration and test results](INTEGRATION_STATUS.md) for the workspace install, API changes and remaining release gates.
 
+**V1 security hold.** Only the bundled fixture is admitted for new runs. Remote execution, remote branch discovery and automated publication are paused. [Hardening status](SECURITY_HARDENING_STATUS.md) · [Release checklist](RELEASE_READINESS_CHECKLIST.md)
+
 ## Using the security console
 
 Start the API and Vite from the same checkout. Open the [local workspace](http://localhost:5173). Use `npm run dev -- --strictPort` in `viewr/` to catch a second server holding that port.
 
-- **Run workspace** opens the repository form. Expand **Deployment targets** to select an authorized recording for the repository. Signed-in owners can view their recordings through **Manage Targets**. Provisioning and revocation remain operator-managed.
+- **Run workspace** opens the repository form. The fixture cannot select deployment targets. Signed-in owners can view their recordings through **Manage Targets**. Provisioning and revocation remain operator-managed.
 - Select a run to see the seven-agent pipeline or the pipeline map. These views use run snapshots. The map uses Sukant's scene adapter with a reduced-motion fallback.
 - After a run finishes or reaches approval, open **Evidence**, **Inspection**, **Verification** or **View security reports**. Inspection displays recorded evidence summaries. Host proposals are manual only. The existing diff and test tabs remain below these controls.
 - The approval panel binds a decision to the current attempt, base commit and artifact. A rejected approval requires a fresh decision. The local and discard actions do not publish.
@@ -38,8 +40,8 @@ The bounded LangGraph workflow requires an approved review, patch integrity, a c
 - Bounded correction loop (`MAX_ATTEMPTS`, default 2): reviewer `changes_requested` or failing tests feed back to the Coder
 - Reviewer verdicts: `approved | changes_requested | rejected`
 - Manual approval binds the current attempt, base SHA and reviewed artifact digest. Remote delivery checks the branch and candidate before pushing.
-- Opt-in automation per run (`auto_pr`): only for verified runs, needs push permission, logged in the run policy, revocable. Never for failed/unverified patches
-- Demo mode (only when OAuth is not configured): bundled fixture repo, real pipeline, no GitHub operations, approve is refused (download the patch)
+- Automated publication remains paused even for existing jobs. The API rejects new automatic delivery requests.
+- The fixture uses a local repository and no GitHub credentials. Existing eligible runs retain manual approval.
 - Frontend: landing scene, sign-in, repo and branch selection, live monitor, findings, diff, review, tests, approval panel, PR result
 - Account-scoped report tabs, JSON export and optional selection of authorized target recordings
 
@@ -92,7 +94,7 @@ Set `VITE_API_URL` if the backend isn't at `http://localhost:8000`.
 `/auth/github/login|callback`, `/auth/demo`, `/auth/logout`, `/api/me`, `/api/repositories[/{owner}/{repo}/branches]`, `POST /api/runs`, `/api/runs/{id}` + `/report|/diff|/approve|/reject|/cancel|/revoke-automation|/pull-request`, `/health`
 
 ## Demo
-Start both servers, open the frontend, click Start demo mode (or sign in with GitHub), pick a repo, press Scan. In demo mode the run uses the fixture repo. If Semgrep is not installed the run fails at the scan step and says so; without an LLM key it fails at the Coder step.
+Start the API and UI from the same version. Use the bundled fixture in the run workspace. Local Git history is created from fixture files. Semgrep and the configured model may require external services. A successful sandbox run requires a preinstalled image with a compatible runner. Missing verification is reported as unavailable.
 
 ## Security notes
 Treat repository content as untrusted. Keep `ALLOW_HOST_TESTS=false`. Docker test containers use `--network none`, dropped capabilities and resource limits. Semgrep runs on the worker host. Prompt injection remains a risk and tests requiring network installs may be unavailable. Keep the deployment agent separate from Docker permissions. Host proposals require independent review and have no execution route.

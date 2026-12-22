@@ -1,0 +1,29 @@
+# CONDUIT test evidence • 22 December 2026
+
+Baseline measured on `main` at `6b2311a`. Final results cover the local isolation milestone. Windows, Python 3.11.18, installed viewr tooling. Each suite is counted once. Rehearsals and browser checks are additional.
+
+| Suite | Baseline passed | Current passed | Reproduction from the named folder |
+|---|---:|---:|---|
+| orchestr | 57 | 76 | From pushkar, `python -B -m coordination.rehearsal` |
+| pushkar | 350 | 350 | `python -B -m pytest -q -p no:cacheprovider -o asyncio_default_fixture_loop_scope=function tests` |
+| yash | 392 | 392 | Same pytest command |
+| soham | 79 | 79 | Same pytest command |
+| sukant | 54 | 54 | `../viewr/node_modules/.bin/vitest run --no-cache --config vitest.config.ts` |
+| viewr | 7 | 8 | `npm test -- --no-cache` |
+| **Total** | **939** | **959** | Six suites passed |
+
+The earlier 926 count predates 12 Y10 cases and one viewr approval regression. This milestone adds 19 backend cases and one console case. Starlette reported an AnyIO deprecation warning.
+
+## Regression sequence
+
+1. Eight initial isolation and admission tests failed on the old implementation. Inert fixtures and mocked process calls reproduced host fallback and the unsafe execution options without executing an untrusted host suite. Synthetic secrets were observed only inside the test double.
+2. Six malformed branch cases and workspace enumeration failed before the discovery controls. Staged content, modified rescan inputs and a missing suite each failed before their checks were added. The fixture capability test documents new behavior.
+3. Removing global Git configuration exposed CRLF display differences. Only the before-text projection is normalized. Patch comparison remains exact. Legacy tests now initialize release flags explicitly and use a local Git fixture. Fake-provider tests exercise gated paths by temporarily overriding the flag with pytest monkeypatch. Production configuration cannot set it.
+4. One overlapping run had six Git setup failures. The cause was not established. The full backend subsequently passed 76/76 and a separate rerun of `orchestr/tests/test_isolation.py` passed 19/19. Run suites sequentially when diagnosing fixture setup. No skip or retry was added to the assertions.
+
+## Additional checks
+
+- Both TypeScript checks passed. Vite built the UI. From orchestr, `python scripts/check_browser.py` passed in headless Chrome with a synthetic session, FastAPI, local approval and reauthorized JSON export.
+- From orchestr, `python scripts/check_sandbox.py` passed with the existing local node:20-slim image, ID prefix `2cf067cfed83`. The controlled suite verified UID, loopback-only interfaces, no Docker socket, no synthetic credential, no Git metadata, no untracked file, immutable input and disposable writes. Semgrep was stubbed. No image pull or network install was needed.
+- From orchestr, `python scripts/check_services.py` passed against disposable PostgreSQL, PgBouncer and Redis. It covered migration, persistence, worker function replay, competing claims, session revocation and notification. Temporary containers and their network were removed.
+- Four legacy traces and the A16 memory lifecycle passed. No independent ARQ restart, live GitHub delivery, real provider pipeline, host pilot or operational metrics were tested.

@@ -1,0 +1,24 @@
+# Deployment security model
+22 December 2026 • Local validation only
+
+## Who may do what
+
+The API owns session and admission decisions. Authenticated and guest users can request the bundled fixture during the release hold. A demo never receives a GitHub credential or a deployment target. Manual delivery for eligible pre-existing candidates remains a separate owner-authorized action. No production provider operation was tested. Do not expose the application publicly.
+
+The repository worker and deployment agent are distinct security principals. Only a dedicated, isolated repository test worker may invoke its sandbox runtime. Never grant the deployment agent a Docker socket, Docker group membership, general sudo, a shell or host write access. This milestone does not provision any host agent.
+
+## Repository execution
+
+- Apply the same release revision to API and workers. Stop older worker versions before resuming queued work. Keep both release holds in force. Do not bypass them using a previous build.
+- Use an operator-controlled executable search path, private scratch storage and a protected workspace root. Child processes receive platform bootstrap variables and a fresh home. A clone or push has a destination-scoped credential exception. Static analysis and model calls are separate trust boundaries.
+- Preinstall reviewed images and dependencies outside any run. The suite has no external network, automatic image pulls or installation phase. A fixed container entry point copies a read-only tracked snapshot into memory. Scripts only run as an unprivileged user in that container.
+- Resource limits are one CPU, 1 GiB RAM, 256 processes, 192 MiB workspace and 64 MiB temporary storage. Snapshot limits are 10,000 files, 8 MiB each, 64 MiB total and depth 32. Exceeding limits must prevent verification.
+- Do not put secrets in tracked files. Temporary test data is removed on normal exit. Retained application workspaces and model transmissions require separate A11 review. Do not send private source to providers during this hold.
+
+## Infrastructure boundary
+
+Existing operator-provided recordings bind the owner, target, repository, base commit, scope, revision and expiry. New fixture runs cannot select targets. Host evidence is read-only. Recommendations require impact, pre-checks, rollback and manual verification. No live collection, network probing, host remediation or new enrollment authority is introduced.
+
+## Incident and rollback
+
+On unexpected execution, disable admission, stop queue consumers and preserve restricted logs. Reconcile pending GitHub state before considering a retry. Revoke potentially exposed credentials through the provider. Roll back only in an isolated environment with external admission and publication disabled. A rollback must not restore the old host fallback on an exposed worker.
