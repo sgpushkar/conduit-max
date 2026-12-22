@@ -3,6 +3,7 @@ import re
 import sys
 from pathlib import Path
 from app import config
+from app.security.disclosure import restricted_source
 from app.models.schemas import FileChange, Finding, Patch, ScanResult
 from app.services import llm, patches
 from app.services.proc import run_cmd
@@ -187,6 +188,8 @@ async def _patch_batch(
     ctx = []
     for rel_file, f_list in files_to_findings.items():
         p = files.path(rel_file)
+        if restricted_source(p):
+            return False, "", "Sensitive source excluded from model context"
         if p.is_file() and workdir.resolve() in p.resolve().parents:
             raw_content = p.read_text(encoding="utf-8", errors="replace")
             content = extract_windowed_context(raw_content, f_list)

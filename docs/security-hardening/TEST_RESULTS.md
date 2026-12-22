@@ -35,3 +35,7 @@ At `43a8e8c` all six suites passed **959** cases. On the implementation branch, 
 ## A7 destination checks
 
 Eleven synthetic cases failed before the transport change. All 31 destination and isolation tests then passed, including a fail-closed Git capability check. All six suites passed **979** cases (96 orchestr, 350 pushkar, 392 yash, 79 soham, 54 sukant, 8 viewr). Both TypeScript checks, four parity traces and the A16 lifecycle passed. DNS answers, HTTP requests and Git transports were mocked for destination tests. No live GitHub, firewall or staging result is implied.
+
+## A11 disclosure checks
+
+Five synthetic cases reproduced query credential, prompt, exception and stream disclosure. Nine focused tests passed after filtering. The six suites passed **988** cases (105 orchestr, 350 pushkar, 392 yash, 79 soham, 54 sukant, 8 viewr), both TypeScript checks, four parity traces and A16 lifecycle. HTTPX send was replaced for canary tests. No external model or production log collector was exercised.

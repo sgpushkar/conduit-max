@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 from app.models.schemas import Patch, Review, ScanResult
 from app.services import llm
+from app.security.disclosure import restricted_source
 
 ALLOWED_VERDICTS = {"approved", "changes_requested", "rejected"}
 
@@ -25,6 +26,8 @@ def _changed_file_excerpts(workdir: Path | None, diff: str, max_chars: int = 400
     used = 0
     for rel in dict.fromkeys(files):
         p = (root / rel).resolve()
+        if restricted_source(p):
+            raise llm.LLMUnavailable("Sensitive source excluded from model context")
         if root in p.parents and p.is_file():
             snippet = p.read_text(encoding="utf-8", errors="replace")[:1500]
             block = f"FILE {rel}:\n{snippet}"

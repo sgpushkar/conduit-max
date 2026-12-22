@@ -26,3 +26,9 @@ On unexpected execution, disable admission, stop queue consumers and preserve re
 ## Outbound network policy
 
 Keep repository workers isolated by default. Before enabling remote access, enforce an operator-managed outbound allowlist for GitHub HTTPS and the designated resolver. Deny internal and metadata networks, record denied connections and verify the policy from the deployed worker. Restrict model traffic separately. Application checks in `security/egress.py` and `services/proc.py` do not configure the host firewall. Validate certificate names and address pinning with the actual Git and TLS builds before enabling remote runs.
+
+## Model disclosure and source retention
+
+Only controlled fixtures are approved during the hold. Keep model credentials unset unless the endpoint and source have explicit approval. Configured endpoints must be trusted HTTPS providers. The application permits up to 65,536 combined prompt characters including finding context, diffs and feedback. It masks recognized credentials and denies common key and environment files. Pattern matching cannot recognize every sensitive value.
+
+Do not persist raw prompts, responses or debug request bodies in logs. Disable provider training and require documented zero retention before approving private source. Keep raw artifacts in the authorized workspace and run store only. Target a maximum of 24 hours for source and diffs, then purge copies and backups under the same policy. Workspace pruning defaults to 24 hours and 25 workspaces. It is opportunistic. Database expiry, backups and provider deletion still require operational evidence. SSE filtering leaves the underlying record intact. Do not treat it as storage sanitization.
