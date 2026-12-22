@@ -2,6 +2,7 @@ import json
 import re
 from pathlib import Path
 from app.models.schemas import Patch, Review, ScanResult
+from app.agents.coder import why_manual
 from app.services import llm
 from app.security.disclosure import restricted_source
 
@@ -49,7 +50,7 @@ async def review(scan: ScanResult, patch: Patch, workdir: Path | None = None) ->
     try:
         findings_txt = "\n".join(
             f"{f.id} [{f.severity}] {f.rule} {f.file}:{f.line} {f.message}"
-            for f in scan.findings
+            for f in scan.findings if not why_manual(f)  # the Coder never saw those
         )
         prompt = "FINDINGS:\n" + findings_txt + "\n\nDIFF:\n" + patch.diff
         excerpts = _changed_file_excerpts(workdir, patch.diff)

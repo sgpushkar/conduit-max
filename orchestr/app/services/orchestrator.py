@@ -412,7 +412,9 @@ class Orchestrator:
                     restore_checkpoint = True
                     feedback = run.patch.note or "Previous patch failed to apply cleanly; regenerate a minimal valid patch."
                     run.patch_history.append(PatchAttempt(attempt=attempt, diff="", explanation=feedback))
-                    if attempt == run.max_attempts or run.patch.note == coder.NOTHING_TO_PATCH:
+                    if run.patch.note.startswith(coder.NOTHING_TO_PATCH):
+                        return await settle(self._go(run, RunState.completed, run.patch.note))
+                    if attempt == run.max_attempts:
                         return await settle(self._fail(run, f"Patch {run.patch.status}: {run.patch.note}"))
                     return "patch"
                 run.files = changed_files(run.patch.diff)

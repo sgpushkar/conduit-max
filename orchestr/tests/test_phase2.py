@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock
 
 import pytest
 
-from app.agents import coder, scanner, tester
+from app.agents import coder, reviewer, scanner, tester
 from app.models.schemas import (CheckResult, Finding, Patch, Review, RunCreate, RunState, ScanResult, TestReport)
 from app.services import llm, patches
 from app.services.orchestrator import Orchestrator, compute_partial, compute_verdict
@@ -186,3 +186,38 @@ async def test_one_run_at_a_time_and_waiting_run_can_be_cancelled():
     release.set()
     await asyncio.gather(*controller.tasks.values())
     assert peak == 1 and runs[2].state == RunState.cancelled
+
+
+CSRF = "javascript.express.security.audit.express-check-csurf-middleware-usage.express-check-csurf-middleware-usage"
+MANUAL = [finding("server/tests/a.test.js", i=1), finding("app.js", i=2).model_copy(update={"rule": CSRF})]
+
+
+async def test_findings_it_cannot_fix_never_reach_the_models(tmp_path, monkeypatch):
+    work = repo(tmp_path, {"a.py": "x = 1\n", "app.js": "x\n"})
+    ask = AsyncMock(return_value=EDIT.format("x = 2"))
+    monkeypatch.setattr(llm, "complete", ask)
+    scan = ScanResult(status="ok", findings=[finding("a.py", i=3), *MANUAL])
+    result = await coder.patch(work, scan)
+    assert result.status == "ok" and ask.await_count == 1
+    assert "app.js (" in result.explanation and "a.test.js (" in result.explanation  # still reported
+    ask.return_value = '{"verdict": "approved", "issues": [], "summary": ""}'
+    await reviewer.review(scan, result)
+    asked = ask.await_args.args[1]
+    assert "a.py" in asked and "csurf" not in asked and "a.test.js" not in asked
+
+
+async def test_only_unfixable_findings_end_the_run_without_failing(monkeypatch):
+    class Manual(Partial):
+        async def scan(self, work):
+            return ScanResult(status="ok", findings=MANUAL)
+
+        async def patch(self, work, scan, feedback=None):
+            return await coder.patch(work, scan, feedback)
+    ask = AsyncMock()
+    monkeypatch.setattr(llm, "complete", ask)
+    controller = Orchestrator(Manual())
+    run = controller.create(RunCreate(repo_url="https://github.com/example/example"), "123")
+    await controller._execute(run)
+    assert run.state == RunState.completed and run.attempts == 1 and not ask.await_count
+    assert not run.verified and not run.partial and len(run.scan.findings) == 2
+    assert "2 finding(s) need a manual check" in run.history[-1].note and "app.js" in run.history[-1].note

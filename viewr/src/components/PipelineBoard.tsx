@@ -44,7 +44,7 @@ export function pipelineSnapshot(run:Run) {
         run.target_id ? "Recorded coverage only" : "Code-only run"),
       infra_analyzer: agent(!run.target_id ? "skipped" : run.infrastructure ? "completed" : "unvisited",
         run.target_id ? "Recorded target analysis" : "Code-only run"),
-      coder: agent(phase("patching",result(run.patch?.status)), run.patch ? run.files.length + " files" : "Patch generation"),
+      coder: agent(phase("patching",result(run.state === "completed" && run.patch?.status === "failed" ? "skipped" : run.patch?.status)), run.patch ? run.files.length + " files" : "Patch generation"),
       reviewer: agent(run.state === "patching" && run.attempts > 1 ? "queued" :
         phase("reviewing", changes ? "incomplete" : result(run.review?.status)),
         changes ? "Asked for changes" : run.review?.verdict ?? "Patch review"),

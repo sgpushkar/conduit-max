@@ -299,7 +299,18 @@ def _is_test(name: str) -> bool:
     return any(marker in path for marker in ("/test/", "/tests/", ".test.", ".spec.", "/test_", "_test."))
 
 
-NOTHING_TO_PATCH = "No actionable target findings to patch"
+NOTHING_TO_PATCH = "Nothing here that CONDUIT can fix"
+# Semgrep only accepts a CSRF package here, and the Coder may not add packages. Asking anyway produced fake middleware.
+NEEDS_PACKAGE = "express-check-csurf-middleware-usage"
+
+
+def why_manual(finding: Finding) -> str:
+    """Why no patch from CONDUIT can clear this finding, or "" if one can."""
+    if _is_test(finding.file):
+        return "existing tests are read-only"
+    if finding.rule.endswith(NEEDS_PACKAGE):
+        return "check by hand whether it needs a CSRF package; CONDUIT does not add packages"
+    return ""
 
 
 async def patch(
@@ -310,16 +321,16 @@ async def patch(
 ) -> Patch:
     # Prioritize application source code files over test harness files
     SEV = {"critical": 4, "high": 3, "medium": 2, "low": 1, "info": 0}
-    src_findings = [f for f in scan.findings if not _is_test(f.file)]
+    src_findings = [f for f in scan.findings if not why_manual(f)]
     src_findings.sort(key=lambda f: SEV.get(f.severity.lower(), 1), reverse=True)
     targets = src_findings[:config.MAX_FINDINGS_PER_RUN]
+    skipped = list(dict.fromkeys(f"{f.file} ({why_manual(f)})" for f in scan.findings if why_manual(f)))
     if not targets:
-        return Patch(status="failed", note=NOTHING_TO_PATCH)
+        return Patch(status="failed", note=f"{NOTHING_TO_PATCH}. {len(scan.findings)} finding(s) need a manual check: "
+                                           + "; ".join(skipped[:5]))
     by_file: dict[str, list[Finding]] = {}
     for f in targets:
         by_file.setdefault(f.file, []).append(f)
-    skipped = [f"{name} (existing tests are read-only)" for name in
-               dict.fromkeys(f.file for f in scan.findings if _is_test(f.file))]
 
     explanations: list[str] = []
     last_diff = ""

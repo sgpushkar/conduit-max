@@ -22,6 +22,11 @@ describe("pipeline board", () => {
     expect(status({ state: "scanning", inventory: { status: "completed" } })).toEqual(["completed", "running"]);
   });
 
+  it("does not show the Coder as failed when there was nothing it could fix", () => {
+    const coder = (state: Run["state"]) => pipelineSnapshot(run({ state, patch: { status: "failed" } as Run["patch"] })).agents.coder.status;
+    expect([coder("completed"), coder("failed")]).toEqual(["skipped", "failed"]);
+  });
+
   it("draws the loop back to the Coder", () => {
     const retried = run({ state: "patching", attempts: 3, patch_history: [
       { attempt: 1, review_verdict: "approved", tests_passed: false },

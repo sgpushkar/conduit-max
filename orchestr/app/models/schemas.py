@@ -27,7 +27,7 @@ ALLOWED = {
     RunState.queued: {RunState.cloning, RunState.scanning} | _X,
     RunState.cloning: {RunState.scanning} | _X,
     RunState.scanning: {RunState.patching, RunState.completed} | _X,
-    RunState.patching: {RunState.patching, RunState.reviewing, RunState.awaiting_approval} | _X,
+    RunState.patching: {RunState.patching, RunState.reviewing, RunState.awaiting_approval, RunState.completed} | _X,
     RunState.reviewing: {RunState.patching, RunState.testing, RunState.rejected, RunState.completed,
                          RunState.awaiting_approval} | _X,
     RunState.testing: {RunState.patching, RunState.awaiting_approval, RunState.completed} | _X,
