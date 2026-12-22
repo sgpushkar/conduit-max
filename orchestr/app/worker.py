@@ -1,7 +1,8 @@
 """arq worker: `arq app.worker.WorkerSettings` (from orchestr/)."""
 import asyncio
+import os
 import time
-from contextlib import suppress
+from contextlib import AsyncExitStack, suppress
 
 from arq import cron
 from arq.connections import RedisSettings
@@ -14,8 +15,20 @@ from app.services.runtime import observe
 
 
 async def startup(ctx):
-    ctx["engine"] = make_engine(config.DATABASE_URL)
-    ctx["orch"] = Orchestrator(store=PgStore(make_sessionmaker(ctx["engine"]), ctx["redis"]))
+    from coordination.checkpoints import Database, postgres
+    async with AsyncExitStack() as stack:
+        ctx["engine"] = make_engine(config.DATABASE_URL)
+        stack.push_async_callback(ctx["engine"].dispose)
+        store = PgStore(make_sessionmaker(ctx["engine"]), ctx["redis"])
+        checkpoint_db = os.getenv("CONDUIT_CHECKPOINT_DB")
+        if checkpoint_db:
+            database = Database.model_validate_json(checkpoint_db)
+            store.checkpointer = await stack.enter_async_context(
+                postgres(database, os.environ["CONDUIT_CHECKPOINT_PASSWORD"]))
+        elif config.PRODUCTION:
+            raise RuntimeError("Production worker requires a checkpoint database")
+        ctx["orch"] = Orchestrator(store=store)
+        ctx["resources"] = stack.pop_all()
     ctx["observer"] = asyncio.create_task(observe(ctx["redis"]))
 
 
@@ -23,7 +36,7 @@ async def shutdown(ctx):
     ctx["observer"].cancel()
     with suppress(asyncio.CancelledError):
         await ctx["observer"]
-    await ctx["engine"].dispose()
+    await ctx["resources"].aclose()
 
 
 async def execute_run(ctx, run_id: str, enc_token: str = ""):

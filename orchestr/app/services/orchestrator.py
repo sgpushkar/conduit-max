@@ -376,7 +376,8 @@ class Orchestrator:
                     return await self._go(run, RunState.completed, "Not verified")
                 return "patch"
 
-            await team.execute(run, work, self.pipe, self.store, clone=clone, patch=patch, review=review, test=test)
+            await team.execute(run, work, self.pipe, self.store, clone=clone, patch=patch,
+                               review=review, test=test, resume=resume)
             if run.state in TERMINAL:
                 return
             if run.scan.status != "ok":

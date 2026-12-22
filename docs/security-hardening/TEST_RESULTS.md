@@ -56,3 +56,8 @@ The original digest stayed constant across repository changes. The initial provi
 ## Worker recovery and dashboard observations
 
 The six suites passed 1,015 tests (132 orchestr, 350 pushkar, 392 yash, 79 soham, 54 sukant and 8 viewr). Both TypeScript checks passed. A disposable service test interrupted a real ARQ process after an inert scan, advanced the row age to simulate lease expiry, then launched a separate replacement. It reached one completed state without repeating the scan. The parent process observed committed SSE snapshots. Chrome built and exercised the UI, switched the session while a report was open and checked that the second account received 404 for the previous report and diff. This does not establish recovery of arbitrary interrupted provider writes.
+
+
+## PostgreSQL checkpoint follow-up
+
+Eight focused cases passed including the saver-enabled resume path and changed workspace rejection. The disposable PostgreSQL stack passed a second process interruption exercise with AsyncPostgresSaver enabled. The test deliberately exited after the run snapshot commit and before the graph committed the next stage. A fresh process reconciled the checkpoint without rerunning the scan. The fixture had no findings. No real remote provider, private source or externally hosted database was used.

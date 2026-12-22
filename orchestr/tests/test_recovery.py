@@ -50,7 +50,8 @@ async def test_durable_cancel(tmp_path):
 
 
 @pytest.mark.parametrize("tamper", [False, True])
-async def test_resume_saved_scan_once(tmp_path, monkeypatch, tamper):
+@pytest.mark.parametrize("checkpointed", [False, True])
+async def test_resume_saved_scan_once(tmp_path, monkeypatch, tamper, checkpointed):
     from pathlib import Path
     from app import config
     from app.models.schemas import ScanResult
@@ -58,6 +59,9 @@ async def test_resume_saved_scan_once(tmp_path, monkeypatch, tamper):
 
     monkeypatch.setattr(config, "WORKSPACE_DIR", tmp_path / "work")
     store = await mk(tmp_path)
+    if checkpointed:
+        from coordination.checkpoints import memory
+        store.checkpointer = memory()
     run = Run(repo_url=DEMO_URL, demo=True)
     await store.save(run)
     barrier = asyncio.Event()

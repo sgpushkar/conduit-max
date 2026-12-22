@@ -41,3 +41,6 @@ The worker records a scan checkpoint on a controlled fixture in the existing run
 6. Review the deployment foundation before a controlled read-only pilot. There is no tracked top-level `agent/` at this baseline. Use Soham's existing contracts. Evaluation requires independently labeled cases and documented denominators.
 
 No step above authorizes production rollout, host modification or a live provider test.
+
+
+The application graph now accepts the existing LangGraph PostgreSQL saver with synchronous durability. Production workers require explicit checkpoint configuration. An interrupted fixture with a validated, persisted scan can continue from the scan boundary. Inconsistent graph and run state stops recovery. Recovery of arbitrary intermediate stages, provider operations and deployed TLS verification remains outstanding.

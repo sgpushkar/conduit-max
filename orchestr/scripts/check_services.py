@@ -13,6 +13,10 @@ from cryptography.fernet import Fernet
 
 async def fixture_worker(mode):
     from arq.worker import Worker
+    from coordination.checkpoints import serializer
+    from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+    from psycopg import AsyncConnection
+    from psycopg.rows import dict_row
     from app.worker import WorkerSettings, startup, shutdown
     from app.services.orchestrator import Pipeline
     from app.models.schemas import ScanResult
@@ -26,6 +30,13 @@ async def fixture_worker(mode):
     async def setup(ctx):
         await startup(ctx)
         orch = ctx["orch"]
+        # Direct disposable loopback PostgreSQL only. No production credentials.
+        dsn = os.environ["MIGRATION_DATABASE_URL"].replace("postgresql+asyncpg:", "postgresql:")
+        conn = await AsyncConnection.connect(dsn, autocommit=True, row_factory=dict_row)
+        ctx["resources"].push_async_callback(conn.close)
+        orch.store.checkpointer = AsyncPostgresSaver(conn, serde=serializer())
+        if mode == "interrupt":
+            await orch.store.checkpointer.setup()
         orch.pipe = Fixture()
         save = orch.store.save
 
@@ -170,6 +181,8 @@ def main():
     if len(sys.argv) == 2 and sys.argv[1] in ("interrupt", "resume"):
         if os.environ.get("CONDUIT_DISPOSABLE_CHECK") != "1":
             raise RuntimeError("Fixture workers require a disposable stack")
+        if sys.platform == "win32":
+            asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
         asyncio.run(fixture_worker(sys.argv[1]))
         return
     name = "conduittest" + secrets.token_hex(6)
@@ -196,7 +209,8 @@ def main():
             def port(service, number):
                 return int(compose("port", service, number).rsplit(":", 1)[1])
             db = "postgresql+asyncpg://postgres:" + password + "@127.0.0.1:"
-            os.environ.update(CONDUIT_DISPOSABLE_CHECK="1", LLM_API_KEY="", DATABASE_URL=db + str(port("pool", "5432")) + "/test",
+            os.environ.update(CONDUIT_DISPOSABLE_CHECK="1", CONDUIT_CHECKPOINT_DB="", ENV="dev",
+                              LLM_API_KEY="", DATABASE_URL=db + str(port("pool", "5432")) + "/test",
                               MIGRATION_DATABASE_URL=db + str(port("db", "5432")) + "/test",
                               REDIS_URL=f"redis://:{password}@127.0.0.1:{port('cache', '6379')}/0",
                               WORKSPACE_DIR=str(Path(d) / "workspace"), CONDUIT_TARGET_RECORDS="",

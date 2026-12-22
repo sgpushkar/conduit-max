@@ -175,7 +175,7 @@ async def resume_scan(run, work, pipeline):
     return "patch" if run.scan.findings else END
 
 
-async def execute(run: Run, work, pipeline, store, *, clone, patch, review, test):
+async def execute(run: Run, work, pipeline, store, *, clone, patch, review, test, resume=False):
     """Keep credentials, raw observations and mutable workspaces out of graph channels."""
     context = None
 
@@ -234,10 +234,38 @@ async def execute(run: Run, work, pipeline, store, *, clone, patch, review, test
 
     actions = dict(clone=clone, inventory=analyze, scan=scan, inspect=inspect,
                    patch=patch, review=review, test=test)
-    graph = compile_steps(Workflow, {k: guarded(k, fn) for k, fn in actions.items()}, lambda s: s["stage"])
+    saver = getattr(store, "checkpointer", None)
+    graph = compile_steps(Workflow, {k: guarded(k, fn) for k, fn in actions.items()},
+                          lambda s: s["stage"], saver=saver)
     deadline = run.policy.get("worker_deadline")
     remaining = min(3500, deadline - datetime.now(timezone.utc).timestamp()) if deadline else 3500
-    await asyncio.wait_for(graph.ainvoke({"stage": "clone", "attempt": 0}), timeout=remaining)
+
+    async def invoke_graph():
+        initial = {"stage": "clone", "attempt": 0}
+        if saver is None:
+            return await graph.ainvoke(initial)
+        scope = Scope(run_id=run.id, owner_id=run.user_id)
+        thread = scope.opaque_id("orchestr-v1", run.target_pin or "repository")
+        options = {"configurable": {"thread_id": thread}}
+        saved = await graph.aget_state(options)
+        if not resume:
+            if saved.values:
+                raise PermissionError("Graph already initialized")
+            return await graph.ainvoke(initial, options, durability="sync")
+        await guard()
+        stage = await resume_scan(run, work, pipeline)
+        # The run row may commit just before the graph writes its next stage.
+        # Advance only with revalidated evidence, never repeat the scan.
+        if saved.next == ("scan",) and saved.values == {"stage": "scan", "attempt": 0}:
+            await graph.aupdate_state(options, {"stage": stage, "attempt": 0}, as_node="scan")
+            saved = await graph.aget_state(options)
+        if (saved.values != {"stage": stage, "attempt": 0}
+                or saved.next != (() if stage == END else (stage,))):
+            raise PermissionError("Checkpoint does not match the committed scan")
+        if saved.next:
+            await graph.ainvoke(None, options, durability="sync")
+
+    await asyncio.wait_for(invoke_graph(), timeout=remaining)
 
 
 def digest(run):
