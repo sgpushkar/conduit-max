@@ -136,7 +136,8 @@ def test_integrity_and_rescan_without_behavior_are_insufficient():
     assert not compute_verdict(APPROVE, results)
 
 
-async def test_competing_workers_and_stale_policy(tmp_path):
+async def test_competing_workers_and_stale_policy(tmp_path, monkeypatch):
+    monkeypatch.setattr(config, "AUTO_PUBLISH_RELEASED", True)  # simulate a pre-hold job
     store = await mk(tmp_path)
     controller = Orchestrator(store=store)
     run = controller.create(RunCreate(repo_url=URL, auto_pr=True), "123")

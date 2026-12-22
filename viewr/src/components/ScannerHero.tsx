@@ -34,6 +34,8 @@ interface ScannerHeroProps {
   busy: boolean;
   onOpenAuth: () => void;
   serverTokenConfigured?: boolean;
+  fixtureOnly?: boolean;
+  allowAutoPublish?: boolean;
 }
 
 const PRESETS = [
@@ -43,8 +45,8 @@ const PRESETS = [
   { label: "Gin Framework", url: "https://github.com/gin-gonic/gin", branch: "master" },
 ];
 
-export default function ScannerHero({ user, onLaunch, busy, onOpenAuth, serverTokenConfigured = false }: ScannerHeroProps) {
-  const [repoUrl, setRepoUrl] = useState("https://github.com/sgpushkar/Vulnerability-repo_test");
+export default function ScannerHero({ user, onLaunch, busy, onOpenAuth, serverTokenConfigured = false, fixtureOnly = false, allowAutoPublish = false }: ScannerHeroProps) {
+  const [repoUrl, setRepoUrl] = useState(fixtureOnly ? "https://github.com/conduit-demo/vulnerable-fixture" : PRESETS[0].url);
   const [branch, setBranch] = useState("main");
   const [branchesList, setBranchesList] = useState<string[]>(["main"]);
   const [autoPr, setAutoPr] = useState(false);
@@ -101,7 +103,7 @@ export default function ScannerHero({ user, onLaunch, busy, onOpenAuth, serverTo
     if (!repoUrl.trim() || busy) return;
     const canAutoPr = resolveAutoPrSetting({
       hasCredentials: Boolean(user?.has_token || customPat.trim()),
-      userExplicitlyEnabled: autoPr, migrationPauseAutoPr: !!targetId
+      userExplicitlyEnabled: autoPr, migrationPauseAutoPr: fixtureOnly || !allowAutoPublish || !!targetId
     });
     const args = [repoUrl.trim(), branch, canAutoPr, customPat.trim() || undefined, generateRegressionTest] as const;
     if (targetId) onLaunch(...args, targetId);
@@ -135,7 +137,7 @@ export default function ScannerHero({ user, onLaunch, busy, onOpenAuth, serverTo
           <div className="scan-header-left">
             <div>
               <h2 className="scan-header-title">Repository</h2>
-              <p className="scan-header-desc">Enter a Git URL or pick a repository</p>
+              <p className="scan-header-desc">{fixtureOnly ? "Bundled fixture only. Remote runs and automated publication are paused." : "Enter a Git URL or pick a repository"}</p>
             </div>
           </div>
 
@@ -144,7 +146,7 @@ export default function ScannerHero({ user, onLaunch, busy, onOpenAuth, serverTo
               type="button"
               className="btn-secondary"
               onClick={() => setIsExplorerOpen(true)}
-              id="btn-browse-repos"
+              id="btn-browse-repos" disabled={fixtureOnly}
             >
               <FolderGit2 size={13} />
               <span>Browse</span>
@@ -196,7 +198,7 @@ export default function ScannerHero({ user, onLaunch, busy, onOpenAuth, serverTo
         )}
 
         {/* Quick Benchmarks */}
-        <div className="presets-bar">
+        {!fixtureOnly && <div className="presets-bar">
           <span className="presets-label">Quick Benchmarks:</span>
           {PRESETS.map((p) => (
             <button
@@ -209,7 +211,7 @@ export default function ScannerHero({ user, onLaunch, busy, onOpenAuth, serverTo
               {p.label}
             </button>
           ))}
-        </div>
+        </div>}
 
         <TargetManagerModal recordingsOnly isOpen={manager} onClose={() => setManager(false)}
           isOwner={Boolean(user?.has_token && !user.demo)} targets={targets} />
@@ -217,7 +219,7 @@ export default function ScannerHero({ user, onLaunch, busy, onOpenAuth, serverTo
           <details className="scope-options">
             <summary>{targetId ? "Code + recorded infrastructure · " + targetId : "Code only · Deployment targets"}</summary>
             {targetError && <p role="alert">Target list unavailable. Only code analysis is available.</p>}
-            <TargetSelector repoUrl={repoUrl} refName={branch} targets={available}
+            <TargetSelector repoUrl={repoUrl} refName={branch} targets={fixtureOnly ? [] : available}
               selectedTargetId={targetId} onSelectTarget={id => { selectTarget(id); setAutoPr(false); }}
               onOpenManager={() => setManager(true)} isGuest={!user?.has_token && !user?.demo} isDemo={Boolean(user?.demo)} />
           </details>
@@ -234,7 +236,7 @@ export default function ScannerHero({ user, onLaunch, busy, onOpenAuth, serverTo
                   className="text-input"
                   type="url"
                   placeholder="https://github.com/owner/repository"
-                  value={repoUrl}
+                  value={repoUrl} readOnly={fixtureOnly}
                   onChange={(e) => {
                     setRepoUrl(e.target.value);
                     setSelectedRepo(null);
@@ -261,7 +263,7 @@ export default function ScannerHero({ user, onLaunch, busy, onOpenAuth, serverTo
                   className="select-input"
                   value={branch}
                   onChange={(e) => setBranch(e.target.value)}
-                  disabled={busy || fetchingBranches}
+                  disabled={busy || fixtureOnly || fetchingBranches}
                 >
                   {branchesList.map((b) => (
                     <option key={b} value={b}>
@@ -294,7 +296,7 @@ export default function ScannerHero({ user, onLaunch, busy, onOpenAuth, serverTo
                     id="check-auto-pr"
                     type="checkbox"
                     checked={autoPr}
-                    disabled={busy || !!targetId}
+                    disabled={busy || fixtureOnly || !allowAutoPublish || !!targetId}
                     onChange={(e) => setAutoPr(e.target.checked)}
                   />
                   <div className="checkbox-text">
@@ -317,7 +319,7 @@ export default function ScannerHero({ user, onLaunch, busy, onOpenAuth, serverTo
                   </div>
                 </label>
 
-                {user?.has_token ? (
+                {fixtureOnly ? <small>Fixture runs use no GitHub credentials.</small> : user?.has_token ? (
                   <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: "13px", color: "var(--emerald)", padding: "10px 4px" }}>
                     <Shield size={15} />
                     <span>Connected as <b>@{user.login}</b> — Full repository access enabled for private cloning &amp; PR creation.</span>
@@ -358,7 +360,7 @@ export default function ScannerHero({ user, onLaunch, busy, onOpenAuth, serverTo
               <input
                 type="checkbox"
                 checked={autoPr}
-                disabled={busy || !!targetId}
+                disabled={busy || fixtureOnly || !allowAutoPublish || !!targetId}
                 onChange={(e) => setAutoPr(e.target.checked)}
                 style={{ accentColor: "#ededef" }}
               />

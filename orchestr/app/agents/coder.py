@@ -239,7 +239,8 @@ async def _collect_file_changes(workdir: Path, rel_files: list[str]) -> list[Fil
         if root not in target.parents:
             continue
         c_before, before_txt = await run_cmd(["git", "show", f"HEAD:{rel}"], cwd=workdir)
-        before = before_txt if c_before == 0 else ""
+        # Match Path.read_text newline handling in the display model only.
+        before = before_txt.replace("\r\n", "\n") if c_before == 0 else ""
         after = target.read_text(encoding="utf-8", errors="replace") if target.is_file() else ""
         changes.append(FileChange(file=rel, before=before, after=after))
     return changes

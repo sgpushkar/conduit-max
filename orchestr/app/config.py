@@ -21,7 +21,10 @@ ALLOW_DOCKER_TESTS = _b("ALLOW_DOCKER_TESTS", True)
 STEP_TIMEOUT = int(os.getenv("STEP_TIMEOUT_SECONDS", "300"))
 MAX_OUTPUT_CHARS = 8000
 MAX_FINDINGS_PER_RUN = int(os.getenv("MAX_FINDINGS_PER_RUN", "50"))
-ALLOW_DOCKER_DEPENDENCY_INSTALL = _b("ALLOW_DOCKER_DEPENDENCY_INSTALL", False)
+# V1 release holds require a reviewed code change. Legacy environment keys are inert.
+ALLOW_DOCKER_DEPENDENCY_INSTALL = False
+REMOTE_RUNS_RELEASED = False
+AUTO_PUBLISH_RELEASED = False
 SHALLOW_CLONE = _b("SHALLOW_CLONE", False)
 WORKSPACE_TTL_HOURS = int(os.getenv("WORKSPACE_TTL_HOURS", "24"))
 WORKSPACE_MAX_COUNT = int(os.getenv("WORKSPACE_MAX_COUNT", "25"))
@@ -33,7 +36,7 @@ GITHUB_TOKEN = os.getenv("GITHUB_TOKEN", "")
 OAUTH_REDIRECT_URI = os.getenv("OAUTH_REDIRECT_URI", "http://localhost:8000/auth/github/callback")
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173")
 PRODUCTION = os.getenv("ENV", "dev") == "production"
-ALLOW_HOST_TESTS = _b("ALLOW_HOST_TESTS", False)
+ALLOW_HOST_TESTS = False
 TARGET_RECORDS = os.getenv("CONDUIT_TARGET_RECORDS", "")
 SESSION_TTL = int(os.getenv("SESSION_TTL_SECONDS", "28800"))
 MAX_ATTEMPTS = int(os.getenv("MAX_ATTEMPTS", "6"))

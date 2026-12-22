@@ -121,7 +121,9 @@ async def test_auto_mode_off_by_default_and_never_for_unverified():
     assert not o2.pipe.pushed and not r2.pr_url and r2.state == RunState.completed
 
 
-async def test_auto_mode_publishes_verified_only():
+async def test_auto_mode_publishes_verified_only(monkeypatch):
+    from app import config
+    monkeypatch.setattr(config, "AUTO_PUBLISH_RELEASED", True)  # fake provider only
     o = orch(); r = o.create(RunCreate(repo_url=URL, auto_pr=True), "u"); await o._execute(r)
     assert r.pr_url and r.state == RunState.completed and o.pipe.pushed[0].startswith("conduit/")
 

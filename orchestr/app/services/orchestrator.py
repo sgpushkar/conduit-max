@@ -38,7 +38,7 @@ def _auth_env(token: str):
     if not token:
         return {}
     b = base64.b64encode(f"x-access-token:{token}".encode()).decode()  # via env: not visible in argv
-    return {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "http.extraheader", "GIT_CONFIG_VALUE_0": f"Authorization: Basic {b}"}
+    return {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "http.https://github.com/.extraheader", "GIT_CONFIG_VALUE_0": f"Authorization: Basic {b}"}
 
 
 class Pipeline:
@@ -48,6 +48,8 @@ class Pipeline:
             for a in (["init", "-q"], ["add", "."], ["-c", "user.name=c", "-c", "user.email=c@c", "commit", "-qm", "fixture"]):
                 await run_cmd(["git", *a], cwd=dest)
             return
+        if not config.REMOTE_RUNS_RELEASED:
+            raise PermissionError("Remote runs are on security hold")
         args = ["git", "clone", "--no-tags", "--config", "core.hooksPath="]
         if config.SHALLOW_CLONE:
             args += ["--depth", "1"]
@@ -160,7 +162,7 @@ class Orchestrator:
             demo=demo,
             max_attempts=config.MAX_ATTEMPTS,
             generate_regression_test=req.generate_regression_test,
-            policy={"auto_pr": bool(req.auto_pr and not demo), "actions": []},
+            policy={"auto_pr": bool(config.AUTO_PUBLISH_RELEASED and req.auto_pr and not demo), "actions": []},
         )
         run.history.append(StageEvent(state=RunState.queued, at=datetime.now(timezone.utc)))
         self.runs[run.id], self._tokens[run.id] = run, token
@@ -389,7 +391,7 @@ class Orchestrator:
 
             await self._go(run, RunState.awaiting_approval, "Verified; ready to raise Pull Request")
             
-            if run.policy["auto_pr"] and not run.demo and not run.target_id:
+            if config.AUTO_PUBLISH_RELEASED and run.policy["auto_pr"] and not run.demo and not run.target_id:
                 latest = await self.store.get(run.id)
                 if not latest or not latest.policy.get("auto_pr") or await self.store.is_cancelled(run.id):
                     return
@@ -423,6 +425,8 @@ class Orchestrator:
         action: str = "pr",
         automatic: bool = False,
     ) -> dict:
+        if automatic and not config.AUTO_PUBLISH_RELEASED:
+            raise PolicyError(403, "Automated publication is paused")
         if (run.state != RunState.awaiting_approval or not run.verified or not run.patch
                 or run.policy.get("delivery_intent")
                 or not run.artifact_digest or team.digest(run) != run.artifact_digest

@@ -133,7 +133,8 @@ async def auth_config():
     return {
         "github_configured": config.GITHUB_CONFIGURED,
         "pat_supported": True,
-        "direct_scan": True,
+        "direct_scan": config.REMOTE_RUNS_RELEASED,
+        "auto_publish": config.AUTO_PUBLISH_RELEASED,
         "demo_available": not config.GITHUB_CONFIGURED,
         "server_token_configured": False,
     }

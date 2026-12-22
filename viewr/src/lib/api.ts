@@ -156,7 +156,7 @@ const post = <T,>(path: string, body?: unknown) =>
   f<T>(path, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) });
 
 export const authConfig = () =>
-  f<{ github_configured: boolean; pat_supported: boolean; direct_scan: boolean; demo_available: boolean; server_token_configured?: boolean }>("/api/auth-config");
+  f<{ github_configured: boolean; pat_supported: boolean; direct_scan: boolean; auto_publish?: boolean; demo_available: boolean; server_token_configured?: boolean }>("/api/auth-config");
 
 export const me = async () => {
   const guard = session.beginRequest(null);

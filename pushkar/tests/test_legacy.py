@@ -24,6 +24,9 @@ def backend(tmp_path, monkeypatch):
     config.WORKSPACE_TTL_HOURS = 24
     config.WORKSPACE_MAX_COUNT = 25
     config.MAX_ATTEMPTS = 2
+    config.AUTO_PUBLISH_RELEASED = False
+    config.REMOTE_RUNS_RELEASED = False
+    config.ALLOW_DOCKER_TESTS = False
     config.STEP_TIMEOUT = 10
     config.TARGET_RECORDS = ""
     config.GITHUB_TOKEN = ""
@@ -76,16 +79,27 @@ def test_block_legacy_false_verification(backend, tmp_path, monkeypatch, case):
     service, models = backend
     from app.agents import scanner, tester
 
+    from app.services.proc import run_cmd
+    source = tmp_path / "example.txt"
+    source.write_bytes(b"before\n")
+    for args in (["init", "-q"], ["add", "example.txt"],
+                 ["-c", "user.name=test", "-c", "user.email=test@invalid", "commit", "-qm", "fixture"]):
+        assert asyncio.run(run_cmd(["git", *args], cwd=tmp_path))[0] == 0
+    source.write_bytes(b"after\n")
+    code, diff = asyncio.run(run_cmd(["git", "diff"], cwd=tmp_path))
+    assert code == 0 and diff
+
     async def command(args, **kwargs):
-        if args == ["git", "diff", "--name-only"]:
-            return 0, "example.txt"
-        assert "--reverse" in args and "--check" in args
-        return (1, "mismatch") if case == "reverse_failed" else (0, "")
+        if args[:2] == ["git", "apply"]:
+            assert "--reverse" in args and "--check" in args
+            if case == "reverse_failed":
+                return 1, "mismatch"
+        return await run_cmd(args, **kwargs)
 
     status = "unavailable" if case == "rescan_unavailable" else "ok"
     monkeypatch.setattr(tester, "run_cmd", command)
     monkeypatch.setattr(scanner, "scan", AsyncMock(return_value=models.ScanResult(status=status)))
-    report = asyncio.run(tester.run_tests(tmp_path, "synthetic diff"))
+    report = asyncio.run(tester.run_tests(tmp_path, diff))
     review = models.Review(status="ok", verdict="approved")
     if case == "reverse_failed":
         assert report.checks[0].status == "failed" and report.checks[0].exit_code == 1

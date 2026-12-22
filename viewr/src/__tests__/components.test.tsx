@@ -163,3 +163,12 @@ describe("CONDUIT viewr components", () => {
     );
   });
 });
+
+it("sends only the bundled fixture during the release hold", () => {
+  const launch = vi.fn().mockResolvedValue(undefined);
+  render(<ScannerHero fixtureOnly user={null} onLaunch={launch} busy={false} onOpenAuth={vi.fn()} />);
+  expect(screen.getByRole("button", {name:"Browse"})).toBeDisabled();
+  expect(screen.getByRole("checkbox", {name:/Auto-raise/})).toBeDisabled();
+  fireEvent.click(screen.getByRole("button", {name:/Launch Remediation/}));
+  expect(launch).toHaveBeenCalledWith("https://github.com/conduit-demo/vulnerable-fixture","main",false,undefined,false);
+});

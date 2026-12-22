@@ -4,41 +4,29 @@ from fastapi import APIRouter, Depends, HTTPException
 from app import config
 from app.security.sessions import Session, current
 from app.services.github import GitHub, GitHubError
-from app.services.orchestrator import DEMO_URL
-from app.services.proc import run_cmd
+from app.services.orchestrator import DEMO_URL, orchestrator
+from app.security.validation import validate_repo_url
 
 router = APIRouter(prefix="/api/repositories", tags=["repositories"])
 NAME = re.compile(r"^[A-Za-z0-9_.-]{1,100}$")
 
 
-async def get_local_workspaces() -> list[dict]:
+async def get_local_workspaces(owner: str) -> list[dict]:
+    """Discovery uses owned history, never an enumeration of other users' checkouts."""
     workspaces = []
-    w_dir = config.WORKSPACE_DIR
-    if not w_dir.exists():
-        return []
-    
-    for item in w_dir.iterdir():
-        if not item.is_dir():
+    root = config.WORKSPACE_DIR.resolve()
+    for run in await orchestrator.list_runs(owner, limit=30):
+        if run.user_id != owner or not run.local_path or run.target_id:
             continue
-        # Check if repo is directly in item or in item/repo
-        target_repo = item / "repo" if (item / "repo" / ".git").exists() else (item if (item / ".git").exists() else None)
-        if target_repo:
-            c, branch_out = await run_cmd(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=target_repo)
-            branch = branch_out.strip() if c == 0 else "main"
-            c2, remote_out = await run_cmd(["git", "config", "--get", "remote.origin.url"], cwd=target_repo)
-            remote = remote_out.strip() if c2 == 0 and remote_out.strip() else f"local://{item.name}"
-            
-            workspaces.append({
-                "full_name": f"local/{item.name}",
-                "html_url": remote,
-                "description": f"Local workspace on disk at {target_repo.resolve()}",
-                "language": "Local",
-                "default_branch": branch,
-                "private": True,
-                "updated_at": "On Disk",
-                "source": "workspace",
-                "local_path": str(target_repo.resolve())
-            })
+        repo = Path(run.local_path).resolve()
+        if repo.parent.parent != root or not repo.is_dir() or repo.name != "repo":
+            continue
+        if not repo.parent.name.endswith("_" + run.id[:8]):
+            continue
+        workspaces.append(dict(full_name=f"local/{repo.parent.name}", html_url=run.repo_url,
+                               description="Your retained run workspace", language="Local",
+                               default_branch=run.ref or "main", private=True, updated_at="On Disk",
+                               source="workspace", local_path=str(repo)))
     return workspaces
 
 
@@ -59,8 +47,8 @@ async def repositories(page: int = 1, q: str = "", s: Session = Depends(current)
             pass
             
     # 2. Local Workspaces on Disk
-    local_repos = await get_local_workspaces()
-    results.extend(local_repos)
+    if s.user_id and not s.demo and s.token:
+        results.extend(await get_local_workspaces(s.user_id))
     
     # 3. Curated Security Testbeds / Benchmarks
     curated = [
@@ -132,31 +120,26 @@ async def repositories(page: int = 1, q: str = "", s: Session = Depends(current)
 
 @router.get("/branches-by-url")
 async def branches_by_url(repo_url: str, s: Session = Depends(current)):
-    repo_url = repo_url.strip()
-    if not repo_url or repo_url in (DEMO_URL, "local://fixture") or repo_url.startswith("local://"):
+    if repo_url in ("", "local://fixture"):
         return ["main"]
-    code, out = await run_cmd(["git", "ls-remote", "--heads", repo_url])
-    if code == 0 and out.strip():
-        branch_names = [line.split("\t")[1].removeprefix("refs/heads/") for line in out.strip().splitlines() if "\trefs/heads/" in line]
-        if branch_names:
-            return sorted(branch_names)
-    return ["main", "master"]
+    try:
+        validated = validate_repo_url(repo_url)
+    except ValueError:
+        raise HTTPException(422, "Invalid repository URL") from None
+    owner, repo = validated.split("/")[-2:]
+    return await branches(owner, repo, s)
 
 
 @router.get("/{owner}/{repo}/branches")
 async def branches(owner: str, repo: str, s: Session = Depends(current)):
-    if not (NAME.match(owner) and NAME.match(repo)):
+    if (not NAME.fullmatch(owner) or not NAME.fullmatch(repo)
+            or owner in (".", "..") or repo in (".", "..")):
         raise HTTPException(422, "Invalid repository name")
-    if s.demo or f"{owner}/{repo}" in ("conduit-demo/vulnerable-fixture", "conduit/sample-vulnerable-app"):
+    if s.demo or f"https://github.com/{owner}/{repo}" == DEMO_URL:
         return ["main"]
-    if s.token:
-        try:
-            return [b["name"] for b in await GitHub(s.token).branches(owner, repo)]
-        except GitHubError:
-            pass
-    code, out = await run_cmd(["git", "ls-remote", "--heads", f"https://github.com/{owner}/{repo}.git"])
-    if code == 0 and out.strip():
-        branch_names = [line.split("\t")[1].removeprefix("refs/heads/") for line in out.strip().splitlines() if "\trefs/heads/" in line]
-        if branch_names:
-            return sorted(branch_names)
-    raise HTTPException(404, "Repository not found or not accessible")
+    if not config.REMOTE_RUNS_RELEASED:
+        raise HTTPException(403, "Remote branch discovery is paused")
+    try:
+        return [b["name"] for b in await GitHub(s.token or "").branches(owner, repo)]
+    except GitHubError:
+        raise HTTPException(404, "Repository not found or not accessible") from None

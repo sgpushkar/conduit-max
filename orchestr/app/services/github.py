@@ -15,9 +15,9 @@ class GitHub:
             self.h["Authorization"] = f"Bearer {token}"
 
     async def _req(self, method: str, path: str, **kw):
-        async with httpx.AsyncClient(timeout=30) as c:
+        async with httpx.AsyncClient(timeout=30, follow_redirects=False, trust_env=False) as c:
             r = await c.request(method, API + path, headers=self.h, **kw)
-        if r.status_code >= 400:
+        if r.status_code >= 300:
             raise GitHubError(r.status_code, "GitHub request failed")  # never echo upstream bodies
         return r.json()
 

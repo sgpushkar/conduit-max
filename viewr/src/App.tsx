@@ -33,7 +33,7 @@ export default function App() {
   const [evaluation, setEvaluation] = useState(false);
   const [dataset, setDataset] = useState(datasets[0]);
   const [user, setUser] = useState<Me | null | undefined>(undefined);
-  const [config, setConfig] = useState({ github_configured: false, pat_supported: true, server_token_configured: false });
+  const [config, setConfig] = useState({ github_configured: false, pat_supported: true, server_token_configured: false, direct_scan: false, auto_publish: false });
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [activeRun, setActiveRun] = useState<Run | null>(null);
   const [recentRuns, setRecentRuns] = useState<Run[]>([]);
@@ -89,6 +89,8 @@ export default function App() {
       .then((cfg) => setConfig({
         github_configured: cfg.github_configured,
         pat_supported: cfg.pat_supported,
+        direct_scan: cfg.direct_scan === true,
+        auto_publish: cfg.auto_publish === true,
         server_token_configured: Boolean(cfg.server_token_configured),
       }))
       .catch(() => {});
@@ -221,7 +223,9 @@ export default function App() {
         </div>}
         <div hidden={evaluation}>
         <div className="console-stack">
-        <ScannerHero key={user?.user_id}
+        <ScannerHero key={JSON.stringify([user?.user_id,config.direct_scan])}
+          fixtureOnly={!config.direct_scan || !!user?.demo}
+          allowAutoPublish={config.auto_publish}
           user={user}
           onLaunch={handleLaunch}
           busy={busy}

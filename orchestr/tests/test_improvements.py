@@ -290,10 +290,13 @@ async def test_coder_persists_changes_and_tester_verifies_in_place(tmp_path, mon
     from app.agents import scanner as scanner_mod
     monkeypatch.setattr(scanner_mod, "scan", fake_scan)
     report = await tester.run_tests(repo, p.diff, scan.findings)
-    assert all(c.status == "passed" for c in report.checks)
+    assert all(c.status == "passed" for c in report.checks[:-1])
+    assert [c.name for c in report.checks[:-1]] == ["patch integrity", "syntax validation (python)", "security rescan"]
+    assert (report.checks[-1].name, report.checks[-1].status) == ("isolated tests", "unavailable")
 
 
 async def test_multi_iteration_tester_redirects_to_coder_until_repo_clean_and_raises_pr(tmp_path, monkeypatch):
+    monkeypatch.setattr("app.config.AUTO_PUBLISH_RELEASED", True)  # fake provider only
     from app.models.schemas import TestReport
     from app.services.orchestrator import Pipeline
     from app.services.proc import run_cmd

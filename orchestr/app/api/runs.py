@@ -8,7 +8,7 @@ from app.security.ratelimit import RateLimiter
 from app.security.sessions import Session, csrf, current
 from app.services.events import event_bus
 from app.services.github import GitHub, GitHubError
-from app.services.orchestrator import PolicyError, orchestrator as orch
+from app.services.orchestrator import DEMO_URL, PolicyError, orchestrator as orch
 from app.services import team, reports
 
 router = APIRouter(prefix="/api/runs", tags=["runs"])
@@ -79,7 +79,14 @@ async def create_run(req: RunCreate, s: Session = Depends(csrf)):
         record = _records(s).get(req.target_id)
         if not record or record.repo_url != req.repo_url or req.auto_pr:
             raise HTTPException(403, "Read-only target requires explicit permission and manual delivery")
-    effective_token = s.token
+    fixture = s.demo or req.repo_url == DEMO_URL
+    if fixture and req.target_id:
+        raise HTTPException(403, "Fixture runs cannot inspect targets")
+    if not fixture and not config.REMOTE_RUNS_RELEASED:
+        raise HTTPException(403, "Remote runs are on security hold. Use the bundled fixture.")
+    if req.auto_pr and not config.AUTO_PUBLISH_RELEASED:
+        raise HTTPException(403, "Automated publication is paused. Select manual approval.")
+    effective_token = "" if fixture else s.token
     if effective_token:
         o, r = req.repo_url.rstrip("/").split("/")[-2:]
         try:
@@ -88,7 +95,7 @@ async def create_run(req: RunCreate, s: Session = Depends(csrf)):
                 req.auto_pr = False
         except GitHubError:
             pass  # git clone will validate repository access with the token
-    elif not s.demo:
+    elif not fixture:
         if req.auto_pr:
             req.auto_pr = False  # token required for publishing; proceed with remediation and prompt on approval
         o, r = req.repo_url.rstrip("/").split("/")[-2:]
@@ -96,7 +103,7 @@ async def create_run(req: RunCreate, s: Session = Depends(csrf)):
             await GitHub("").repo(o, r)
         except GitHubError:
             pass  # git clone will validate the repository
-    run = orch.create(req, s.user_id, s.demo, effective_token)
+    run = orch.create(req, s.user_id, fixture, effective_token)
     if record:
         run.target_pin = record.pin()
     await orch.start(run, effective_token)
