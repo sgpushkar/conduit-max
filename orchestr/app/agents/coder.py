@@ -125,7 +125,8 @@ def apply_search_replace_blocks(workdir: Path, text: str, *, files=None, allowed
         files = files or patches.TrackedFiles.read(workdir)
         originals = {}
         edits = {}
-        current = ""
+        # Models often drop the FILE label. That is only safe to fill in when one file was asked about.
+        current = next(iter(allowed)) if allowed and len(allowed) == 1 else ""
         for name, search_block, replace_block in blocks:
             name = current = name or current  # a second edit may leave out the FILE line
             path = files.path(name, allowed)

@@ -221,3 +221,12 @@ async def test_only_unfixable_findings_end_the_run_without_failing(monkeypatch):
     assert run.state == RunState.completed and run.attempts == 1 and not ask.await_count
     assert not run.verified and not run.partial and len(run.scan.findings) == 2
     assert "2 finding(s) need a manual check" in run.history[-1].note and "app.js" in run.history[-1].note
+
+
+@pytest.mark.parametrize("label", ["", "a.py\n", "```python\na.py\n```\n\n```python\n"])
+async def test_a_fix_without_the_file_label_goes_to_the_one_file_asked_about(tmp_path, monkeypatch, label):
+    work = repo(tmp_path, {"a.py": "x = 1\n", "b.py": "x = 1\n"})
+    monkeypatch.setattr(llm, "complete", AsyncMock(return_value=EDIT.format("x = 2").replace("FILE: a.py\n", label)))
+    result = await coder.patch(work, ScanResult(status="ok", findings=[finding("a.py")]))
+    assert result.status == "ok" and (work / "a.py").read_bytes() == b"x = 2\n"
+    assert (work / "b.py").read_bytes() == b"x = 1\n"
