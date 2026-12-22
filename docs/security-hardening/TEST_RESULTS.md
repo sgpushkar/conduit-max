@@ -114,3 +114,13 @@ orchestr/scripts/check_http_stream.py runs inside the disposable service exercis
 The full service exercise passed, including all five worker process scenarios, and its temporary stack was removed. It first failed from Git Bash because that shell's TEMP is a Windows 8.3 short path and recovery rejects a workspace whose path changes when resolved. The harness now resolves its temporary directory. Application code did not change.
 
 All six suites passed 1,046 tests (162 orchestr, 350 pushkar, 392 yash, 79 soham, 55 sukant and 8 viewr), with both TypeScript checks, four parity traces and the memory lifecycle check. TCP backpressure, proxy buffering, stream load, same-address restart and stream revocation in single-process mode were not tested. No live GitHub or VPS actions were taken.
+
+## Fixture end-to-end repair
+
+Windows 11, Python 3.10.6, Docker 29.7.2, on a rebuilt `orchestr/.venv`. All six suites passed **1,064** cases (178 orchestr, 350 pushkar, 392 yash, 79 soham, 55 sukant, 10 viewr). Plain `pytest` in `orchestr/` also passed 178 and added nothing to `workspaces/`. Both TypeScript checks, the Vite build, four parity traces and A16 lifecycle passed.
+
+Run from `orchestr/`: `check_sandbox.py`, `check_browser.py` and `check_services.py` passed. The sandbox check first failed because it used a Windows 8.3 temporary path; the script now resolves it.
+
+Live fixture runs through the browser, with real Semgrep, the configured model and the `conduit-python:3.12` sandbox image: four runs reached `awaiting_approval` verified or were cancelled as intended. Keep local left the fix branch and patch in place. Discard returned the workspace to `main`, removed the fix branch and restored the file. Cancel during the scan ended `cancelled`; the running scan process was not killed and left an empty workspace folder behind.
+
+Not tested: real GitHub sign-in, push or PR, and everything else still open in the release checklist.
