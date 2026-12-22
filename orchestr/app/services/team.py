@@ -238,10 +238,13 @@ async def execute(run: Run, work, pipeline, store, *, clone, patch, review, test
         nonlocal context
         try:
             env = await inventory(run, work)
-            if env and env.repo_context:
-                context = RepoContext.model_validate(env.repo_context.model_dump())
-                run.inventory = {"status": env.status, "languages": list(context.languages),
-                                 "manifest_count": len(context.manifests), "test_roots": len(context.test_roots)}
+            if env:
+                if env.repo_context:
+                    context = RepoContext.model_validate(env.repo_context.model_dump())
+                    run.inventory = {"status": env.status, "languages": list(context.languages),
+                                     "manifest_count": len(context.manifests), "test_roots": len(context.test_roots)}
+                else:
+                    run.inventory = {"status": env.status}
         except (OSError, ValueError):
             context = None
         return "scan"

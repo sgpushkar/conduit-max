@@ -1,4 +1,5 @@
-import asyncio, base64, inspect, re, shutil, tempfile, time
+import asyncio, base64, inspect, os, re, shutil, stat, tempfile, time
+from collections.abc import Iterable
 from datetime import datetime, timezone
 from pathlib import Path
 from app import config
@@ -11,6 +12,7 @@ from app.services.proc import run_cmd
 from app.services.store import MemoryStore
 from app.services import local_commit, patches, team
 
+KEEP = ".keep"  # marks a workspace the user chose to keep; outlives the in-memory run list
 FIXTURE = Path(__file__).resolve().parents[2] / "fixtures" / "vulnerable_app"
 DEMO_URL = "https://github.com/conduit-demo/vulnerable-fixture"
 
@@ -117,10 +119,42 @@ def changed_files(diff: str) -> list[str]:
     return list(dict.fromkeys(files))
 
 
+def _is_reparse_or_symlink(path: Path) -> bool:
+    try:
+        if path.is_symlink():
+            return True
+        st = os.lstat(path)
+        return bool(getattr(st, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0))
+    except OSError:
+        return False
+
+
+def _rmtree(path: Path) -> None:
+    """Remove a workspace tree, clearing read-only flags without following symlinks or junctions."""
+    def _on_error(func, p, exc_info):
+        try:
+            target = Path(p)
+            if _is_reparse_or_symlink(target):
+                return
+            st = os.lstat(p)
+            os.chmod(p, st.st_mode | stat.S_IWRITE)
+            func(p)
+        except OSError:
+            pass
+
+    try:
+        if _is_reparse_or_symlink(path) or not path.exists():
+            return
+        shutil.rmtree(path, onerror=_on_error)
+    except Exception:
+        pass
+
+
 def cleanup_workspaces(
     workspace_dir: Path | None = None,
     ttl_hours: int | None = None,
     max_count: int | None = None,
+    protected_prefixes: Iterable[str] | None = None,
 ) -> int:
     """Prune expired or excess cloned workspaces from disk to bound storage growth."""
     root = workspace_dir or config.WORKSPACE_DIR
@@ -128,15 +162,26 @@ def cleanup_workspaces(
         return 0
     ttl = config.WORKSPACE_TTL_HOURS if ttl_hours is None else ttl_hours
     cap = config.WORKSPACE_MAX_COUNT if max_count is None else max_count
+    prefixes = {p[:8] for p in (protected_prefixes or ()) if p}
     now = time.time()
-    dirs = [d for d in root.iterdir() if d.is_dir()]
-    dirs.sort(key=lambda d: d.stat().st_mtime, reverse=True)
+
+    def _mtime(p: Path) -> float:
+        try:
+            return p.stat().st_mtime
+        except OSError:
+            return 0.0
+
+    dirs = [d for d in root.iterdir() if d.is_dir() and not _is_reparse_or_symlink(d) and not (d / KEEP).exists()]
+    if prefixes:
+        dirs = [d for d in dirs if not ("_" in d.name and d.name.rsplit("_", 1)[-1] in prefixes)]
+    dirs.sort(key=_mtime, reverse=True)
     removed = 0
     for idx, d in enumerate(dirs):
-        age_hours = (now - d.stat().st_mtime) / 3600.0
+        age_hours = (now - _mtime(d)) / 3600.0
         if (ttl > 0 and age_hours > ttl) or (cap > 0 and idx >= cap):
-            shutil.rmtree(d, ignore_errors=True)
-            removed += 1
+            _rmtree(d)
+            if not d.exists():
+                removed += 1
     return removed
 
 
@@ -246,7 +291,12 @@ class Orchestrator:
     async def _execute(self, run: Run, *, resume=False):
         # Persistent workspace directory for in-place cloning and inspection
         if not resume:
-            cleanup_workspaces()
+            try:
+                protected = {rid[:8] for rid in await self.store.protected_run_ids()}
+            except Exception:
+                protected = None
+            if protected is not None:
+                cleanup_workspaces(protected_prefixes=protected)
         safe_name = re.sub(r"[^A-Za-z0-9_.-]", "_", run.repo_url.rstrip("/").split("/")[-1])
         repo_workspace = config.WORKSPACE_DIR / f"{safe_name}_{run.id[:8]}"
         repo_workspace.mkdir(parents=True, exist_ok=True)
@@ -494,7 +544,7 @@ class Orchestrator:
             # Preserve workspace on disk for user inspection unless failed and unverified
             if (run.state in (RunState.failed, RunState.cancelled) and not run.verified
                     and not run.policy.get("generation")):
-                shutil.rmtree(repo_workspace, ignore_errors=True)
+                _rmtree(repo_workspace)
             else:
                 run.local_path = str(work.resolve())
 
@@ -565,6 +615,8 @@ class Orchestrator:
 
         # 1. Action: Keep local only
         if action == "local":
+            if run.local_path and Path(run.local_path).is_dir():
+                (Path(run.local_path).parent / KEEP).touch()
             run.policy["actions"].append(f"changes kept in local workspace at {run.local_path} on branch {run.branch}")
             await self._go(run, RunState.completed, "Changes preserved in local repository workspace")
             return {"status": "saved_locally", "local_path": run.local_path, "branch": run.branch}
@@ -672,7 +724,7 @@ class Orchestrator:
             raise PolicyError(502, f"Commit or pull request failed ({type(e).__name__})")
         finally:
             if need_cleanup and work:
-                shutil.rmtree(work.parent, ignore_errors=True)
+                _rmtree(work.parent)
 
     async def reject(self, run: Run):
         if run.state != RunState.awaiting_approval or run.policy.get("delivery_intent"):

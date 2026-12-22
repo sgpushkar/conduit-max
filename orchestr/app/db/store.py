@@ -191,3 +191,8 @@ class PgStore:
             run.policy["cancel_requested"] = True
             row.data = run.model_dump(mode="json")
         return True
+
+    async def protected_run_ids(self) -> list[str]:
+        async with self.sm() as s:
+            q = select(RunRow.id).where(RunRow.state.not_in([t.value for t in TERMINAL]))
+            return list((await s.scalars(q)).all())

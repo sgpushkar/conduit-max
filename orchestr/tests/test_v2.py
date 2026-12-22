@@ -151,10 +151,38 @@ async def test_publish_action_branch():
     assert o.pipe.pushed[0].startswith("conduit/")
 
 
-def test_repositories_listing_with_benchmarks():
+def test_repositories_listing_with_benchmarks(monkeypatch):
+    from unittest.mock import AsyncMock
+    from app import config
+    from app.api import repos
+    from app.security.sessions import COOKIE, new_session
+    from app.services.orchestrator import DEMO_URL
+
     c = client()
     res = c.get("/api/repositories")
     assert res.status_code == 200
-    repos = res.json()
-    assert any("Vulnerability-repo_test" in r["full_name"] or "NodeGoat" in r["full_name"] for r in repos)
+    assert [r["html_url"] for r in res.json()] == [DEMO_URL]
+    assert [r["html_url"] for r in c.get("/api/repositories?q=fixture").json()] == [DEMO_URL]
+    assert c.get("/api/repositories?q=nomatch").json() == []
+
+    gh = AsyncMock(return_value=[{"full_name": "gh/repo"}])
+    monkeypatch.setattr(repos.GitHub, "repos", gh)
+    monkeypatch.setattr(repos, "get_local_workspaces", AsyncMock(return_value=[
+        {"full_name": "local/ws_12345678", "html_url": DEMO_URL, "description": "Your retained run workspace",
+         "language": "Local", "default_branch": "main", "private": True, "updated_at": "On Disk", "source": "workspace"}
+    ]))
+    sid, sess = new_session()
+    sess.user_id, sess.token = "u1", "tok"
+    auth = TestClient(app)
+    auth.cookies.set(COOKIE, sid)
+    assert [r["full_name"] for r in auth.get("/api/repositories").json()] == [
+        "local/ws_12345678", "conduit-demo/vulnerable-fixture"
+    ]
+    gh.assert_not_called()
+    assert [r["full_name"] for r in auth.get("/api/repositories?q=ws_12345678").json()] == ["local/ws_12345678"]
+
+    monkeypatch.setattr(config, "REMOTE_RUNS_RELEASED", True)
+    released = c.get("/api/repositories")
+    assert released.status_code == 200
+    assert any("Vulnerability-repo_test" in r["full_name"] or "NodeGoat" in r["full_name"] for r in released.json())
 

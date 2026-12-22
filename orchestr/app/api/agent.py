@@ -97,7 +97,8 @@ def response(outcome):
 async def register(target: str, body: Installation, state=Depends(channel), s: Session = Depends(csrf)):
     actor, row = owner_record(s, target)
     with state.lock:
-        if target in state.bindings:
+        view = state.registry.get_target_view(actor, target)
+        if target in state.bindings and (view is None or view.enrollment_status != "revoked"):
             raise HTTPException(409, "Already registered")
         issued = state.registry.register_target(
             actor, target_id=target, host_label=target, consent_expires_at=row.expires,

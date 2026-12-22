@@ -186,3 +186,15 @@ async def test_only_exact_reviewed_commit_can_leave_workspace(tmp_path, monkeypa
     else:
         await action
         assert calls.await_args.args[0][-1] == run.commit_sha + ":refs/heads/conduit/test"
+
+
+async def test_failed_inventory_records_real_status(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+    monkeypatch.setattr(team, "inventory", AsyncMock(return_value=SimpleNamespace(status="failed", repo_context=None)))
+    pipe = Local(APPROVE, chk("passed"), scan=ScanResult(status="ok"))
+    controller = Orchestrator(pipe)
+    run = controller.create(RunCreate(repo_url=URL), "123")
+    await team.execute(run, tmp_path, pipe, controller.store,
+                       clone=AsyncMock(return_value="inventory"),
+                       patch=AsyncMock(), review=AsyncMock(), test=AsyncMock())
+    assert run.inventory["status"] == "failed"

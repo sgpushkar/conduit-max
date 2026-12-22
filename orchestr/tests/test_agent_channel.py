@@ -57,3 +57,15 @@ def test_preview_denied_outside_single_process(setting, monkeypatch):
     monkeypatch.setattr(config, "ENABLE_AGENT_PREVIEW", True)
     monkeypatch.setattr(config, setting, True)
     assert client("123").get("/api/agent/targets/sample").status_code == 404
+
+
+def test_revoked_target_can_reregister(monkeypatch, recording):
+    monkeypatch.setattr(app.state, "fixture_channel", Channel(), raising=False)
+    monkeypatch.setattr(config, "ENABLE_AGENT_PREVIEW", True)
+    owner = client("123")
+    owner.base_url = httpx.URL("https://testserver/")
+    path = "/api/agent/targets/sample"
+    assert owner.post(path + "/register", json={"installation_id": "fixture-one"}).status_code == 200
+    assert owner.post(path + "/register", json={"installation_id": "fixture-two"}).status_code == 409
+    assert owner.post(path + "/revoke").status_code == 200
+    assert owner.post(path + "/register", json={"installation_id": "fixture-two"}).status_code == 200

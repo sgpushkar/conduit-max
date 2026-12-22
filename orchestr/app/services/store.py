@@ -59,3 +59,6 @@ class MemoryStore:
 
     async def request_cancel(self, run_id: str):
         self._cancel.add(run_id)
+
+    async def protected_run_ids(self) -> list[str]:
+        return [r.id for r in self.runs.values() if r.state not in TERMINAL]

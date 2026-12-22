@@ -238,7 +238,8 @@ class EnrollmentRegistry:
                 reason_code="guest_or_demo_denied",
             )
             raise PermissionError("Guest and demo sessions cannot register targets.")
-        if target_id in self._targets:
+        previous = self._targets.get(target_id)
+        if previous and (previous.enrollment_status != "revoked" or previous.owner_id != actor.actor_id):
             raise ValueError(f"Target '{target_id}' already exists.")
         if enrollment_ttl_seconds <= 0 or heartbeat_ttl_seconds <= 0:
             raise ValueError("TTL values must be positive.")
