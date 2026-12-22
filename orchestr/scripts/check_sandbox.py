@@ -12,7 +12,7 @@ async def main():
     root = Path(__file__).resolve().parents[1]
     sys.path.insert(0, str(root))
     with tempfile.TemporaryDirectory() as folder:
-        work = Path(folder) / "repo"
+        work = Path(folder).resolve() / "repo"  # a Windows 8.3 TEMP path reads as redirected
         work.mkdir()
         os.environ.update(WORKSPACE_DIR=folder, DATABASE_URL="", REDIS_URL="",
                           ALLOW_DOCKER_TESTS="true", LLM_API_KEY="fixture-secret")
