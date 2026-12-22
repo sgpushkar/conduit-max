@@ -11,12 +11,13 @@ from app.security.sessions import (
     csrf,
     current,
     delete_session,
-    load_session,
+    consume_oauth,
+    finish_oauth,
     new_session,
     save_session,
     set_cookie,
 )
-from app.services.github import GitHub
+from app.services.github import GitHub, GitHubError
 
 router = APIRouter(tags=["auth"])
 
@@ -41,27 +42,37 @@ async def login(request: Request):
 
 @router.get("/auth/github/callback")
 async def callback(request: Request, code: str = "", state: str = "", error: str = ""):
-    if error:
-        return RedirectResponse(f"{config.FRONTEND_URL}?auth_error={error}")
     sid = request.cookies.get(COOKIE, "")
-    s = await load_session(sid)
-    if not s or not s.oauth_state or not secrets.compare_digest(state, s.oauth_state):
+    claim = await consume_oauth(sid, state)
+    if not claim:
         raise HTTPException(400, "Invalid OAuth state")
-    s.oauth_state = ""  # single use
+    pending, verifier = claim
+    if error or not code:
+        await finish_oauth(sid, pending)
+        return RedirectResponse(f"{config.FRONTEND_URL}?auth_error=access_denied")
     try:
         r = await provider_request("github.com", "POST", "/login/oauth/access_token", headers={"Accept": "application/json"},
                          data={"client_id": config.GITHUB_CLIENT_ID, "client_secret": config.GITHUB_CLIENT_SECRET, "code": code,
-                               "redirect_uri": config.OAUTH_REDIRECT_URI, "code_verifier": s.verifier})
+                               "redirect_uri": config.OAUTH_REDIRECT_URI, "code_verifier": verifier})
         tok = r.json().get("access_token") if r.status_code == 200 else None
-    except (ValueError, TimeoutError, httpx.HTTPError):
+        if not isinstance(tok, str) or not tok:
+            raise HTTPException(400, "GitHub sign-in failed")
+        me = await GitHub(tok).me()
+        if not isinstance(me, dict) or not me.get("id") or not me.get("login"):
+            raise ValueError("Invalid provider identity")
+    except (ValueError, AttributeError, TimeoutError, httpx.HTTPError, GitHubError):
         raise HTTPException(502, "GitHub sign-in unavailable") from None
-    if not tok:
-        raise HTTPException(400, "GitHub sign-in failed")
-    me = await GitHub(tok).me()
+    finally:
+        active = await finish_oauth(sid, pending)
+    if not active:
+        raise HTTPException(400, "Sign-in expired or revoked")
+    sid, s = new_session()
     s.token, s.login, s.user_id, s.verifier = tok, me["login"], str(me["id"]), ""
     s.avatar_url = me.get("avatar_url", "")
     await save_session(sid, s)
-    return RedirectResponse(config.FRONTEND_URL)
+    response = RedirectResponse(config.FRONTEND_URL)
+    set_cookie(response, sid)
+    return response
 
 
 from pydantic import BaseModel

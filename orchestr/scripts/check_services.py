@@ -31,6 +31,15 @@ async def exercise():
         assert (await sessions.load_session(sid)).user_id == "test"
         await queue.delete("session:" + sid)
         assert await sessions.load_session(sid) is None
+        sid, pending = sessions.new_session()
+        pending.oauth_state, pending.verifier = "state", "verifier"
+        await sessions.save_session(sid, pending)
+        exchanges = await asyncio.gather(*(sessions.consume_oauth(sid, "state") for _ in range(8)))
+        assert sum(bool(result) for result in exchanges) == 1
+        marker, verifier = next(result for result in exchanges if result)
+        assert verifier == "verifier" and not await sessions.consume_oauth(sid, "state")
+        assert await sessions.finish_oauth(sid, marker)
+        assert not await sessions.finish_oauth(sid, marker)
         guests = [orchestrator.create(RunCreate(repo_url="https://github.com/example/test"),
                                       f"analyst_{i}", demo=True) for i in range(5)]
         for guest in guests:

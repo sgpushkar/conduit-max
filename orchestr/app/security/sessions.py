@@ -1,6 +1,7 @@
 import json
 import secrets
 import time
+from threading import Lock
 from dataclasses import asdict, dataclass, field
 from fastapi import Depends, HTTPException, Request
 from app import config
@@ -23,6 +24,45 @@ class Session:
 SESSIONS: dict[str, Session] = {}
 COOKIE = "conduit_sid"
 _REDIS = None
+_OAUTH_LOCK = Lock()
+_CHANGE_PENDING = """
+if redis.call('GET', KEYS[1]) ~= ARGV[1] then return 0 end
+if ARGV[2] == '' then return redis.call('DEL', KEYS[1]) end
+redis.call('SET', KEYS[1], ARGV[2], 'KEEPTTL')
+return 1
+"""
+
+
+async def _change_pending(sid, before, after):
+    if _REDIS is not None:
+        changed = await _REDIS.eval(_CHANGE_PENDING, 1, f"session:{sid}",
+                                    _serialize_session(before), _serialize_session(after) if after else "")
+        SESSIONS.pop(sid, None)
+        return bool(changed)
+    with _OAUTH_LOCK:
+        if SESSIONS.get(sid) is not before or before.expires <= time.time():
+            return False
+        if after:
+            SESSIONS[sid] = after
+        else:
+            SESSIONS.pop(sid)
+        return True
+
+
+async def consume_oauth(sid, state):
+    """Return a single-use, anonymous exchange marker and the original PKCE verifier."""
+    s = await load_session(sid)
+    if (not s or s.user_id or s.token or not s.verifier or not s.oauth_state
+            or not state.isascii() or not secrets.compare_digest(state, s.oauth_state)):
+        return None
+    pending = Session(expires=s.expires)
+    if await _change_pending(sid, s, pending):
+        return pending, s.verifier
+    return None
+
+
+async def finish_oauth(sid, pending):
+    return pending.expires > time.time() and await _change_pending(sid, pending, None)
 
 
 def set_session_redis(redis_client) -> None:

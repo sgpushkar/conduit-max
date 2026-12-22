@@ -21,11 +21,13 @@ The implementation branch `feat/conduit-v1-solo-hardening` starts at `43a8e8c`, 
 
 **A6/A13** — Guests and demos may run the bundled fixture only, with one shared rate window and execution limit. Token-bearing accounts have individual limits. A queued row reserves capacity until awaiting approval or a terminal state. The active limit has a minimum of one. Start with positive rate limits and drain old guest runs before rollout because legacy rows lack the guest flag. Use the in-memory store only in a single process. PostgreSQL serializes admission transactions. Normal failed dispatch conditionally closes queued rows. A process crash still requires recovery work.
 
+**A12** — A valid callback exchanges state for a short-lived anonymous marker bounded by the original session expiry. Memory uses a lock and Redis uses compare-and-set with preserved TTL. Completion requires the marker to remain active. Successful login rotates the session ID. Failed or denied exchanges require a fresh login. No live provider account was used.
+
 ## Next milestones in dependency order
 
 1. Validate A7 on the deployed network before enabling any remote source. Keep A4/A5 under review on every supported runner.
 2. Validate A11 retention, logging and provider policy in staging. Validate A6/A13 sizing and recovery after unexpected process loss.
-3. Close A12 and A9/A14 with atomic OAuth consumption, authenticated staging and provider reconciliation. Preserve manual consent and never replay ambiguous effects.
+3. Exercise A12 and A9/A14 in authenticated staging with provider reconciliation. Preserve manual consent and never replay ambiguous effects.
 4. Extend the shared graph, worker, stores and events for A10/A14/A15. Test separate processes, crash windows, recovery, cancellation and authorization loss.
 5. Connect observed worker and sandbox capabilities to A16–A18. Reconcile UI state through session changes and reconnects.
 6. Review the deployment foundation before a controlled read-only pilot. There is no tracked top-level `agent/` at this baseline. Use Soham's existing contracts. Evaluation requires independently labeled cases and documented denominators.
