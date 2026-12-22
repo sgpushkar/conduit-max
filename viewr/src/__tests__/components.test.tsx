@@ -104,6 +104,14 @@ describe("CONDUIT viewr components", () => {
     expect(screen.getByText("Tester")).toBeInTheDocument();
   });
 
+  it("says when an attempt gave no usable edit", () => {
+    const run = makeRun();
+    run.patch_history![0] = { attempt: 1, diff: "", explanation: "No usable edit: reason", files: [] } as never;
+    render(<RemediationWorkspace run={run} onRunUpdate={vi.fn()} onReset={vi.fn()} />);
+    fireEvent.click(screen.getByText("Before / After"));
+    expect(screen.getByText("Attempt #1 (no usable edit)")).toBeInTheDocument();
+  });
+
   it("switches between multi-attempt diffs and sandbox test checks in RemediationWorkspace", () => {
     const run = makeRun();
     render(

@@ -13,6 +13,7 @@ from unittest.mock import AsyncMock
 sys.path.insert(0, "/agent/orchestr")
 os.environ["WORKSPACE_DIR"] = "/agent/data/workspaces"
 from app.agents import scanner, tester  # noqa: E402
+from app.services import coderun  # noqa: E402
 from app.models.schemas import ScanResult  # noqa: E402
 
 LOCK = """{"name":"t","version":"1.0.0","lockfileVersion":3,"requires":true,"packages":{
@@ -48,10 +49,26 @@ async def case(name, files, target, after, want):
         return ok
 
 
+def every_size():
+    """Tar pads to 20 blocks, so 20 sizes cover every place where an upload can end."""
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "x"
+        lost = []
+        for blocks in range(20):
+            path.write_bytes(b"x" * 512 * blocks)
+            try:
+                coderun._job("deps", "none", [("x", path)], [], 25)
+            except OSError as error:
+                lost.append(f"{blocks}: {error}")
+    print("FAIL " if lost else "ok   ", "uploads of every size get a reply", *lost)
+    return not lost
+
+
 async def main():
     scanner.scan = AsyncMock(return_value=ScanResult(status="ok"))
     tester.config.STEP_TIMEOUT = 25
     results = [
+        every_size(),
         await case("Node with a dependency", NODE, "app.js", "module.exports = 2;\n", "passed"),
         await case("Node project in a subfolder", NESTED, "server/app.js", "module.exports = 2;\n", "passed"),
         await case("Node fix that breaks a test", NESTED, "server/app.js", "throw 1;\n", "failed"),

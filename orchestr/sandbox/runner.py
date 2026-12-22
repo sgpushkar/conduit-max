@@ -138,7 +138,12 @@ with socket.socket(socket.AF_UNIX) as server:
         client.settimeout(60)
         try:
             with client.makefile("rb") as stream:
-                code, output = execute(json.loads(stream.readline(65536)), stream)
+                try:
+                    code, output = execute(json.loads(stream.readline(65536)), stream)
+                finally:
+                    # tarfile can stop before the last padding. Closing with unread bytes would lose the reply.
+                    while stream.read(65536):
+                        pass
         except Exception as error:
             code, output = 126, f"Sandbox job rejected: {type(error).__name__}"
         client.sendall(json.dumps({"code": code, "output": output}).encode())

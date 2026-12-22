@@ -1,8 +1,10 @@
 import json
 import re
 import sys
+import tempfile
 from pathlib import Path
 from app import config
+from app.agents import scanner
 from app.security.disclosure import restricted_source
 from app.models.schemas import FileChange, Finding, Patch, ScanResult
 from app.services import llm, patches
@@ -70,7 +72,11 @@ SYS = (
 )
 
 
-NEW_FILE = re.compile(r"NEW FILE:[ \t]*([^\r\n]+)\r?\n<<<<<<< CONTENT\r?\n([\s\S]*?)\r?\n>>>>>>> END")
+# Models often reuse the SEARCH/REPLACE markers here, with an empty SEARCH part.
+NEW_FILE = re.compile(r"NEW FILE:[ \t]*([^\r\n]+)\r?\n<<<<<<< (?:CONTENT|SEARCH)\r?\n(?:\s*=======\r?\n)?"
+                      r"([\s\S]*?)\r?\n>>>>>>> (?:END|REPLACE)")
+BAD_EDIT = ("The edit could not be used. Start every edit with its FILE line, copy the SEARCH lines exactly, "
+            "and edit only the target file")
 
 
 def _safe_target_path(workdir: Path, file_rel: str) -> Path | None:
@@ -108,7 +114,7 @@ def extract_windowed_context(content: str, findings: list[Finding], radius: int 
 
 def apply_search_replace_blocks(workdir: Path, text: str, *, files=None, allowed=None) -> list[Path]:
     """Applies SEARCH/REPLACE blocks to files in workdir with exact and whitespace-tolerant matching."""
-    pattern = r"(?:FILE|File):\s*([^\n\r]+)[\r\n]+<<<<<<< SEARCH[\r\n]+([\s\S]*?)[\r\n]+=======[\r\n]+([\s\S]*?)[\r\n]+>>>>>>> REPLACE"
+    pattern = r"(?:(?:FILE|File):\s*([^\n\r]+)[\r\n]+)?<<<<<<< SEARCH[\r\n]+([\s\S]*?)[\r\n]+=======[\r\n]+([\s\S]*?)[\r\n]+>>>>>>> REPLACE"
     blocks = re.findall(pattern, text)
     if not blocks:
         return []
@@ -119,7 +125,9 @@ def apply_search_replace_blocks(workdir: Path, text: str, *, files=None, allowed
         files = files or patches.TrackedFiles.read(workdir)
         originals = {}
         edits = {}
+        current = ""
         for name, search_block, replace_block in blocks:
+            name = current = name or current  # a second edit may leave out the FILE line
             path = files.path(name, allowed)
             if name not in originals:
                 originals[name] = path.read_bytes()
@@ -231,7 +239,7 @@ async def _patch_batch(
             if c == 0 and git_diff.strip():
                 return True, why + await _add_test(workdir, new_test), ""
 
-        return False, "", "Invalid or out-of-scope edit"
+        return False, "", BAD_EDIT
 
     # Strategy 2: Git text edits within this batch.
     diff, extracted_why = extract_diff(NEW_FILE.sub("", raw))
@@ -240,6 +248,14 @@ async def _patch_batch(
     if code == 0:
         return True, why + await _add_test(workdir, new_test), ""
     return False, diff, out
+
+
+async def _flagged(name, content) -> bool:
+    """Scan a proposed test on its own: a finding in it would count as a new problem and sink the fix."""
+    with tempfile.TemporaryDirectory(prefix="conduit-test-") as folder:
+        root = Path(folder).resolve()
+        (root / name).write_bytes(content.encode())
+        return bool((await scanner.scan(root)).findings)
 
 
 async def _add_test(workdir, match) -> str:
@@ -251,6 +267,8 @@ async def _add_test(workdir, match) -> str:
         path = (await patches.manifest(workdir)).new_test(name)
         if len(content) > 20000:
             raise ValueError("Test too large")
+        if await _flagged(path.name, content):
+            return "\n\nThe proposed regression test had a security finding of its own and was left out."
         path.parent.mkdir(parents=True, exist_ok=True)
         with path.open("xb") as stream:
             stream.write(content.encode())
@@ -323,13 +341,22 @@ async def patch(
                 generate_regression_test=need_test,
             )
             if ok:
+                code, batch_diff = await run_cmd(["git", "diff"], cwd=workdir)
+                if code != 0:
+                    raise ValueError("Cannot read candidate")
+                missing = _find_uninstalled_npm_imports(await patches.manifest(workdir), batch_diff)
+                if missing:
+                    ok, payload, err = False, batch_diff, (
+                        f"Do NOT import uninstalled npm package(s): {', '.join(missing)}. "
+                        "Use only Node built-ins or packages in package.json.")
+            if ok:
                 need_test = False
                 if payload:
                     explanations.append(payload)
             else:
                 last_diff = payload
                 last_err = err
-                skipped.append(f"{name} ({err.strip()[-120:] or 'no usable edit'})")
+                skipped.append(f"{name} ({err.strip()[:160] or 'no usable edit'})")
                 # Roll back only this file while keeping prior valid edits
                 if not await patches.restore(workdir, pre_batch_diff):
                     return Patch(status="failed", note="Batch recovery rejected")
@@ -344,26 +371,11 @@ async def patch(
     c_diff, combined_diff = await run_cmd(["git", "diff"], cwd=workdir)
     if c_diff != 0 or not combined_diff.strip():
         await patches.restore(workdir, initial_diff)
-        return Patch(status="failed", diff=last_diff, note=f"Generated diff does not apply: {last_err[-300:]}")
+        return Patch(status="failed", diff=last_diff, note=f"No usable edit: {last_err[:300]}")
 
     if patches.suppresses(combined_diff):
         await patches.restore(workdir, initial_diff)
         return Patch(status="failed", note="Do NOT silence the scanner with comments or ignore files. Fix the code.")
-
-    # Reject edits that introduce uninstalled npm packages
-    try:
-        files = await patches.manifest(workdir)
-        missing_pkgs = _find_uninstalled_npm_imports(files, combined_diff)
-    except (ValueError, OSError):
-        await patches.restore(workdir, initial_diff)
-        return Patch(status="failed", note="Cannot verify tracked dependencies")
-    if missing_pkgs:
-        await patches.restore(workdir, initial_diff)
-        return Patch(
-            status="failed",
-            diff=combined_diff,
-            note=f"Do NOT import uninstalled npm package(s): {', '.join(missing_pkgs)}. Use only Node built-ins or packages in package.json.",
-        )
 
     # Verify patch reverses cleanly back to HEAD while keeping real-time edits on disk in workdir
     code, out = await patches.apply_checked(workdir, combined_diff, reverse_check=True)

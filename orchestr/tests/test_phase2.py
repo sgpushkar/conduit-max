@@ -1,5 +1,6 @@
 """Phase 2 of docs/AGENT_FIX_PLAN.md: "verified" cannot be faked, and partial fixes are labelled."""
 import asyncio
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
@@ -13,6 +14,12 @@ from tests.test_conduit import APPROVE
 from tests.test_phase1 import finding, repo
 
 EDIT = "FILE: a.py\n<<<<<<< SEARCH\nx = 1\n=======\n{}\n>>>>>>> REPLACE\n"
+
+
+@pytest.fixture(autouse=True)
+def quiet_scan(monkeypatch):
+    """No Semgrep here. A proposed regression test is scanned before it is added."""
+    monkeypatch.setattr(coder, "scanner", SimpleNamespace(scan=AsyncMock(return_value=ScanResult(status="ok"))))
 
 
 @pytest.mark.parametrize("comment", ["x = 2  # nosemgrep", "x = 2  # NOSEC", "x = 2  # noqa"])
@@ -64,6 +71,46 @@ async def test_only_new_test_files_may_be_created(tmp_path, monkeypatch, name, k
                                "-qm", "fix", "--", *names], cwd=work)
     assert code == 0, out
     assert (await run_cmd(["git", "status", "--porcelain"], cwd=work)) == (0, "")
+
+
+@pytest.mark.parametrize("opening,closing", [
+    ("<<<<<<< CONTENT", ">>>>>>> END"), ("<<<<<<< SEARCH\n=======", ">>>>>>> REPLACE"), ("<<<<<<< SEARCH\n=======", ">>>>>>> END")])
+async def test_a_mislabelled_new_test_does_not_lose_the_fix(tmp_path, monkeypatch, opening, closing):
+    work = repo(tmp_path, {"a.py": "x = 1\n"})
+    reply = EDIT.format("x = 2") + f"\nNEW FILE: tests/test_fix.py\n{opening}\ndef test_fix(): pass\n{closing}\n"
+    monkeypatch.setattr(llm, "complete", AsyncMock(return_value=reply))
+    result = await coder.patch(work, ScanResult(status="ok", findings=[finding("a.py")]), None, True)
+    assert result.status == "ok", result.note
+    assert (work / "a.py").read_bytes() == b"x = 2\n"
+    assert (work / "tests/test_fix.py").read_text() == "def test_fix(): pass\n"
+
+
+async def test_a_new_test_with_a_finding_is_left_out(tmp_path, monkeypatch):
+    work = repo(tmp_path, {"a.py": "x = 1\n"})
+    monkeypatch.setattr(coder.scanner, "scan", AsyncMock(
+        return_value=ScanResult(status="ok", findings=[finding("test_fix.py")])))
+    monkeypatch.setattr(llm, "complete", AsyncMock(
+        return_value=EDIT.format("x = 2") + "NEW FILE: tests/test_fix.py\n<<<<<<< CONTENT\nx\n>>>>>>> END\n"))
+    result = await coder.patch(work, ScanResult(status="ok", findings=[finding("a.py")]), None, True)
+    assert result.status == "ok" and "test_fix" not in result.diff and "left out" in result.explanation
+
+
+async def test_a_second_edit_keeps_the_file_name_of_the_first(tmp_path, monkeypatch):
+    work = repo(tmp_path, {"a.py": "x = 1\ny = 1\n"})
+    second = EDIT.format("y = 2").replace("x = 1", "y = 1").removeprefix("FILE: a.py\n")
+    monkeypatch.setattr(llm, "complete", AsyncMock(return_value=EDIT.format("x = 2") + second))
+    result = await coder.patch(work, ScanResult(status="ok", findings=[finding("a.py")]))
+    assert result.status == "ok" and (work / "a.py").read_bytes() == b"x = 2\ny = 2\n"
+
+
+async def test_a_missing_package_in_one_file_keeps_the_fix_in_the_other(tmp_path, monkeypatch):
+    work = repo(tmp_path, {"package.json": "{}", "a.js": "x = 1\n", "b.js": "x = 1\n"})
+    monkeypatch.setattr(llm, "complete", AsyncMock(side_effect=[
+        EDIT.format("x = 2").replace("a.py", "a.js"),
+        EDIT.format("const c = require('csurf')").replace("a.py", "b.js")]))
+    result = await coder.patch(work, ScanResult(status="ok", findings=[finding("a.js"), finding("b.js")]))
+    assert result.status == "ok" and "+++ b/a.js" in result.diff and "csurf" not in result.diff
+    assert "b.js" in result.explanation and "csurf" in result.explanation
 
 
 def report(left, partial=True, suite="passed"):

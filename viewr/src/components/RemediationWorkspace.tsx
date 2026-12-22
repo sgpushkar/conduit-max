@@ -259,7 +259,7 @@ export default function RemediationWorkspace({ run, onRunUpdate, onReset, onOpen
                         color: isSelected ? "var(--fg-main)" : "var(--fg-muted)",
                       }}
                     >
-                      Attempt #{att.attempt} ({att.review_verdict || "pending"})
+                      Attempt #{att.attempt} ({att.review_verdict || "no usable edit"})
                     </button>
                   );
                 })}
