@@ -24,8 +24,8 @@ interface RemediationWorkspaceProps {
 
 export default function RemediationWorkspace({ run, onRunUpdate, onReset, onOpenAuth }: RemediationWorkspaceProps) {
   const [activeTab, setActiveTab] = useState<"findings" | "diff" | "review" | "tests">("findings");
-  const [copiedDiff, setCopiedDiff] = useState(false);
-  const [copiedPath, setCopiedPath] = useState(false);
+  const [copiedDiff, setCopiedDiff] = useState<"idle" | "copied" | "failed">("idle");
+  const [copiedPath, setCopiedPath] = useState<"idle" | "copied" | "failed">("idle");
   const [commitMsg, setCommitMsg] = useState("fix: automated security remediation by CONDUIT");
   const [patToken, setPatToken] = useState("");
   const [selectedAttempt, setSelectedAttempt] = useState<number | null>(null);
@@ -46,18 +46,26 @@ export default function RemediationWorkspace({ run, onRunUpdate, onReset, onOpen
   const isAwaitingApproval = run.state === "awaiting_approval";
   const isTerminal = ["completed", "failed", "rejected", "cancelled"].includes(run.state);
 
-  const handleCopyDiff = () => {
+  const handleCopyDiff = async () => {
     if (!displayedDiff) return;
-    navigator.clipboard.writeText(displayedDiff);
-    setCopiedDiff(true);
-    setTimeout(() => setCopiedDiff(false), 2000);
+    try {
+      await navigator.clipboard.writeText(displayedDiff);
+      setCopiedDiff("copied");
+    } catch {
+      setCopiedDiff("failed");
+    }
+    setTimeout(() => setCopiedDiff("idle"), 2000);
   };
 
-  const handleCopyPath = () => {
+  const handleCopyPath = async () => {
     if (!run.local_path) return;
-    navigator.clipboard.writeText(run.local_path);
-    setCopiedPath(true);
-    setTimeout(() => setCopiedPath(false), 2000);
+    try {
+      await navigator.clipboard.writeText(run.local_path);
+      setCopiedPath("copied");
+    } catch {
+      setCopiedPath("failed");
+    }
+    setTimeout(() => setCopiedPath("idle"), 2000);
   };
 
   const handleDownloadPatch = () => {
@@ -161,7 +169,7 @@ export default function RemediationWorkspace({ run, onRunUpdate, onReset, onOpen
         {run.local_path && <div>
           <code>{run.local_path}</code>{" "}
           <button type="button" className="btn-secondary" onClick={handleCopyPath}>
-            <Copy size={12} /> {copiedPath ? "Copied" : "Copy Path"}
+            <Copy size={12} /> {copiedPath === "copied" ? "Copied" : copiedPath === "failed" ? "Copy Failed" : "Copy Path"}
           </button>
         </div>}
         {!deliverable && <p role="alert">Delivery unavailable. Check the current artifact and any pending delivery before retrying.</p>}
@@ -375,7 +383,7 @@ export default function RemediationWorkspace({ run, onRunUpdate, onReset, onOpen
                   style={{ color: "var(--fg-muted)", display: "inline-flex", alignItems: "center", gap: 4, fontSize: "12px" }}
                 >
                   <Copy size={12} />
-                  <span>{copiedDiff ? "Copied" : "Copy"}</span>
+                  <span>{copiedDiff === "copied" ? "Copied" : copiedDiff === "failed" ? "Copy Failed" : "Copy"}</span>
                 </button>
               </div>
               <div className="diff-code">

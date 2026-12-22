@@ -101,8 +101,20 @@ export default function App() {
   };
 
   const upsertRecentRun = (run: Run) => {
-    setRecentRuns((prev) => [run, ...prev.filter((r) => r.id !== run.id)].slice(0, 15));
+    setRecentRuns((prev) => {
+      const existing = prev.find((r) => r.id === run.id);
+      const merged =
+        run.local_path == null && existing?.local_path
+          ? { ...run, local_path: existing.local_path }
+          : run;
+      return [merged, ...prev.filter((r) => r.id !== run.id)].slice(0, 15);
+    });
   };
+
+  const mergeLocalPath = (current: Run | null, latest: Run): Run =>
+    current?.id === latest.id && latest.local_path == null && current.local_path
+      ? { ...latest, local_path: current.local_path }
+      : latest;
 
   const initializing = useRef(false);
   const initUser = async () => {
@@ -158,20 +170,42 @@ export default function App() {
     }
   }, []);
 
+  const fetchedEndStateRef = useRef<string | null>(null);
+
   // Stream live run telemetry via SSE with polling fallback
   useEffect(() => {
-    if (!activeRun || TERMINAL.includes(activeRun.state) || activeRun.state === "awaiting_approval") {
+    if (!activeRun) {
+      fetchedEndStateRef.current = null;
       setLiveMode("idle");
       return;
     }
 
     const guard = session.beginRequest(null);
     let closed = false;
+
+    if (TERMINAL.includes(activeRun.state) || activeRun.state === "awaiting_approval") {
+      setLiveMode("idle");
+      const transitionKey = `${activeRun.id}:${activeRun.state}`;
+      if (fetchedEndStateRef.current === transitionKey) return;
+      fetchedEndStateRef.current = transitionKey;
+      getRun(activeRun.id)
+        .then((latest) => {
+          if (closed || !session.isCurrentRequest(guard)) return;
+          setActiveRun((current) => (current?.id === latest.id ? latest : current));
+          upsertRecentRun(latest);
+        })
+        .catch(() => {});
+      return () => {
+        closed = true;
+      };
+    }
+
+    fetchedEndStateRef.current = null;
     const reconcile = async () => {
       try {
         const latest = await getRun(activeRun.id);
         if (closed || !session.isCurrentRequest(guard)) return;
-        setActiveRun(latest);
+        setActiveRun((current) => mergeLocalPath(current, latest));
         upsertRecentRun(latest);
       } catch {
         if (closed || !session.isCurrentRequest(guard)) return;
@@ -193,7 +227,7 @@ export default function App() {
       activeRun.id,
       (latest) => {
         if (closed || !session.isCurrentRequest(guard)) return;
-        setActiveRun(latest);
+        setActiveRun((current) => mergeLocalPath(current, latest));
         upsertRecentRun(latest);
       },
       startPolling
@@ -289,7 +323,7 @@ export default function App() {
 
         {activeRun && (
           <div style={{ display: "flex", flexDirection: "column", gap: 32 }}>
-            <PipelineBoard key={activeRun.id}
+            <PipelineBoard key={`pipeline-${activeRun.id}`}
               run={activeRun}
               liveMode={liveMode}
               onRunUpdate={updateRun}
@@ -297,7 +331,7 @@ export default function App() {
             {user?.user_id && (TERMINAL.includes(activeRun.state) || activeRun.state === "awaiting_approval") &&
               <RunReports key={JSON.stringify([user.user_id, activeRun.id, activeRun.state, activeRun.attempts])}
                 run={activeRun} owner={user.user_id} />}
-            <RemediationWorkspace key={activeRun.id}
+            <RemediationWorkspace key={`workspace-${activeRun.id}`}
               run={activeRun}
               onRunUpdate={updateRun}
               onReset={() => setActiveRun(null)}

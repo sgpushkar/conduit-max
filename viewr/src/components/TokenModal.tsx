@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   X,
   Github,
@@ -35,6 +35,13 @@ export default function TokenModal({
   const [error, setError] = useState("");
   const [showOAuthHelp, setShowOAuthHelp] = useState(false);
 
+  useEffect(() => {
+    if (!isOpen) {
+      setToken("");
+      setError("");
+    }
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   const handleSubmitToken = async (e: React.FormEvent) => {
@@ -44,6 +51,7 @@ export default function TokenModal({
     setError("");
     try {
       await tokenLogin(token.trim());
+      setToken("");
       onSuccess();
       onClose();
     } catch (err) {

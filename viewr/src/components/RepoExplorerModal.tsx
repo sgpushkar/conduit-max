@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   X,
   Search,
@@ -44,32 +44,50 @@ export default function RepoExplorerModal({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const loadRepos = async (q: string) => {
-    setLoading(true);
-    setError("");
-    try {
-      const data = await repos(q);
-      setRepoList(data || []);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to fetch repositories");
-    } finally {
-      setLoading(false);
-    }
-  };
+  const requestSeqRef = useRef(0);
+  const wasOpenRef = useRef(false);
 
   useEffect(() => {
-    if (isOpen) {
-      loadRepos(query);
+    if (!isOpen) {
+      wasOpenRef.current = false;
+      requestSeqRef.current += 1;
+      return;
     }
-  }, [isOpen]);
+    const opening = !wasOpenRef.current;
+    wasOpenRef.current = true;
+    let cancelled = false;
+    const seq = ++requestSeqRef.current;
 
-  useEffect(() => {
-    if (!isOpen) return;
-    const t = setTimeout(() => {
-      loadRepos(query);
-    }, 250);
-    return () => clearTimeout(t);
-  }, [query]);
+    const loadRepos = async () => {
+      setLoading(true);
+      setError("");
+      try {
+        const data = await repos(query);
+        if (cancelled || seq !== requestSeqRef.current) return;
+        setRepoList(data || []);
+      } catch (err) {
+        if (cancelled || seq !== requestSeqRef.current) return;
+        setError(err instanceof Error ? err.message : "Failed to fetch repositories");
+      } finally {
+        if (!cancelled && seq === requestSeqRef.current) {
+          setLoading(false);
+        }
+      }
+    };
+
+    if (opening) {
+      void loadRepos();
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const t = setTimeout(loadRepos, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+    };
+  }, [isOpen, query]);
 
   if (!isOpen) return null;
 

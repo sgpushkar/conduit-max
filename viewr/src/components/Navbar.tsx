@@ -10,12 +10,16 @@ interface NavbarProps {
 
 export default function Navbar({ user, onOpenAuth, onUserUpdate }: NavbarProps) {
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
 
   const handleLogout = async () => {
     setBusy(true);
+    setError("");
     try {
       await logout();
       onUserUpdate();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Sign out failed");
     } finally {
       setBusy(false);
     }
@@ -38,6 +42,11 @@ export default function Navbar({ user, onOpenAuth, onUserUpdate }: NavbarProps) 
       </div>
 
       <div className="nav-actions">
+        {error && (
+          <span role="alert" style={{ color: "var(--crimson, #f87171)", fontSize: "12px", marginRight: 8 }}>
+            {error}
+          </span>
+        )}
         {user?.has_token ? (
           <div className="btn-secondary" style={{ padding: "5px 12px", fontSize: "12px", gap: 8 }}>
             {user.avatar_url ? (

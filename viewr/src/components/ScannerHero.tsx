@@ -79,10 +79,12 @@ export default function ScannerHero({ user, onLaunch, busy, onOpenAuth, serverTo
   // Auto-fetch branches when repoUrl changes
   useEffect(() => {
     if (!repoUrl || !repoUrl.startsWith("http")) return;
+    let cancelled = false;
     const t = setTimeout(async () => {
       setFetchingBranches(true);
       try {
         const b = await branchesByUrl(repoUrl.trim());
+        if (cancelled) return;
         if (b && b.length > 0) {
           setBranchesList(b);
           if (!b.includes(branch)) {
@@ -90,12 +92,17 @@ export default function ScannerHero({ user, onLaunch, busy, onOpenAuth, serverTo
           }
         }
       } catch {
+        if (cancelled) return;
         setBranchesList(["main", "master"]);
       } finally {
-        setFetchingBranches(false);
+        if (!cancelled) setFetchingBranches(false);
       }
     }, 600);
-    return () => clearTimeout(t);
+    return () => {
+      cancelled = true;
+      clearTimeout(t);
+      setFetchingBranches(false); // the cancelled lookup will not clear it
+    };
   }, [repoUrl]);
 
   const handleSubmit = (e: React.FormEvent) => {

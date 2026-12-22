@@ -194,14 +194,20 @@ export default function EvidencePanel({
       proposals,
     });
     const serialized = JSON.stringify(payload, null, 2);
-    if (onCopyProposal) {
-      await onCopyProposal(payload, serialized);
-    } else if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(serialized);
+    try {
+      if (onCopyProposal) {
+        await onCopyProposal(payload, serialized);
+      } else if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(serialized);
+      } else {
+        throw new Error("Clipboard unavailable");
+      }
+      setExportStatus(
+        `Copied ${kind} export bound to attempt ${displayedAttempt.attempt} (digest ${displayedAttempt.artifact_digest}).`
+      );
+    } catch {
+      setExportStatus(`Copy failed for ${kind} export. Clipboard unavailable or permission denied.`);
     }
-    setExportStatus(
-      `Copied ${kind} export bound to attempt ${displayedAttempt.attempt} (digest ${displayedAttempt.artifact_digest}).`
-    );
   };
 
   const handleDownload = async (kind: "repo_patch" | "host_instruction") => {
