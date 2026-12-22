@@ -97,3 +97,12 @@ Before the fix, replacing a fixture worker after the branch advanced returned a 
 The disposable PostgreSQL, PgBouncer and Redis exercise passed separate ARQ process interruptions after scan, review and commit. In the third case the process exited after the branch moved and before approval state was saved. Its replacement confirmed the saved commit ID without repeating the pipeline. Snapshot delivery, migration, pooled persistence, replay, session revocation and Redis notification passed. The temporary stack was removed.
 
 All six suites passed **1,046** tests (162 orchestr, 350 pushkar, 392 yash, 79 soham, 55 sukant and 8 viewr). Both TypeScript checks, four parity traces and the memory lifecycle passed. The existing Starlette/AnyIO deprecation warning remains. These tests used local fixtures and simulated pipeline responses. No live provider or VPS testing was performed.
+
+
+## Cancellation across worker processes and stream recovery
+
+The disposable service harness paused a separate ARQ worker immediately before saving manual approval, after the local branch had advanced. The cancellation endpoint rejected missing CSRF credentials (403) and a different owner (404). It accepted the owner request (200) and persisted cancellation. A live worker recorded one cancelled outcome. In a separate run the worker exited before saving, the harness aged the row to simulate lease expiry, and a replacement recorded one cancelled outcome. Neither run entered approval. A recovery job against the already cancelled run left its history unchanged.
+
+With PostgreSQL, PgBouncer and Redis, an idle event reader received the final snapshot with complete transition history and a hidden local path. Revoking a second session ended its stream before the next snapshot. A queued cursor returned the latest snapshot and a current cursor returned a keepalive. These checks used ASGI transport for cancellation and the route response iterator for events. HTTP socket disconnects, proxy buffering, target authorization changes and API process restarts remain untested here.
+
+All five process scenarios passed and the disposable stack was removed. All 1,046 regression tests passed (162 orchestr, 350 pushkar, 392 yash, 79 soham, 55 sukant and 8 viewr), along with both TypeScript checks, four parity traces and the memory lifecycle check. The Starlette/AnyIO deprecation warning remains. No live GitHub or VPS actions were taken.
