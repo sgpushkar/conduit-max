@@ -1,10 +1,13 @@
-from app.models.schemas import Run, TERMINAL
+from threading import Lock
+
+from app.models.schemas import Run, RunState, TERMINAL
 
 
 class MemoryStore:
     """Default when no DB/Redis is configured. Persists runs across orchestrator instances."""
     _shared_runs: dict[str, Run] = {}
     _shared_cancel: set[str] = set()
+    _admission = Lock()
 
     def __init__(self):
         self.runs = self._shared_runs
@@ -12,6 +15,22 @@ class MemoryStore:
 
     async def save(self, run: Run):
         self.runs[run.id] = run
+
+    async def reserve(self, run, limit):
+        with self._admission:
+            active = sum(1 for r in self.runs.values()
+                         if r.state not in TERMINAL and r.state != RunState.awaiting_approval
+                         and (r.user_id == run.user_id or
+                              (run.policy.get("guest") and r.policy.get("guest"))))
+            if active >= limit or run.id in self.runs:
+                return False
+            self.runs[run.id] = run
+            return True
+
+    async def fail_queued(self, run):
+        with self._admission:
+            if self.runs[run.id].state == RunState.queued:
+                self.runs[run.id] = run
 
     async def claim_delivery(self, run: Run, action: str, branch: str, automatic: bool) -> bool:
         current = self.runs.get(run.id)

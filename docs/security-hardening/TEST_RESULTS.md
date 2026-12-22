@@ -39,3 +39,7 @@ Eleven synthetic cases failed before the transport change. All 31 destination an
 ## A11 disclosure checks
 
 Five synthetic cases reproduced query credential, prompt, exception and stream disclosure. Nine focused tests passed after filtering. The six suites passed **988** cases (105 orchestr, 350 pushkar, 392 yash, 79 soham, 54 sukant, 8 viewr), both TypeScript checks, four parity traces and A16 lifecycle. HTTPX send was replaced for canary tests. No external model or production log collector was exercised.
+
+## A6/A13 run admission
+
+Four failing admission tests passed after the change. All six suites passed **992** cases (109 orchestr, 350 pushkar, 392 yash, 79 soham, 54 sukant, 8 viewr), both TypeScript checks, four parity traces and A16 lifecycle. The disposable check_services.py stack passed with PostgreSQL 16, PgBouncer and Redis 7. Five concurrent guest reservations competed for one slot. One succeeded and cancellation allowed a replacement. The check uses concurrent sessions in one process. No API crash was injected.

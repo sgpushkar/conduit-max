@@ -31,6 +31,16 @@ async def exercise():
         assert (await sessions.load_session(sid)).user_id == "test"
         await queue.delete("session:" + sid)
         assert await sessions.load_session(sid) is None
+        guests = [orchestrator.create(RunCreate(repo_url="https://github.com/example/test"),
+                                      f"analyst_{i}", demo=True) for i in range(5)]
+        for guest in guests:
+            guest.policy["guest"] = True
+        results = await asyncio.gather(*(orchestrator.store.reserve(g, 1) for g in guests))
+        assert results.count(True) == 1
+        winner = guests[results.index(True)]
+        winner.state = RunState.cancelled
+        await orchestrator.store.save(winner)
+        assert await orchestrator.store.reserve(guests[results.index(False)], 1)
         ctx = {"redis": queue}
         await startup(ctx)
         try:

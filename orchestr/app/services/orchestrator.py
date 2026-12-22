@@ -171,11 +171,28 @@ class Orchestrator:
         return run
 
     async def start(self, run: Run, token: str = ""):
-        await self.store.save(run)
+        try:
+            if not await self.store.reserve(run, max(1, config.MAX_ACTIVE_RUNS_PER_USER)):
+                raise PolicyError(429, "Concurrent run limit reached")
+        except BaseException:
+            self.runs.pop(run.id, None)
+            self._tokens.pop(run.id, None)
+            raise
         event_bus.publish(run)
         if self.queue is not None:  # tokens cross Redis only encrypted
             from app.security import crypto
-            await self.queue.enqueue_job("execute_run", run.id, crypto.encrypt(token) if token else "")
+            try:
+                job = await self.queue.enqueue_job("execute_run", run.id, crypto.encrypt(token) if token else "")
+                if job is None:
+                    raise RuntimeError("Queue refused job")
+            except Exception:
+                failed = run.model_copy(deep=True)
+                failed.error = "Queue admission failed"
+                self.transition(failed, RunState.failed, failed.error)
+                await self.store.fail_queued(failed)
+                self.runs.pop(run.id, None)
+                self._tokens.pop(run.id, None)
+                raise PolicyError(503, "Run dispatch unavailable") from None
         else:
             self.tasks[run.id] = asyncio.create_task(self._execute(run))
 

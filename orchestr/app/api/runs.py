@@ -68,11 +68,10 @@ async def list_runs(limit: int = 30, s: Session = Depends(current)):
 
 @router.post("", status_code=202, response_model=Run)
 async def create_run(req: RunCreate, s: Session = Depends(csrf)):
-    allowed, retry = await run_limiter.allow(f"runs:{s.user_id}")
+    guest = s.demo or not s.token
+    allowed, retry = await run_limiter.allow("runs:guests" if guest else f"runs:user:{s.user_id}")
     if not allowed:
         raise HTTPException(429, f"Rate limit exceeded. Try again in {retry}s.", headers={"Retry-After": str(retry)})
-    if config.MAX_ACTIVE_RUNS_PER_USER > 0 and await orch.count_active(s.user_id) >= config.MAX_ACTIVE_RUNS_PER_USER:
-        raise HTTPException(429, f"Concurrent run limit ({config.MAX_ACTIVE_RUNS_PER_USER}) reached for your session.")
 
     record = None
     if req.target_id:
@@ -80,6 +79,8 @@ async def create_run(req: RunCreate, s: Session = Depends(csrf)):
         if not record or record.repo_url != req.repo_url or req.auto_pr:
             raise HTTPException(403, "Read-only target requires explicit permission and manual delivery")
     fixture = s.demo or req.repo_url == DEMO_URL
+    if guest and not fixture:
+        raise HTTPException(403, "Guests can run only the bundled fixture")
     if fixture and req.target_id:
         raise HTTPException(403, "Fixture runs cannot inspect targets")
     if not fixture and not config.REMOTE_RUNS_RELEASED:
@@ -106,7 +107,11 @@ async def create_run(req: RunCreate, s: Session = Depends(csrf)):
     run = orch.create(req, s.user_id, fixture, effective_token)
     if record:
         run.target_pin = record.pin()
-    await orch.start(run, effective_token)
+    run.policy["guest"] = guest
+    try:
+        await orch.start(run, effective_token)
+    except PolicyError as exc:
+        raise HTTPException(exc.status, exc.msg) from None
     return run
 
 

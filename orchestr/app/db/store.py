@@ -1,4 +1,4 @@
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from app.db.models import RunRow
 from app.models.schemas import Run, RunState, TERMINAL
@@ -19,6 +19,36 @@ def make_sessionmaker(engine):
 class PgStore:
     def __init__(self, sm, redis):
         self.sm, self.redis = sm, redis
+
+    async def reserve(self, run, limit):
+        # The queued row is the reservation. Terminal writes release it atomically.
+        async with self.sm() as s, s.begin():
+            dialect = s.get_bind().dialect.name
+            if dialect == "postgresql":
+                await s.execute(text("SET TRANSACTION ISOLATION LEVEL READ COMMITTED"))
+                await s.execute(text("SELECT pg_advisory_xact_lock(77580321)"))
+            elif dialect == "sqlite":
+                await s.execute(text("BEGIN IMMEDIATE"))
+            else:
+                raise RuntimeError("Unsupported admission store")
+            scope = RunRow.user_id == run.user_id
+            if run.policy.get("guest"):
+                scope = scope | RunRow.data["policy"]["guest"].as_boolean().is_(True)
+            inactive = [state.value for state in TERMINAL | {RunState.awaiting_approval}]
+            count = await s.scalar(select(func.count()).select_from(RunRow).where(
+                scope, RunRow.state.not_in(inactive)))
+            if count >= limit:
+                return False
+            s.add(RunRow(id=run.id, user_id=run.user_id, state=run.state.value,
+                         data=run.model_dump(mode="json")))
+            return True
+
+    async def fail_queued(self, run):
+        async with self.sm() as s, s.begin():
+            await s.execute(update(RunRow).where(
+                RunRow.id == run.id, RunRow.user_id == run.user_id,
+                RunRow.state == RunState.queued.value,
+            ).values(state=run.state.value, data=run.model_dump(mode="json")))
 
     async def save(self, run: Run):
         async with self.sm() as s, s.begin():
