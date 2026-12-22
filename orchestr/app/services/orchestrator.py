@@ -9,7 +9,7 @@ from app.services.events import event_bus
 from app.services.github import GitHub, GitHubError
 from app.services.proc import run_cmd
 from app.services.store import MemoryStore
-from app.services import patches, team
+from app.services import local_commit, patches, team
 
 FIXTURE = Path(__file__).resolve().parents[2] / "fixtures" / "vulnerable_app"
 DEMO_URL = "https://github.com/conduit-demo/vulnerable-fixture"
@@ -226,6 +226,7 @@ class Orchestrator:
         # A previous completed stage must never authorize replay of in-flight work.
         run.policy.pop("candidate_checkpoint", None)
         run.policy.pop("scan_checkpoint", None)
+        run.policy.pop("local_commit", None)
         self.transition(run, new, note)
         try:
             await self.store.save(run)
@@ -417,7 +418,21 @@ class Orchestrator:
 
             # In-place remediation: Create dedicated branch and commit fixes locally
             branch_name = f"conduit/fix-{run.id[:8]}"
-            if (work / ".git").exists():
+            commit_msg = (
+                f"fix: automated security remediation by CONDUIT\n\n"
+                f"Remediated {len(run.scan.findings)} vulnerability finding(s)."
+            )
+            if run.demo and run.policy.get("candidate_checkpoint"):
+                if not run.policy.get("local_commit"):
+                    paths = await patches.candidate_paths(work, run.patch.diff)
+                    if not await self.store.heartbeat(run):
+                        raise PermissionError("Superseded worker")
+                    run.policy["local_commit"] = await local_commit.prepare(
+                        work, run, branch_name, paths, commit_msg)
+                    await team.save_candidate(run, work, self.store, "test")
+                run.commit_sha = await local_commit.finish(work, run, branch_name, self.store)
+                run.branch = branch_name
+            elif (work / ".git").exists():
                 paths = await patches.candidate_paths(work, run.patch.diff)
                 if not paths:
                     run.verified = False
@@ -429,10 +444,6 @@ class Orchestrator:
                 if (await run_cmd(["git", "checkout", "-B", branch_name], cwd=work))[0] != 0:
                     run.verified = False
                     return await self._fail(run, "Could not create candidate branch")
-                commit_msg = (
-                    f"fix: automated security remediation by CONDUIT\n\n"
-                    f"Remediated {len(run.scan.findings)} vulnerability finding(s)."
-                )
                 committed, _ = await run_cmd([
                     "git", "--literal-pathspecs", "-c", "user.name=CONDUIT", "-c", "user.email=conduit@users.noreply.github.com",
                     "commit", "--only", "-m", commit_msg, "--", *paths

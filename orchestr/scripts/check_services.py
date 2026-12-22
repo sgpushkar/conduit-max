@@ -45,6 +45,10 @@ async def fixture_worker(mode, boundary):
         save = orch.store.save
 
         async def barrier(run):
+            if boundary == "commit" and mode == "interrupt" and run.state.value == "awaiting_approval":
+                os._exit(71)  # branch advanced, approval row not yet persisted
+            if boundary == "commit" and mode == "resume" and orch.pipe.calls:
+                raise AssertionError("Candidate generation repeated")
             await save(run)
             marker = "scan" if run.policy.get("scan_checkpoint") else run.policy.get("candidate_checkpoint", {}).get("node")
             if mode == "interrupt" and marker == boundary:
@@ -91,6 +95,13 @@ async def process_recovery(orch, queue, boundary):
         if mode == "interrupt":
             if boundary == "scan":
                 assert saved.policy["scan_checkpoint"] and saved.state == RunState.scanning
+            elif boundary == "commit":
+                from app.services.proc import run_cmd
+                intended = saved.policy["local_commit"]
+                assert saved.state == RunState.testing and not saved.verified
+                assert saved.commit_sha is None
+                code, sha = await run_cmd(["git", "rev-parse", "HEAD"], cwd=saved.local_path)
+                assert not code and sha.strip() == intended
             else:
                 assert saved.policy["candidate_checkpoint"]["node"] == boundary
                 assert saved.state == RunState.reviewing and not saved.verified
@@ -104,9 +115,11 @@ async def process_recovery(orch, queue, boundary):
             assert saved.state == expected_state, saved.error
             assert sum(h.state == expected_state for h in saved.history) == 1
             assert json.loads((await anext(events)).split("data: ")[1])["state"] == expected_state.value
-            if boundary == "review":
+            if boundary in ("review", "commit"):
                 assert saved.verified and saved.commit_sha and saved.commit_sha != saved.base_sha
                 assert saved.attempts == len(saved.patch_history) == 1
+                if boundary == "commit":
+                    assert saved.commit_sha == intended and "local_commit" not in saved.policy
     await events.aclose()
     print("Separate ARQ worker crash, replacement and snapshot delivery passed after", boundary)
 
@@ -125,7 +138,7 @@ async def exercise():
     async with lifespan(app):
         assert (await ready())["mode"] == "postgres+redis"
         queue = orchestrator.queue
-        for boundary in ("scan", "review"):
+        for boundary in ("scan", "review", "commit"):
             await process_recovery(orchestrator, queue, boundary)
         sid, session = sessions.new_session()
         session.user_id = "test"
@@ -194,7 +207,7 @@ async def exercise():
 def main():
     root = Path(__file__).resolve().parents[1]
     sys.path.insert(0, str(root))
-    if len(sys.argv) == 3 and sys.argv[1] in ("interrupt", "resume") and sys.argv[2] in ("scan", "review"):
+    if len(sys.argv) == 3 and sys.argv[1] in ("interrupt", "resume") and sys.argv[2] in ("scan", "review", "commit"):
         if os.environ.get("CONDUIT_DISPOSABLE_CHECK") != "1":
             raise RuntimeError("Fixture workers require a disposable stack")
         if sys.platform == "win32":

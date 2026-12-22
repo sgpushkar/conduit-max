@@ -11,6 +11,7 @@
 - [x] Reject mismatched approval and PR identities in local fixtures.
 - [x] Interrupt a fixture after the scan row commits and recover with a second ARQ process and PostgreSQL LangGraph saver.
 - [x] Repeat the separate-process interruption after the approved review. Confirm the replacement tests the same candidate once and returns it for manual approval.
+- [x] Interrupt a local fixture before and after the branch update. Confirm one commit and one transition to manual approval. Repeat the post-update interruption with a separate ARQ process and PostgreSQL.
 - [x] Exercise completed patch and test recovery, final-attempt retry, mid-stage interruption, cancellation and evidence tampering with controlled local fixtures.
 - [x] Confirm browser account changes clear an open report and block the old run's report and diff.
 - [x] Exercise owner confirmation, credential rotation and revocation in a local agent transport.

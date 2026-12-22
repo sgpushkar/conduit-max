@@ -38,7 +38,7 @@ The graph stores the stage and attempt number. The run record holds the evidence
 1. Validate A7 on the deployed network before enabling any remote source. Keep A4/A5 under review on every supported runner.
 2. Validate A11 retention, logging and provider policy in staging. Validate A6/A13 sizing and recovery after unexpected process loss.
 3. Exercise A12 and A9/A14 in authenticated staging with provider reconciliation. Preserve manual consent and never replay ambiguous effects.
-4. Validate multi-process cancellation, slow clients, authorization loss and provider reconciliation. Test recovery of interrupted local commits separately. Ambiguous results stay blocked.
+4. Validate multi-process cancellation, slow clients, authorization loss and provider reconciliation. Local fixture recovery passed on both sides of the branch update with a saved commit ID. Ambiguous results stay blocked.
 5. Validate fleet-level health, individual sandbox images and browser reconnection under concurrent identity changes.
 6. Review the deployment foundation before a controlled read-only pilot. There is no tracked top-level `agent/` at this baseline. Use Soham's existing contracts. Evaluation requires independently labeled cases and documented denominators.
 

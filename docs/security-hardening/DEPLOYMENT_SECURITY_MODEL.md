@@ -46,3 +46,10 @@ Recovery requires a trusted run store and the same private worker checkout. The 
 ## Local agent channel
 
 CONDUIT_AGENT_PREVIEW defaults to false. The preview rejects production and distributed modes. In local single-process mode it accepts only unexpired owner records supplied by the operator. Enrollment requires owner confirmation, a pinned installation ID and a one-time token. Machine credentials use the authorization header. The route rechecks the current record and policy revision. Rotation invalidates the old credential. A stale machine needs owner-assisted rotation. Credentials and registry state are ephemeral. Stop the preview by unsetting the flag and restarting. No host operation is dispatched. Removing a recorded observation grant is separate from revoking a machine credential.
+
+
+## Local fixture commit recovery
+
+For durable demo runs the worker stages the reviewed paths and creates a Git commit object with the recorded base as its only parent. It saves the object ID with the passing test checkpoint before advancing the candidate branch. Preserve the private checkout, including unreachable objects, through the recovery window.
+
+The replacement checks the saved identity, branch, parent, diff, index and working files. It checks worker ownership and cancellation before updating the branch from the recorded base. If the branch already points to that object, the replacement confirms it without another update. Missing objects or conflicting evidence stop recovery. Success returns the run to manual approval. This procedure grants no permission to publish.

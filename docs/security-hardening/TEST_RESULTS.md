@@ -88,3 +88,12 @@ The final disposable service rerun passed migration, pooled persistence, Postgre
 The baseline failed the patch interruption case with no safe recovery checkpoint. Eleven new cases in orchestr/tests/test_candidate_restart.py passed on temporary Git checkouts with controlled pipeline responses. The suite covers saved patch, approved review and passing test results, a graph already in sync, a row ahead of the graph, local mode without a saver, final-attempt retry, changed workspace or review, a tampered verification flag, cancellation and missing proof during an in-flight stage. Successful runs reached manual approval without repeating completed work.
 
 All six suites passed **1,040** tests (156 orchestr, 350 pushkar, 392 yash, 79 soham, 55 sukant and 8 viewr). Both TypeScript checks, four parity traces and the memory lifecycle passed. The existing Starlette/AnyIO deprecation warning remains. The disposable service exercise passed after two independent process interruptions, one after scanning and one after an approved review. Each replacement used PostgreSQL checkpoints. The review case used a simulated tester and a real local Git commit. These results cover workflow recovery only. No live GitHub, model or VPS access was used.
+
+
+## Interrupted local commit recovery
+
+Before the fix, replacing a fixture worker after the branch advanced returned a failed run with ValueError. All six cases in orchestr/tests/test_commit_restart.py now pass. Interruptions on either side of the branch update produced exactly one commit and one transition to manual approval, even with repeated recovery. An amended commit, an unexpected branch and changed file contents blocked recovery. Cancellation stopped the run.
+
+The disposable PostgreSQL, PgBouncer and Redis exercise passed separate ARQ process interruptions after scan, review and commit. In the third case the process exited after the branch moved and before approval state was saved. Its replacement confirmed the saved commit ID without repeating the pipeline. Snapshot delivery, migration, pooled persistence, replay, session revocation and Redis notification passed. The temporary stack was removed.
+
+All six suites passed **1,046** tests (162 orchestr, 350 pushkar, 392 yash, 79 soham, 55 sukant and 8 viewr). Both TypeScript checks, four parity traces and the memory lifecycle passed. The existing Starlette/AnyIO deprecation warning remains. These tests used local fixtures and simulated pipeline responses. No live provider or VPS testing was performed.

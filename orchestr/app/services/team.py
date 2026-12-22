@@ -168,11 +168,17 @@ _BOUNDARIES = {
 
 
 async def _candidate_binding(run, work, node):
-    from app.services.sandbox import identity
-    _, fingerprint = await identity(work)
+    from app.services.sandbox import identity, prepared_identity
+    prepared = run.policy.get("local_commit")
+    if prepared:
+        _, fingerprint = await prepared_identity(work, prepared)
+    else:
+        _, fingerprint = await identity(work)
     # No source or model output is copied into graph state or the policy.
     payload = [node, fingerprint, run.policy.get("last_good_attempt"),
                run.policy.get("worker_deadline"), run.model_dump(mode="json", exclude={"policy"})]
+    if prepared:
+        payload.append(prepared)
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
 
 
@@ -188,26 +194,28 @@ async def save_candidate(run, work, store, node):
 async def resume_boundary(run, work, pipeline):
     from app.services.orchestrator import DEMO_URL
     from app.services.patches import candidate_paths
+    prepared = run.policy.get("local_commit")
     if (not run.demo or run.repo_url != DEMO_URL or run.target_id
             or not run.scan or run.scan.status != "ok" or run.policy.get("delivery_intent")
             or run.local_path != str(work.resolve()) or work.absolute() != work.resolve()
-            or not run.base_sha or await pipeline.head_sha(work) != run.base_sha):
+            or not run.base_sha or await pipeline.head_sha(work) not in (run.base_sha, prepared)):
         raise ValueError("Recovery identity changed")
     checkpoint = run.policy.get("candidate_checkpoint")
     if checkpoint:
         node = checkpoint["node"]
         state, stage = _BOUNDARIES[node]
-        if (run.state.value != state or not 1 <= run.attempts <= run.max_attempts
+        if (run.state.value != state or (prepared and node != "test")
+                or not 1 <= run.attempts <= run.max_attempts
                 or not run.patch or run.patch.status != "ok" or not run.artifact_digest
                 or digest(run) != run.artifact_digest
                 or checkpoint["binding"] != await _candidate_binding(run, work, node)
-                or not await candidate_paths(work, run.patch.diff)):
+                or (not prepared and not await candidate_paths(work, run.patch.diff))):
             raise ValueError("Invalid candidate checkpoint")
         code, output = await run_cmd(["git", "ls-files", "--others", "-z"], cwd=work)
         if code or output:
             raise ValueError("Unexpected recovery files")
         return node, stage
-    if (run.state.value != "scanning" or run.attempts
+    if (prepared or run.state.value != "scanning" or run.attempts
             or run.policy.get("scan_checkpoint") != await _scan_binding(run, work)):
         raise ValueError("Cannot validate scan checkpoint")
     code, output = await run_cmd(["git", "status", "--porcelain", "--ignored"], cwd=work)

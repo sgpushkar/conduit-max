@@ -59,10 +59,21 @@ def _copy(root, index, dest):
 
 
 async def identity(workdir: Path, destination: Path | None = None):
+    return await _index_identity(workdir, "HEAD", destination)
+
+
+async def prepared_identity(workdir: Path, commit: str):
+    """Check an already staged fixture against the persisted commit object."""
+    if len(commit) not in (40, 64) or any(c not in "0123456789abcdef" for c in commit):
+        raise ValueError("Invalid candidate commit")
+    return await _index_identity(workdir, commit, None)
+
+
+async def _index_identity(workdir, expected, destination):
     root = workdir.resolve(strict=True)
     if destination and destination.resolve().is_relative_to(root):
         raise ValueError("Snapshot inside repository")
-    code, _ = await run_cmd(["git", "diff", "--cached", "--quiet", "--no-ext-diff", "HEAD", "--"],
+    code, _ = await run_cmd(["git", "diff", "--cached", "--quiet", "--no-ext-diff", expected, "--"],
                             cwd=root, timeout=15)
     if code != 0:
         raise ValueError("Index differs from base")
