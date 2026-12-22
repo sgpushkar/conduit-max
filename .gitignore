@@ -17,3 +17,13 @@ workspaces/
 *.egg-info/
 
 .env
+
+# Local agent setup and skills
+.claude/
+.agents/
+.agy/
+CLAUDE.md
+skills-lock.json
+
+# Local survey notes
+mess/
