@@ -222,8 +222,14 @@ class Orchestrator:
     async def _go(self, run: Run, new: RunState, note: str = ""):
         if new not in TERMINAL and await self.store.is_cancelled(run.id):
             raise team.RunCancelled()
+        previous = run.state
         self.transition(run, new, note)
-        await self.store.save(run)
+        try:
+            await self.store.save(run)
+        except Exception:
+            run.state = previous
+            run.history.pop()
+            raise
         event_bus.publish(run)
 
     async def _fail(self, run: Run, msg: str, state=RunState.failed):
@@ -231,9 +237,10 @@ class Orchestrator:
             run.error = msg
             await self._go(run, state, msg)
 
-    async def _execute(self, run: Run):
+    async def _execute(self, run: Run, *, resume=False):
         # Persistent workspace directory for in-place cloning and inspection
-        cleanup_workspaces()
+        if not resume:
+            cleanup_workspaces()
         safe_name = re.sub(r"[^A-Za-z0-9_.-]", "_", run.repo_url.rstrip("/").split("/")[-1])
         repo_workspace = config.WORKSPACE_DIR / f"{safe_name}_{run.id[:8]}"
         repo_workspace.mkdir(parents=True, exist_ok=True)
@@ -242,6 +249,8 @@ class Orchestrator:
         try:
             effective_token = self._tokens.get(run.id, "")
             async def clone():
+                if resume:
+                    return await team.resume_scan(run, work, self.pipe)
                 if run.state == RunState.queued:
                     await self._go(run, RunState.cloning)
                 elif run.state != RunState.cloning:
@@ -431,7 +440,8 @@ class Orchestrator:
             await self._fail(run, f"Internal error ({type(e).__name__})")
         finally:
             # Preserve workspace on disk for user inspection unless failed and unverified
-            if run.state in (RunState.failed, RunState.cancelled) and not run.verified:
+            if (run.state in (RunState.failed, RunState.cancelled) and not run.verified
+                    and not run.policy.get("generation")):
                 shutil.rmtree(repo_workspace, ignore_errors=True)
             else:
                 run.local_path = str(work.resolve())
@@ -575,8 +585,7 @@ class Orchestrator:
 
     async def cancel(self, run_id: str) -> bool:
         if self.queue is not None:
-            await self.store.request_cancel(run_id)
-            return True
+            return await self.store.request_cancel(run_id)
         t = self.tasks.get(run_id)
         if t and not t.done():
             t.cancel()

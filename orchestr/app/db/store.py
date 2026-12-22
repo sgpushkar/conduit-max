@@ -1,3 +1,5 @@
+from datetime import datetime, timedelta, timezone
+
 from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from app.db.models import RunRow
@@ -50,12 +52,55 @@ class PgStore:
                 RunRow.state == RunState.queued.value,
             ).values(state=run.state.value, data=run.model_dump(mode="json")))
 
+    async def stale_ids(self):
+        cutoff = datetime.now(timezone.utc) - timedelta(seconds=120)
+        inactive = [state.value for state in TERMINAL | {RunState.awaiting_approval}]
+        async with self.sm() as s:
+            return (await s.scalars(select(RunRow.id).where(
+                RunRow.updated_at < cutoff, RunRow.state.not_in(inactive)
+            ).order_by(RunRow.updated_at).limit(32))).all()
+
+    async def claim_stale(self, run_id):
+        cutoff = datetime.now(timezone.utc) - timedelta(seconds=120)
+        async with self.sm() as s, s.begin():
+            row = await s.get(RunRow, run_id, with_for_update=True)
+            if not row or RunState(row.state) in TERMINAL | {RunState.awaiting_approval}:
+                return None
+            run = Run.model_validate(row.data)
+            if run.policy.get("delivery_intent"):
+                return None
+            run.policy["generation"] = run.policy.get("generation", 0) + 1
+            result = await s.execute(update(RunRow).where(
+                RunRow.id == run_id, RunRow.updated_at < cutoff, RunRow.state == row.state,
+            ).values(data=run.model_dump(mode="json"), updated_at=func.now())
+                .execution_options(synchronize_session=False))
+            return run if result.rowcount == 1 else None
+
+    async def heartbeat(self, run):
+        async with self.sm() as s, s.begin():
+            row = await s.get(RunRow, run.id, with_for_update=True)
+            if (not row or row.data.get("policy", {}).get("generation", 0)
+                    != run.policy.get("generation", 0)):
+                return False
+            row.updated_at = datetime.now(timezone.utc)
+            return True
+
     async def save(self, run: Run):
         async with self.sm() as s, s.begin():
             row = await s.get(RunRow, run.id, with_for_update=True)
             if row:
                 if row.user_id != run.user_id:
                     raise PermissionError("run owner changed")
+                policy = row.data.get("policy", {})
+                if policy.get("generation", 0) != run.policy.get("generation", 0):
+                    raise PermissionError("Superseded worker")
+                if RunState(row.state) in TERMINAL and row.state != run.state.value:
+                    raise PermissionError("Terminal outcome already recorded")
+                if policy.get("cancel_requested"):
+                    run.policy["cancel_requested"] = True
+                    if run.state != RunState.cancelled:
+                        from app.services.team import RunCancelled
+                        raise RunCancelled()
                 pending = row.data.get("policy", {}).get("delivery_intent")
                 if pending and not run.policy.get("delivery_intent"):
                     raise PermissionError("stale delivery state")
@@ -76,7 +121,10 @@ class PgStore:
             current = await s.get(RunRow, run.id, with_for_update=True)
             if not current or current.user_id != run.user_id or current.state != RunState.queued.value:
                 return False
-            run.policy = Run.model_validate(current.data).policy
+            saved = Run.model_validate(current.data)
+            if saved.policy.get("generation", 0) != run.policy.get("generation", 0):
+                return False
+            run.policy = saved.policy
             result = await s.execute(update(RunRow).where(
                 RunRow.id == run.id, RunRow.user_id == run.user_id, RunRow.state == RunState.queued.value,
             ).values(state=run.state.value, data=run.model_dump(mode="json")))
@@ -128,7 +176,18 @@ class PgStore:
             return int((await s.execute(q)).scalar_one() or 0)
 
     async def is_cancelled(self, run_id: str) -> bool:
+        async with self.sm() as s:
+            row = await s.get(RunRow, run_id)
+            if row and row.data.get("policy", {}).get("cancel_requested"):
+                return True
         return bool(await self.redis.exists(f"cancel:{run_id}"))
 
     async def request_cancel(self, run_id: str):
-        await self.redis.set(f"cancel:{run_id}", "1", ex=3600)
+        async with self.sm() as s, s.begin():
+            row = await s.get(RunRow, run_id, with_for_update=True)
+            if not row or RunState(row.state) in TERMINAL | {RunState.awaiting_approval}:
+                return False
+            run = Run.model_validate(row.data)
+            run.policy["cancel_requested"] = True
+            row.data = run.model_dump(mode="json")
+        return True

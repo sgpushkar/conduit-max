@@ -152,6 +152,29 @@ class Workflow(TypedDict):
     attempt: int
 
 
+async def _scan_binding(run, work):
+    from app.services.sandbox import identity
+    _, fingerprint = await identity(work)
+    fields = [run.id, run.user_id, run.repo_url, run.base_sha, run.ref, run.target_pin,
+              run.max_attempts, run.attempts, fingerprint, run.scan.model_dump(mode="json")]
+    return hashlib.sha256(json.dumps(fields, sort_keys=True).encode()).hexdigest()
+
+
+async def resume_scan(run, work, pipeline):
+    from app.services.orchestrator import DEMO_URL
+    checkpoint = run.policy.get("scan_checkpoint")
+    if (not run.demo or run.repo_url != DEMO_URL or run.target_id or run.attempts
+            or not run.scan or run.scan.status != "ok" or not checkpoint
+            or run.local_path != str(work.resolve()) or work.absolute() != work.resolve()
+            or await pipeline.head_sha(work) != run.base_sha
+            or checkpoint != await _scan_binding(run, work)):
+        raise ValueError("Cannot validate scan checkpoint")
+    code, output = await run_cmd(["git", "status", "--porcelain", "--ignored"], cwd=work)
+    if code or output:
+        raise ValueError("Recovery workspace changed")
+    return "patch" if run.scan.findings else END
+
+
 async def execute(run: Run, work, pipeline, store, *, clone, patch, review, test):
     """Keep credentials, raw observations and mutable workspaces out of graph channels."""
     context = None
@@ -180,6 +203,9 @@ async def execute(run: Run, work, pipeline, store, *, clone, patch, review, test
             return END
         if run.target_id:
             return "inspect"
+        if run.demo and hasattr(store, "claim_stale") and (work / ".git").is_dir():
+            run.policy["scan_checkpoint"] = await _scan_binding(run, work)
+            await store.save(run)
         return "patch" if run.scan.findings else END
 
     async def inspect():
@@ -209,7 +235,9 @@ async def execute(run: Run, work, pipeline, store, *, clone, patch, review, test
     actions = dict(clone=clone, inventory=analyze, scan=scan, inspect=inspect,
                    patch=patch, review=review, test=test)
     graph = compile_steps(Workflow, {k: guarded(k, fn) for k, fn in actions.items()}, lambda s: s["stage"])
-    await asyncio.wait_for(graph.ainvoke({"stage": "clone", "attempt": 0}), timeout=3500)
+    deadline = run.policy.get("worker_deadline")
+    remaining = min(3500, deadline - datetime.now(timezone.utc).timestamp()) if deadline else 3500
+    await asyncio.wait_for(graph.ainvoke({"stage": "clone", "attempt": 0}), timeout=remaining)
 
 
 def digest(run):

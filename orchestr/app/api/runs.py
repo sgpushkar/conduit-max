@@ -7,7 +7,7 @@ from app.models.schemas import Run, RunCreate, RunState, TERMINAL
 from app.security.ratelimit import RateLimiter
 from app.security.validation import validate_ref
 from app.security.sessions import Session, csrf, current
-from app.services.events import event_bus
+from app.services.events import event_bus, durable_events
 from app.services.github import GitHub, GitHubError
 from app.services.orchestrator import DEMO_URL, PolicyError, orchestrator as orch
 from app.services import team, reports
@@ -123,14 +123,24 @@ async def get_run(run_id: str, s: Session = Depends(current)):
 async def stream_run_events(run_id: str, request: Request, s: Session = Depends(current)):
     r = await _get(run_id, s)
 
+    async def authorize(snapshot):
+        try:
+            session = await current(request)
+            if session.user_id != s.user_id or snapshot.user_id != s.user_id:
+                return False
+            _check_target(snapshot, session)
+            return True
+        except HTTPException:
+            return False
+
     async def _gen():
+        if orch.queue is not None:
+            async for event in durable_events(orch.store, run_id, authorize,
+                                              request.headers.get("last-event-id", "")):
+                yield event
+            return
         async for payload in event_bus.subscribe(run_id, initial=r):
-            try:
-                session = await current(request)
-                if session.user_id != s.user_id:
-                    return
-                _check_target(r, session)
-            except HTTPException:
+            if not await authorize(r):
                 return
             if payload:
                 yield f"event: run\ndata: {payload}\n\n"

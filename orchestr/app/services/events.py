@@ -1,4 +1,5 @@
 import asyncio
+import hashlib
 from collections import defaultdict
 from typing import AsyncIterator
 from app.models.schemas import Run
@@ -45,6 +46,22 @@ class RunEventBus:
                 subs.discard(q)
                 if not subs:
                     self._subscribers.pop(run_id, None)
+
+
+async def durable_events(store, run_id, authorize, last_id="", interval=1.0):
+    """A reconnect always reads current committed state, including transition history."""
+    while True:
+        run = await store.get(run_id)
+        if run is None or not await authorize(run):
+            return
+        payload = stream_snapshot(run)
+        cursor = hashlib.sha256(payload.encode()).hexdigest()
+        if cursor != last_id:
+            yield f"id: {cursor}\nevent: run\ndata: {payload}\n\n"
+            last_id = cursor
+        else:
+            yield ": keepalive\n\n"
+        await asyncio.sleep(interval)
 
 
 event_bus = RunEventBus()

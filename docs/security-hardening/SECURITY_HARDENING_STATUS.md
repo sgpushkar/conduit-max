@@ -25,6 +25,12 @@ The implementation branch `feat/conduit-v1-solo-hardening` starts at `43a8e8c`, 
 
 **A9/A14 local delivery controls** — The remote intake path requires a canonical full name and numeric provider repository ID. New remote approval digests include the candidate commit and repository scope. Local bundle digests remain unchanged. Earlier runs without provider identity cannot publish. Start a new review if the workspace is missing and reconstruction changes the commit. After a push the branch and base must match. A PR response must contain exactly the expected open PR, repository IDs, refs, commits and canonical URL. On a 422 or server failure, one read can reconcile an exact result. An ambiguous effect remains claimed for operator review. The user limited GitHub tests to local fixtures. No staging operation was performed.
 
+## Worker recovery branch
+
+The API now reads committed snapshots for distributed SSE. Polling compares redacted snapshot IDs and rechecks access before yielding. A reconnect sees current state with its transition history. Intermediate snapshots can coalesce. This is not an ordered archive of every intermediate payload.
+
+The worker records a scan checkpoint on a controlled fixture in the existing run document. It checks workspace identity, scan data, owner, base and attempt budget before continuing the graph. The generation field fences stale writes. A periodic ARQ job checks interrupted work. Recovery is limited to queued fixtures and validated post-scan checkpoints. Interrupted later stages stop without replaying model requests or delivery. Full LangGraph persistence across remaining stages and external effect reconciliation remain open. Drain old workers before rolling out the generation checks. Mixed worker versions can bypass fencing.
+
 ## Next milestones in dependency order
 
 1. Validate A7 on the deployed network before enabling any remote source. Keep A4/A5 under review on every supported runner.

@@ -11,6 +11,80 @@ import tempfile
 from cryptography.fernet import Fernet
 
 
+async def fixture_worker(mode):
+    from arq.worker import Worker
+    from app.worker import WorkerSettings, startup, shutdown
+    from app.services.orchestrator import Pipeline
+    from app.models.schemas import ScanResult
+
+    class Fixture(Pipeline):
+        async def scan(self, work):
+            if mode != "interrupt":
+                raise AssertionError("Scan unexpectedly repeated")
+            return ScanResult(status="ok")
+
+    async def setup(ctx):
+        await startup(ctx)
+        orch = ctx["orch"]
+        orch.pipe = Fixture()
+        save = orch.store.save
+
+        async def barrier(run):
+            await save(run)
+            if mode == "interrupt" and run.policy.get("scan_checkpoint"):
+                os._exit(71)  # simulated worker death after database commit
+        orch.store.save = barrier
+
+    worker = Worker(WorkerSettings.functions, redis_settings=WorkerSettings.redis_settings,
+                    on_startup=setup, on_shutdown=shutdown, handle_signals=False,
+                    burst=True, max_burst_jobs=1, max_tries=1, queue_name="test-" + mode)
+    try:
+        await worker.async_run()
+    finally:
+        # Burst mode has already drained the job. ARQ close otherwise sends
+        # SIGUSR1 to its own handler, which is unavailable on Windows.
+        if sys.platform == "win32":
+            worker._handle_signals = True
+        await worker.close()
+
+
+async def process_recovery(orch, queue):
+    from datetime import datetime, timedelta, timezone
+    from sqlalchemy import update
+    from app.db.models import RunRow
+    from app.models.schemas import Run, RunState
+    from app.services.orchestrator import DEMO_URL
+    from app.services.events import durable_events
+
+    run = Run(repo_url=DEMO_URL, demo=True, user_id="process-test")
+    await orch.store.save(run)
+
+    async def allow(snapshot):
+        return snapshot.user_id == run.user_id
+
+    events = durable_events(orch.store, run.id, allow, interval=0)
+    assert '"state":"queued"' in await anext(events)
+    for mode, command, expected in [("interrupt", "execute_run", 71), ("resume", "recover_run", 0)]:
+        await queue.enqueue_job(command, run.id, _queue_name="test-" + mode)
+        result = await asyncio.to_thread(subprocess.run, [sys.executable, "-B", __file__, mode],
+                                         cwd=Path(__file__).resolve().parents[1], timeout=90)
+        assert result.returncode == expected, result.returncode
+        saved = await orch.store.get(run.id)
+        if mode == "interrupt":
+            assert saved.policy["scan_checkpoint"] and saved.state == RunState.scanning
+            assert '"state":"scanning"' in await anext(events)
+            async with orch.store.sm() as s, s.begin():
+                await s.execute(update(RunRow).where(RunRow.id == run.id).values(
+                    updated_at=datetime.now(timezone.utc) - timedelta(minutes=4)))
+            assert run.id in await orch.store.stale_ids()
+        else:
+            assert saved.state == RunState.completed, saved.error
+            assert sum(h.state == RunState.completed for h in saved.history) == 1
+            assert '"state":"completed"' in await anext(events)
+    await events.aclose()
+    print("Separate ARQ worker crash, replacement and snapshot delivery passed")
+
+
 async def exercise():
     from app.main import app, lifespan, ready
     from app.services.orchestrator import orchestrator
@@ -25,6 +99,7 @@ async def exercise():
     async with lifespan(app):
         assert (await ready())["mode"] == "postgres+redis"
         queue = orchestrator.queue
+        await process_recovery(orchestrator, queue)
         sid, session = sessions.new_session()
         session.user_id = "test"
         await sessions.save_session(sid, session)
@@ -92,6 +167,11 @@ async def exercise():
 def main():
     root = Path(__file__).resolve().parents[1]
     sys.path.insert(0, str(root))
+    if len(sys.argv) == 2 and sys.argv[1] in ("interrupt", "resume"):
+        if os.environ.get("CONDUIT_DISPOSABLE_CHECK") != "1":
+            raise RuntimeError("Fixture workers require a disposable stack")
+        asyncio.run(fixture_worker(sys.argv[1]))
+        return
     name = "conduittest" + secrets.token_hex(6)
     password = secrets.token_hex(24)
     services = {
@@ -116,7 +196,7 @@ def main():
             def port(service, number):
                 return int(compose("port", service, number).rsplit(":", 1)[1])
             db = "postgresql+asyncpg://postgres:" + password + "@127.0.0.1:"
-            os.environ.update(DATABASE_URL=db + str(port("pool", "5432")) + "/test",
+            os.environ.update(CONDUIT_DISPOSABLE_CHECK="1", LLM_API_KEY="", DATABASE_URL=db + str(port("pool", "5432")) + "/test",
                               MIGRATION_DATABASE_URL=db + str(port("db", "5432")) + "/test",
                               REDIS_URL=f"redis://:{password}@127.0.0.1:{port('cache', '6379')}/0",
                               WORKSPACE_DIR=str(Path(d) / "workspace"), CONDUIT_TARGET_RECORDS="",
