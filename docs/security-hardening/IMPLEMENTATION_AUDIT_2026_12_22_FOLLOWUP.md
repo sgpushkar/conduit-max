@@ -1,6 +1,6 @@
 # CONDUIT V1 follow-up audit • 22 December 2026
 
-**Release decision — HOLD.** Starting revision `6b2311a` on main. The historical [implementation audit](IMPLEMENTATION_AUDIT.md), its 18 IDs and earlier dated assessment remain unchanged. The merged code is newer than the 926-test integration record. The independently measured starting count was 939. See [execution results](TEST_RESULTS.md) for the current count and the limits of these tests.
+**Release decision — HOLD.** Starting revision `6b2311a` on main. The historical [implementation audit](../../IMPLEMENTATION_AUDIT.md), its 18 IDs and earlier dated assessment remain unchanged. The merged code is newer than the 926-test integration record. The independently measured starting count was 939. See [execution results](TEST_RESULTS.md) for the current count and the limits of these tests.
 
 ## Scope and method
 

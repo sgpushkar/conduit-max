@@ -1,9 +1,9 @@
 # CONDUIT
 **Find the Flaw. Prove the Fix.**
 
-See [team integration and test results](INTEGRATION_STATUS.md) for the workspace install, API changes and remaining release gates.
+See [team integration and test results](docs/security-hardening/INTEGRATION_STATUS.md) for the workspace install, API changes and remaining release gates.
 
-**V1 security hold.** Only the bundled fixture is admitted for new runs. Remote execution, remote branch discovery and automated publication are paused. [Hardening status](SECURITY_HARDENING_STATUS.md) · [Release checklist](RELEASE_READINESS_CHECKLIST.md)
+**V1 security hold.** Only the bundled fixture is admitted for new runs. Remote execution, remote branch discovery and automated publication are paused. [Hardening status](docs/security-hardening/SECURITY_HARDENING_STATUS.md) · [Release checklist](docs/security-hardening/RELEASE_READINESS_CHECKLIST.md)
 
 ## Using the security console
 
