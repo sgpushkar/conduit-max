@@ -51,3 +51,8 @@ Three failures before the fix covered anonymous session reuse, denial and revoca
 ## A9/A14 local GitHub delivery
 
 The original digest stayed constant across repository changes. The initial provider contract had no proof parameters. After binding scope and updating provider fixtures, 53 related checks passed, including nine new delivery cases. A simulated server failure produced one POST and one GET with no retry of the write. The complete six-suite round passed **1,005** tests (122 orchestr, 350 pushkar, 392 yash, 79 soham, 54 sukant, 8 viewr), both TypeScript checks, four parity traces and A16 lifecycle. Starlette still reports an AnyIO deprecation warning. No live GitHub calls, branch creation or PR delivery were tested.
+
+
+## Worker recovery and dashboard observations
+
+The six suites passed 1,015 tests (132 orchestr, 350 pushkar, 392 yash, 79 soham, 54 sukant and 8 viewr). Both TypeScript checks passed. A disposable service test interrupted a real ARQ process after an inert scan, advanced the row age to simulate lease expiry, then launched a separate replacement. It reached one completed state without repeating the scan. The parent process observed committed SSE snapshots. Chrome built and exercised the UI, switched the session while a report was open and checked that the second account received 404 for the previous report and diff. This does not establish recovery of arbitrary interrupted provider writes.

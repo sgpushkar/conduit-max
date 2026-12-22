@@ -34,3 +34,8 @@ The existing scanner, coder, reviewer and tester remain behind the seven-stage f
 ## Decision sequence
 
 Use [hardening status](SECURITY_HARDENING_STATUS.md) for dependencies and [release checklist](RELEASE_READINESS_CHECKLIST.md) for acceptance. Keep remote processing paused pending destination enforcement and the remaining release gates.
+
+
+## Worker and dashboard follow-up
+
+A13–A15 remain partial. The database store now fences stale generations and persists cancellation requests. The ARQ fixture restart and snapshot tests cover one scan boundary. A16–A18 remain partial. Worker heartbeat expiry, queue and engine observations, and account-switch report isolation have local tests. Engine connectivity does not prove a usable sandbox image. See tests/test_recovery.py, tests/test_runtime.py, scripts/check_services.py and scripts/check_browser.py in orchestr.

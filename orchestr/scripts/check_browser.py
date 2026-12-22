@@ -108,6 +108,18 @@ def check(folder):
                 assert delivery.value.ok
                 assert delivery.value.request.post_data_json["attempt"] == run.attempts
                 approval.wait_for(state="hidden")
+                page.get_by_text("Worker in process", exact=False).first.wait_for()
+                page.get_by_text("View security reports", exact=True).click()
+                drawer.wait_for()
+                other_sid, other = new_session()
+                other.user_id = "second-local-fixture"
+                page.context.add_cookies([dict(name=COOKIE, value=other_sid, url=origin)])
+                page.evaluate("window.dispatchEvent(new Event('focus'))")
+                drawer.wait_for(state="hidden")
+                page.get_by_text("Session or run access changed.", exact=False).wait_for()
+                assert not page.get_by_label("Run reports").count()
+                assert page.request.get(origin + "/api/runs/" + run.id + "/diff").status == 404
+                assert page.request.get(origin + "/api/runs/" + run.id + "/report").status == 404
                 assert not errors
                 browser.close()
                 print("Browser passed console navigation, recorded targets, local approval, reports and JSON download")

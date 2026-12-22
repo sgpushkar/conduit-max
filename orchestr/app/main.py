@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app import config
 from app.api import auth, repos, runs
 from app.services.orchestrator import orchestrator
+from app.services.runtime import capabilities
 from app.security.sessions import set_session_redis
 
 @asynccontextmanager
@@ -47,6 +48,20 @@ app.include_router(runs.router)
 @app.get("/health")
 async def health():
     return {"status": "ok"}
+
+
+@app.get("/api/runtime")
+async def runtime():
+    if not config.USE_QUEUE:
+        return {"worker": "in process", "queue": "local", "database": "memory",
+                "sandbox": "unprobed" if config.ALLOW_DOCKER_TESTS else "disabled"}
+    observations = await capabilities(orchestrator.queue)
+    try:
+        await app.state.ping()
+        database = "connected"
+    except Exception:
+        database = "unknown"
+    return {**observations, "database": database}
 
 
 @app.get("/ready")

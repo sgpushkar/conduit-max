@@ -40,6 +40,53 @@ export default function App() {
   const [liveMode, setLiveMode] = useState<"sse" | "poll" | "idle">("idle");
   const [busy, setBusy] = useState(false);
   const [globalError, setGlobalError] = useState("");
+  const [runtime, setRuntime] = useState<string>("Checking runtime…");
+
+  useEffect(() => {
+    let closed = false;
+    const check = async () => {
+      try {
+        const response = await fetch(API + "/api/runtime", {cache: "no-store", signal: AbortSignal.timeout(6000)});
+        if (!response.ok) throw new Error();
+        const data = await response.json();
+        if (!closed) setRuntime(`Worker ${data.worker} · Queue ${data.queue} · Database ${data.database} · Sandbox ${data.sandbox}`);
+      } catch {
+        if (!closed) setRuntime("Runtime unavailable");
+      }
+    };
+    void check();
+    const timer = window.setInterval(check, 15000);
+    return () => { closed = true; window.clearInterval(timer); };
+  }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    let closed = false;
+    const checkOwner = async () => {
+      const guard = session.beginRequest(null);
+      try {
+        const response = await fetch(API + "/api/me", { credentials: "include", cache: "no-store",
+          signal: AbortSignal.timeout(5000) });
+        if (response.ok && (await response.json()).user_id === user.user_id) {
+          if (activeRun?.target_id) await getRun(activeRun.id);
+          return;
+        }
+      } catch { /* access cannot be confirmed */ }
+      if (closed || !session.isCurrentRequest(guard)) return;
+      session.logout();
+      setActiveRun(null);
+      setRecentRuns([]);
+      setUser(null);
+      setGlobalError("Session or run access changed. Reload to reconnect.");
+    };
+    window.addEventListener("focus", checkOwner);
+    const timer = window.setInterval(checkOwner, 10000);
+    return () => {
+      closed = true;
+      window.removeEventListener("focus", checkOwner);
+      window.clearInterval(timer);
+    };
+  }, [user, activeRun?.id]);
 
   const pollTimer = useRef<number>();
 
@@ -206,6 +253,7 @@ export default function App() {
       />
 
       <main className="app-container">
+        <div aria-label="Runtime observations" style={{color: "var(--fg-dim)", fontSize: 13}}>{runtime}</div>
         {globalError && (
           <div className="alert-error" role="alert" style={{ maxWidth: 980, margin: "0 auto", width: "100%" }}>
             <span>{globalError}</span>
