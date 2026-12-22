@@ -2,7 +2,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from app import config
-from app.api import auth, repos, runs
+from app.api import agent, auth, repos, runs
 from app.services.orchestrator import orchestrator
 from app.services.runtime import capabilities
 from app.security.sessions import set_session_redis
@@ -39,6 +39,8 @@ async def _ping(engine, pool, text):
 
 
 app = FastAPI(title="CONDUIT orchestr", version="0.2.0", lifespan=lifespan)
+app.state.fixture_channel = agent.Channel()
+app.include_router(agent.router)
 app.add_middleware(CORSMiddleware, allow_origins=config.CORS_ORIGINS, allow_methods=["GET", "POST"], allow_headers=["Content-Type", "X-CSRF-Token"], allow_credentials=True)
 app.include_router(auth.router)
 app.include_router(repos.router)

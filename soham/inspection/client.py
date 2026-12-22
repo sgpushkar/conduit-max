@@ -157,6 +157,7 @@ class OutboundAgentClient:
         # Enforce TLS verification and disable redirects unconditionally.
         async with httpx.AsyncClient(
             transport=self._transport,
+            trust_env=False,
             verify=True,
             follow_redirects=False,
             timeout=httpx.Timeout(self.timeout_seconds),

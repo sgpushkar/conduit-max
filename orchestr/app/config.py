@@ -24,6 +24,7 @@ MAX_FINDINGS_PER_RUN = int(os.getenv("MAX_FINDINGS_PER_RUN", "50"))
 # V1 release holds require a reviewed code change. Legacy environment keys are inert.
 ALLOW_DOCKER_DEPENDENCY_INSTALL = False
 REMOTE_RUNS_RELEASED = False
+ENABLE_AGENT_PREVIEW = _b("CONDUIT_AGENT_PREVIEW", False)
 AUTO_PUBLISH_RELEASED = False
 SHALLOW_CLONE = _b("SHALLOW_CLONE", False)
 WORKSPACE_TTL_HOURS = int(os.getenv("WORKSPACE_TTL_HOURS", "24"))

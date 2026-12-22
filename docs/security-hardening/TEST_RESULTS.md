@@ -61,3 +61,8 @@ The six suites passed 1,015 tests (132 orchestr, 350 pushkar, 392 yash, 79 soham
 ## PostgreSQL checkpoint follow-up
 
 Eight focused cases passed including the saver-enabled resume path and changed workspace rejection. The disposable PostgreSQL stack passed a second process interruption exercise with AsyncPostgresSaver enabled. The test deliberately exited after the run snapshot commit and before the graph committed the next stage. A fresh process reconciled the checkpoint without rerunning the scan. The fixture had no findings. No real remote provider, private source or externally hosted database was used.
+
+
+## Agent preview
+
+The isolated outbound HTTPS client used an ASGI test transport. Three channel cases passed within 137 backend tests and the 79 inspection tests passed. No live agent installation, network inspection, Docker socket access or host remediation occurred.

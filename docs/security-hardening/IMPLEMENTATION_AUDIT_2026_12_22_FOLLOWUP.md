@@ -39,3 +39,8 @@ Use [hardening status](SECURITY_HARDENING_STATUS.md) for dependencies and [relea
 ## Worker and dashboard follow-up
 
 A13–A15 remain partial. The database store now fences stale generations and persists cancellation requests. The ARQ fixture restart and snapshot tests cover one scan boundary. A16–A18 remain partial. Worker heartbeat expiry, queue and engine observations, and account-switch report isolation have local tests. Engine connectivity does not prove a usable sandbox image. See tests/test_recovery.py, tests/test_runtime.py, scripts/check_services.py and scripts/check_browser.py in orchestr.
+
+
+## Infrastructure channel
+
+The new orchestr/app/api/agent.py adapter reuses the inspection enrollment registry. tests/test_agent_channel.py exercises the existing outbound client with local ASGI transport, owner checks, one-time enrollment, policy revision, heartbeat, rotation, withdrawal of authorization and revocation. Production and queued modes reject preview calls. No target operations, live evidence, persistent machine enrollment or externally hosted VPS were tested.
