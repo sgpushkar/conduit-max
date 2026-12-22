@@ -38,7 +38,9 @@ Do not persist raw prompts, responses or debug request bodies in logs. Disable p
 
 Production ARQ startup requires CONDUIT_CHECKPOINT_DB and CONDUIT_CHECKPOINT_PASSWORD. The former is a JSON object with host, port, database, runtime, migrator and ca_file. Use a direct PostgreSQL endpoint, separate runtime and migrator roles, a trusted CA and verified hostnames. Supply the password through secret management. Do not put secrets in the JSON object. Before deploying, provision tables with coordination.checkpoints.provision under the migration role and grant runtime access to checkpoint data. Do not grant the runtime role schema management rights. The service test uses an ephemeral loopback database and does not validate deployed TLS or grants.
 
-Only routing stage and attempt number enter graph state. Run data, source and evidence stay outside the checkpoint channels. In local development the row-level scan checkpoint can operate without a graph saver. Drain old workers before rollout. On rollback, stop consumers first and reconcile in-flight claims manually. Do not downgrade workers against active claims.
+Only routing stage and attempt number enter graph state. Run data, source and evidence stay outside the checkpoint channels. In local development the row-level fixture checkpoints can operate without a graph saver. Drain old workers before rollout. On rollback, stop consumers first and reconcile in-flight claims manually. Do not downgrade workers against active claims.
+
+Recovery requires a trusted run store and the same private worker checkout. The candidate binding is a consistency check, not a signature. Protect the database from unauthorized writes and do not accept checkpoint records from clients. The replacement verifies the base commit, exact tracked diff, checkout fingerprint and persisted run evidence. Unexpected files, changed records or an inconsistent graph stop the run. A passing test checkpoint alone does not grant approval. A local candidate commit must be established before the run can enter manual approval.
 
 
 ## Local agent channel

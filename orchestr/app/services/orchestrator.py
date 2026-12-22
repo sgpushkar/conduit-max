@@ -223,6 +223,9 @@ class Orchestrator:
         if new not in TERMINAL and await self.store.is_cancelled(run.id):
             raise team.RunCancelled()
         previous = run.state
+        # A previous completed stage must never authorize replay of in-flight work.
+        run.policy.pop("candidate_checkpoint", None)
+        run.policy.pop("scan_checkpoint", None)
         self.transition(run, new, note)
         try:
             await self.store.save(run)
@@ -234,6 +237,7 @@ class Orchestrator:
 
     async def _fail(self, run: Run, msg: str, state=RunState.failed):
         if run.state not in TERMINAL:
+            run.verified = False
             run.error = msg
             await self._go(run, state, msg)
 
@@ -250,7 +254,8 @@ class Orchestrator:
             effective_token = self._tokens.get(run.id, "")
             async def clone():
                 if resume:
-                    return await team.resume_scan(run, work, self.pipe)
+                    _, stage = await team.resume_boundary(run, work, self.pipe)
+                    return stage
                 if run.state == RunState.queued:
                     await self._go(run, RunState.cloning)
                 elif run.state != RunState.cloning:
@@ -269,6 +274,29 @@ class Orchestrator:
             feedback = None
             if not 1 <= run.max_attempts <= 12:
                 return await self._fail(run, "Invalid attempt limit")
+
+            def review_record():
+                return PatchAttempt(
+                    attempt=run.attempts, diff=run.patch.diff, explanation=run.patch.explanation,
+                    files=list(run.files), changes=list(run.patch.changes),
+                    review_verdict=run.review.verdict, review_summary=run.review.summary,
+                )
+
+            if resume and run.policy.get("candidate_checkpoint"):
+                previous = run.policy.get("last_good_attempt")
+                if previous is not None and run.state != RunState.testing:
+                    record = next(item for item in run.patch_history if item.attempt == previous)
+                    if not record.diff or previous >= run.attempts:
+                        raise ValueError("Invalid retry checkpoint")
+                    last_good_diff = record.diff
+                    if not run.tests or not run.tests.remaining_findings:
+                        raise ValueError("Retry findings unavailable")
+                    active_scan = ScanResult(status="ok", findings=run.tests.remaining_findings)
+                if run.state == RunState.reviewing:
+                    if not run.review or run.review.status != "ok" or not run.review.approved:
+                        raise ValueError("Missing approved review")
+                    attempt_rec = review_record()
+
             async def patch():
                 nonlocal active_scan, feedback, restore_checkpoint
                 if active_scan is None:
@@ -297,6 +325,7 @@ class Orchestrator:
                 if not run.artifact_digest:
                     return await self._fail(run, "Empty patch")
 
+                await team.save_candidate(run, work, self.store, "patch")
                 return "review"
 
             async def review():
@@ -310,15 +339,7 @@ class Orchestrator:
                 if run.review.status != "ok":
                     return await self._fail(run, f"Review {run.review.status}: {run.review.summary}")
 
-                attempt_rec = PatchAttempt(
-                    attempt=attempt,
-                    diff=run.patch.diff,
-                    explanation=run.patch.explanation,
-                    files=list(run.files),
-                    changes=list(run.patch.changes),
-                    review_verdict=run.review.verdict,
-                    review_summary=run.review.summary,
-                )
+                attempt_rec = review_record()
 
                 if run.review.verdict == "rejected":
                     run.patch_history.append(attempt_rec)
@@ -331,6 +352,8 @@ class Orchestrator:
                         return await self._go(run, RunState.completed, "Changes still requested at retry limit; not verified")
                     return "patch"
 
+                if run.review.approved:
+                    await team.save_candidate(run, work, self.store, "review")
                 return "test"
 
             async def test():
@@ -341,10 +364,11 @@ class Orchestrator:
                     run.tests = await self.pipe.test(work, run.patch.diff, run.scan.findings)
                 else:
                     run.tests = await self.pipe.test(work, run.patch.diff)
-                run.verified = compute_verdict(run.review, run.tests)
-                attempt_rec.tests_passed = run.verified
+                passed = compute_verdict(run.review, run.tests)
+                attempt_rec.tests_passed = passed
                 run.patch_history.append(attempt_rec)
-                if run.verified:
+                if passed:
+                    await team.save_candidate(run, work, self.store, "test")
                     return None
 
                 failed_checks = [c for c in run.tests.checks if c.status == "failed"]
@@ -356,6 +380,8 @@ class Orchestrator:
                 if only_rescan_failed:
                     # Preserve working fixes in workdir and redirect back to Coder for remaining repo vulnerabilities
                     last_good_diff = run.patch.diff
+                    if run.demo and hasattr(self.store, "claim_stale"):
+                        run.policy["last_good_attempt"] = attempt
                     restore_checkpoint = False
                     active_scan = ScanResult(status="ok", findings=run.tests.remaining_findings)
                     remaining_desc = "\n".join(
@@ -384,7 +410,9 @@ class Orchestrator:
                 return await self._fail(run, f"Scan {run.scan.status}: {run.scan.note}")
             if not run.scan.findings:
                 return await self._go(run, RunState.completed, "No repository findings to patch")
-            if not run.verified:
+            if await self.store.is_cancelled(run.id):
+                raise team.RunCancelled()
+            if not compute_verdict(run.review, run.tests):
                 return await self._fail(run, "Graph stopped without verification")
 
             # In-place remediation: Create dedicated branch and commit fixes locally
@@ -394,6 +422,10 @@ class Orchestrator:
                 if not paths:
                     run.verified = False
                     return await self._fail(run, "Candidate changed after testing")
+                if hasattr(self.store, "heartbeat") and not await self.store.heartbeat(run):
+                    raise PermissionError("Worker no longer owns this run")
+                if await self.store.is_cancelled(run.id):
+                    raise team.RunCancelled()
                 if (await run_cmd(["git", "checkout", "-B", branch_name], cwd=work))[0] != 0:
                     run.verified = False
                     return await self._fail(run, "Could not create candidate branch")
@@ -410,8 +442,10 @@ class Orchestrator:
                     return await self._fail(run, "Could not commit candidate")
 
                 c_sha, sha_out = await run_cmd(["git", "rev-parse", "HEAD"], cwd=work)
+                if c_sha or not sha_out.strip():
+                    return await self._fail(run, "Cannot establish candidate identity")
                 run.branch = branch_name
-                run.commit_sha = sha_out.strip() if c_sha == 0 else ""
+                run.commit_sha = sha_out.strip()
             else:
                 run.branch = branch_name
                 run.commit_sha = run.base_sha or "local"
@@ -419,6 +453,7 @@ class Orchestrator:
 
             if "repository_id" in run.policy:
                 run.artifact_digest = team.digest(run)
+            run.verified = True
             await self._go(run, RunState.awaiting_approval, "Verified; ready to raise Pull Request")
 
             if config.AUTO_PUBLISH_RELEASED and run.policy["auto_pr"] and not run.demo and not run.target_id:

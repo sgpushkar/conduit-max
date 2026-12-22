@@ -160,19 +160,60 @@ async def _scan_binding(run, work):
     return hashlib.sha256(json.dumps(fields, sort_keys=True).encode()).hexdigest()
 
 
-async def resume_scan(run, work, pipeline):
+_BOUNDARIES = {
+    "patch": ("patching", "review"),
+    "review": ("reviewing", "test"),
+    "test": ("testing", END),
+}
+
+
+async def _candidate_binding(run, work, node):
+    from app.services.sandbox import identity
+    _, fingerprint = await identity(work)
+    # No source or model output is copied into graph state or the policy.
+    payload = [node, fingerprint, run.policy.get("last_good_attempt"),
+               run.policy.get("worker_deadline"), run.model_dump(mode="json", exclude={"policy"})]
+    return hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+
+
+async def save_candidate(run, work, store, node):
+    if not (run.demo and hasattr(store, "claim_stale") and (work / ".git").is_dir()):
+        return
+    run.policy["candidate_checkpoint"] = {
+        "node": node, "binding": await _candidate_binding(run, work, node),
+    }
+    await store.save(run)
+
+
+async def resume_boundary(run, work, pipeline):
     from app.services.orchestrator import DEMO_URL
-    checkpoint = run.policy.get("scan_checkpoint")
-    if (not run.demo or run.repo_url != DEMO_URL or run.target_id or run.attempts
-            or not run.scan or run.scan.status != "ok" or not checkpoint
+    from app.services.patches import candidate_paths
+    if (not run.demo or run.repo_url != DEMO_URL or run.target_id
+            or not run.scan or run.scan.status != "ok" or run.policy.get("delivery_intent")
             or run.local_path != str(work.resolve()) or work.absolute() != work.resolve()
-            or await pipeline.head_sha(work) != run.base_sha
-            or checkpoint != await _scan_binding(run, work)):
+            or not run.base_sha or await pipeline.head_sha(work) != run.base_sha):
+        raise ValueError("Recovery identity changed")
+    checkpoint = run.policy.get("candidate_checkpoint")
+    if checkpoint:
+        node = checkpoint["node"]
+        state, stage = _BOUNDARIES[node]
+        if (run.state.value != state or not 1 <= run.attempts <= run.max_attempts
+                or not run.patch or run.patch.status != "ok" or not run.artifact_digest
+                or digest(run) != run.artifact_digest
+                or checkpoint["binding"] != await _candidate_binding(run, work, node)
+                or not await candidate_paths(work, run.patch.diff)):
+            raise ValueError("Invalid candidate checkpoint")
+        code, output = await run_cmd(["git", "ls-files", "--others", "-z"], cwd=work)
+        if code or output:
+            raise ValueError("Unexpected recovery files")
+        return node, stage
+    if (run.state.value != "scanning" or run.attempts
+            or run.policy.get("scan_checkpoint") != await _scan_binding(run, work)):
         raise ValueError("Cannot validate scan checkpoint")
     code, output = await run_cmd(["git", "status", "--porcelain", "--ignored"], cwd=work)
     if code or output:
         raise ValueError("Recovery workspace changed")
-    return "patch" if run.scan.findings else END
+    return "scan", "patch" if run.scan.findings else END
 
 
 async def execute(run: Run, work, pipeline, store, *, clone, patch, review, test, resume=False):
@@ -241,7 +282,7 @@ async def execute(run: Run, work, pipeline, store, *, clone, patch, review, test
     remaining = min(3500, deadline - datetime.now(timezone.utc).timestamp()) if deadline else 3500
 
     async def invoke_graph():
-        initial = {"stage": "clone", "attempt": 0}
+        initial = {"stage": "clone", "attempt": run.attempts if resume else 0}
         if saver is None:
             return await graph.ainvoke(initial)
         scope = Scope(run_id=run.id, owner_id=run.user_id)
@@ -253,15 +294,17 @@ async def execute(run: Run, work, pipeline, store, *, clone, patch, review, test
                 raise PermissionError("Graph already initialized")
             return await graph.ainvoke(initial, options, durability="sync")
         await guard()
-        stage = await resume_scan(run, work, pipeline)
+        node, stage = await resume_boundary(run, work, pipeline)
         # The run row may commit just before the graph writes its next stage.
-        # Advance only with revalidated evidence, never repeat the scan.
-        if saved.next == ("scan",) and saved.values == {"stage": "scan", "attempt": 0}:
-            await graph.aupdate_state(options, {"stage": stage, "attempt": 0}, as_node="scan")
+        # The patch node increments the attempt before invoking the model.
+        before = run.attempts - int(node == "patch")
+        expected = {"stage": stage, "attempt": run.attempts}
+        if saved.next == (node,) and saved.values == {"stage": node, "attempt": before}:
+            await graph.aupdate_state(options, expected, as_node=node)
             saved = await graph.aget_state(options)
-        if (saved.values != {"stage": stage, "attempt": 0}
+        if (saved.values != expected
                 or saved.next != (() if stage == END else (stage,))):
-            raise PermissionError("Checkpoint does not match the committed scan")
+            raise PermissionError("Graph checkpoint does not match the saved run")
         if saved.next:
             await graph.ainvoke(None, options, durability="sync")
 

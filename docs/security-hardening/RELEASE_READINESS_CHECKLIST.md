@@ -10,6 +10,8 @@
 - [x] Exercise single-use OAuth state with memory and Redis, simulated provider errors and concurrent requests.
 - [x] Reject mismatched approval and PR identities in local fixtures.
 - [x] Interrupt a fixture after the scan row commits and recover with a second ARQ process and PostgreSQL LangGraph saver.
+- [x] Repeat the separate-process interruption after the approved review. Confirm the replacement tests the same candidate once and returns it for manual approval.
+- [x] Exercise completed patch and test recovery, final-attempt retry, mid-stage interruption, cancellation and evidence tampering with controlled local fixtures.
 - [x] Confirm browser account changes clear an open report and block the old run's report and diff.
 - [x] Exercise owner confirmation, credential rotation and revocation in a local agent transport.
 - [x] Replay the recorded Y08 scenarios and separately count unsupported coverage.

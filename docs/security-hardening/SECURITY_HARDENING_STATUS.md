@@ -29,14 +29,16 @@ The implementation branch `feat/conduit-v1-solo-hardening` starts at `43a8e8c`, 
 
 The API now reads committed snapshots for distributed SSE. Polling compares redacted snapshot IDs and rechecks access before yielding. A reconnect sees current state with its transition history. Intermediate snapshots can coalesce. This is not an ordered archive of every intermediate payload.
 
-The worker records a scan checkpoint on a controlled fixture in the existing run document. It checks workspace identity, scan data, owner, base and attempt budget before continuing the graph. The generation field fences stale writes. A periodic ARQ job checks interrupted work. Recovery is limited to queued fixtures and validated post-scan checkpoints. Interrupted later stages stop without replaying model requests or delivery. Full LangGraph persistence across remaining stages and external effect reconciliation remain open. Drain old workers before rolling out the generation checks. Mixed worker versions can bypass fencing.
+The worker can resume controlled fixtures after a scan, successful patch, approved review or passing test report has been saved. It validates the checkout, exact diff, owner, base, attempt history, deadline and saved evidence. The next transition consumes the checkpoint before new work begins. A stale reservation can be reclaimed by a replacement ARQ worker. The generation field fences stale writes. Drain old workers before rollout. Mixed versions can bypass fencing.
+
+The graph stores the stage and attempt number. The run record holds the evidence. When the run record commits ahead of LangGraph, the worker can advance exactly one matching node after revalidating its output. A patch increments its attempt on entry, so its input and output attempt values differ by one. A retry never receives a new attempt budget. A recovered candidate still needs manual approval.
 
 ## Next milestones in dependency order
 
 1. Validate A7 on the deployed network before enabling any remote source. Keep A4/A5 under review on every supported runner.
 2. Validate A11 retention, logging and provider policy in staging. Validate A6/A13 sizing and recovery after unexpected process loss.
 3. Exercise A12 and A9/A14 in authenticated staging with provider reconciliation. Preserve manual consent and never replay ambiguous effects.
-4. Extend restart evidence beyond queued fixtures and the scan boundary. Validate multi-process cancellation, slow clients, authorization loss and provider reconciliation. Read-only reconciliation after a restart is locally tested. Ambiguous results stay blocked.
+4. Validate multi-process cancellation, slow clients, authorization loss and provider reconciliation. Test recovery of interrupted local commits separately. Ambiguous results stay blocked.
 5. Validate fleet-level health, individual sandbox images and browser reconnection under concurrent identity changes.
 6. Review the deployment foundation before a controlled read-only pilot. There is no tracked top-level `agent/` at this baseline. Use Soham's existing contracts. Evaluation requires independently labeled cases and documented denominators.
 

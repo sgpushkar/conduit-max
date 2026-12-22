@@ -94,7 +94,9 @@ async def recover_run(ctx, run_id):
             return
         run.policy["worker_deadline"] = time.time() + 3500
         return await _owned(orch, run)
-    if run.state == RunState.scanning and run.policy.get("scan_checkpoint"):
+    if ((run.state == RunState.scanning and run.policy.get("scan_checkpoint"))
+            or (run.state in {RunState.patching, RunState.reviewing, RunState.testing}
+                and run.policy.get("candidate_checkpoint"))):
         return await _owned(orch, run, resume=True)
     await orch._fail(run, "No safe recovery checkpoint. Start a new run.")
 

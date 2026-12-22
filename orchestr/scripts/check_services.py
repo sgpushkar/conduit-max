@@ -11,7 +11,7 @@ import tempfile
 from cryptography.fernet import Fernet
 
 
-async def fixture_worker(mode):
+async def fixture_worker(mode, boundary):
     from arq.worker import Worker
     from coordination.checkpoints import serializer
     from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
@@ -37,18 +37,25 @@ async def fixture_worker(mode):
         orch.store.checkpointer = AsyncPostgresSaver(conn, serde=serializer())
         if mode == "interrupt":
             await orch.store.checkpointer.setup()
-        orch.pipe = Fixture()
+        if boundary == "scan":
+            orch.pipe = Fixture()
+        else:
+            from tests.test_candidate_restart import Candidate
+            orch.pipe = Candidate()
         save = orch.store.save
 
         async def barrier(run):
             await save(run)
-            if mode == "interrupt" and run.policy.get("scan_checkpoint"):
+            marker = "scan" if run.policy.get("scan_checkpoint") else run.policy.get("candidate_checkpoint", {}).get("node")
+            if mode == "interrupt" and marker == boundary:
                 os._exit(71)  # simulated worker death after database commit
+            if mode == "resume" and boundary == "review" and orch.pipe.calls not in ([], ["test"]):
+                raise AssertionError("Completed provider stage repeated")
         orch.store.save = barrier
 
     worker = Worker(WorkerSettings.functions, redis_settings=WorkerSettings.redis_settings,
                     on_startup=setup, on_shutdown=shutdown, handle_signals=False,
-                    burst=True, max_burst_jobs=1, max_tries=1, queue_name="test-" + mode)
+                    burst=True, max_burst_jobs=1, max_tries=1, queue_name=f"test-{boundary}-{mode}")
     try:
         await worker.async_run()
     finally:
@@ -59,7 +66,7 @@ async def fixture_worker(mode):
         await worker.close()
 
 
-async def process_recovery(orch, queue):
+async def process_recovery(orch, queue, boundary):
     from datetime import datetime, timedelta, timezone
     from sqlalchemy import update
     from app.db.models import RunRow
@@ -76,24 +83,32 @@ async def process_recovery(orch, queue):
     events = durable_events(orch.store, run.id, allow, interval=0)
     assert '"state":"queued"' in await anext(events)
     for mode, command, expected in [("interrupt", "execute_run", 71), ("resume", "recover_run", 0)]:
-        await queue.enqueue_job(command, run.id, _queue_name="test-" + mode)
-        result = await asyncio.to_thread(subprocess.run, [sys.executable, "-B", __file__, mode],
+        await queue.enqueue_job(command, run.id, _queue_name=f"test-{boundary}-{mode}")
+        result = await asyncio.to_thread(subprocess.run, [sys.executable, "-B", __file__, mode, boundary],
                                          cwd=Path(__file__).resolve().parents[1], timeout=90)
         assert result.returncode == expected, result.returncode
         saved = await orch.store.get(run.id)
         if mode == "interrupt":
-            assert saved.policy["scan_checkpoint"] and saved.state == RunState.scanning
-            assert '"state":"scanning"' in await anext(events)
+            if boundary == "scan":
+                assert saved.policy["scan_checkpoint"] and saved.state == RunState.scanning
+            else:
+                assert saved.policy["candidate_checkpoint"]["node"] == boundary
+                assert saved.state == RunState.reviewing and not saved.verified
+            assert json.loads((await anext(events)).split("data: ")[1])["state"] == saved.state.value
             async with orch.store.sm() as s, s.begin():
                 await s.execute(update(RunRow).where(RunRow.id == run.id).values(
                     updated_at=datetime.now(timezone.utc) - timedelta(minutes=4)))
             assert run.id in await orch.store.stale_ids()
         else:
-            assert saved.state == RunState.completed, saved.error
-            assert sum(h.state == RunState.completed for h in saved.history) == 1
-            assert '"state":"completed"' in await anext(events)
+            expected_state = RunState.completed if boundary == "scan" else RunState.awaiting_approval
+            assert saved.state == expected_state, saved.error
+            assert sum(h.state == expected_state for h in saved.history) == 1
+            assert json.loads((await anext(events)).split("data: ")[1])["state"] == expected_state.value
+            if boundary == "review":
+                assert saved.verified and saved.commit_sha and saved.commit_sha != saved.base_sha
+                assert saved.attempts == len(saved.patch_history) == 1
     await events.aclose()
-    print("Separate ARQ worker crash, replacement and snapshot delivery passed")
+    print("Separate ARQ worker crash, replacement and snapshot delivery passed after", boundary)
 
 
 async def exercise():
@@ -110,7 +125,8 @@ async def exercise():
     async with lifespan(app):
         assert (await ready())["mode"] == "postgres+redis"
         queue = orchestrator.queue
-        await process_recovery(orchestrator, queue)
+        for boundary in ("scan", "review"):
+            await process_recovery(orchestrator, queue, boundary)
         sid, session = sessions.new_session()
         session.user_id = "test"
         await sessions.save_session(sid, session)
@@ -178,12 +194,12 @@ async def exercise():
 def main():
     root = Path(__file__).resolve().parents[1]
     sys.path.insert(0, str(root))
-    if len(sys.argv) == 2 and sys.argv[1] in ("interrupt", "resume"):
+    if len(sys.argv) == 3 and sys.argv[1] in ("interrupt", "resume") and sys.argv[2] in ("scan", "review"):
         if os.environ.get("CONDUIT_DISPOSABLE_CHECK") != "1":
             raise RuntimeError("Fixture workers require a disposable stack")
         if sys.platform == "win32":
             asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
-        asyncio.run(fixture_worker(sys.argv[1]))
+        asyncio.run(fixture_worker(sys.argv[1], sys.argv[2]))
         return
     name = "conduittest" + secrets.token_hex(6)
     password = secrets.token_hex(24)

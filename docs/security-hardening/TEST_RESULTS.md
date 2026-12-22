@@ -81,3 +81,10 @@ T/test_reconcile.py covers a simulated interrupted branch push, an existing exac
 
 
 The final disposable service rerun passed migration, pooled persistence, PostgreSQL checkpoint recovery across two ARQ processes, snapshot delivery, replay, session revocation and Redis notification. The temporary Compose stack was removed.
+
+
+## Candidate restart milestone
+
+The baseline failed the patch interruption case with no safe recovery checkpoint. Eleven new cases in orchestr/tests/test_candidate_restart.py passed on temporary Git checkouts with controlled pipeline responses. The suite covers saved patch, approved review and passing test results, a graph already in sync, a row ahead of the graph, local mode without a saver, final-attempt retry, changed workspace or review, a tampered verification flag, cancellation and missing proof during an in-flight stage. Successful runs reached manual approval without repeating completed work.
+
+All six suites passed **1,040** tests (156 orchestr, 350 pushkar, 392 yash, 79 soham, 55 sukant and 8 viewr). Both TypeScript checks, four parity traces and the memory lifecycle passed. The existing Starlette/AnyIO deprecation warning remains. The disposable service exercise passed after two independent process interruptions, one after scanning and one after an approved review. Each replacement used PostgreSQL checkpoints. The review case used a simulated tester and a real local Git commit. These results cover workflow recovery only. No live GitHub, model or VPS access was used.
