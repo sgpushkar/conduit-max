@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { AgentId } from "./contracts";
 import {
   AgentDisplayStatus,
@@ -11,7 +11,24 @@ export interface PipelineStatusProps {
   stream: RunStreamState;
   onRequestCancel?: () => void;
   onReconcile?: () => void;
+  retries?: Retry[];
+  maxAttempts?: number;
+  running?: boolean;
 }
+
+export interface Retry {
+  attempt: number;
+  from: "coder" | "reviewer" | "tester";
+}
+
+// Grid columns of the loop, from the Coder (column 5) back from the sender.
+const LOOP_COLUMNS: Record<Retry["from"], string> = { coder: "5 / 6", reviewer: "5 / 6", tester: "5 / 7" };
+const LOOP_REASON: Record<Retry["from"], string> = {
+  coder: "The patch did not apply",
+  reviewer: "Reviewer asked for changes",
+  tester: "Tester found problems",
+};
+const COLUMNS = "repeat(7, minmax(96px, 1fr))";
 
 const AGENT_LABELS: Record<AgentId, string> = {
   repo_analyzer: "Repo Analyzer",
@@ -46,8 +63,13 @@ export default function PipelineStatus({
   stream,
   onRequestCancel,
   onReconcile,
+  retries = [],
+  maxAttempts,
+  running = false,
 }: PipelineStatusProps) {
+  const [showDetails, setShowDetails] = useState(false);
   const terminal = isTerminalState(stream.state);
+  const latest = retries[retries.length - 1];
 
   return (
     <section
@@ -74,11 +96,6 @@ export default function PipelineStatus({
       >
         <div>
           <h3 style={{ margin: 0, fontSize: 16 }}>Live 7-Agent Pipeline Board</h3>
-          <p style={{ margin: "4px 0 0", fontSize: 12, color: "var(--fg-muted, #bfa3a1)" }}>
-            Run <code>{stream.run_id}</code> · State:{" "}
-            <strong data-testid="pipeline-state">{stream.state}</strong> · Last Seq:{" "}
-            <code data-testid="pipeline-last-seq">{stream.last_seq}</code>
-          </p>
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
@@ -186,11 +203,11 @@ export default function PipelineStatus({
         </div>
       )}
 
+      <div style={{ overflowX: "auto", paddingTop: 8 }}>
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(175px, 1fr))",
-          gap: 10,
+          gridTemplateColumns: COLUMNS,
         }}
       >
         {ALL_AGENTS.map((agentId) => {
@@ -201,31 +218,33 @@ export default function PipelineStatus({
               key={agentId}
               data-testid={`agent-card-${agentId}`}
               style={{
-                border: "1px solid var(--border-subtle, #341416)",
-                borderRadius: 12,
-                padding: 10,
-                background: "var(--bg-input, #0f0708)",
+                position: "relative",
+                borderTop: "2px solid var(--border-subtle, #341416)",
+                padding: "16px 10px 0 0",
                 display: "flex",
                 flexDirection: "column",
                 gap: 6,
               }}
             >
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
-                <strong style={{ fontSize: 13 }}>{AGENT_LABELS[agentId]}</strong>
-                <span
-                  data-testid={`agent-status-${agentId}`}
-                  style={{
-                    fontSize: 11,
-                    padding: "2px 8px",
-                    borderRadius: 999,
-                    background: style.bg,
-                    color: style.color,
-                  }}
-                >
-                  {style.label}
-                </span>
-              </div>
-              <span style={{ fontSize: 11, color: "var(--fg-muted, #bfa3a1)" }}>
+              <span
+                aria-hidden="true"
+                style={{ position: "absolute", top: -7, left: 0, width: 12, height: 12, borderRadius: "50%", background: style.color }}
+              />
+              <strong style={{ fontSize: 13 }}>{AGENT_LABELS[agentId]}</strong>
+              <span
+                data-testid={`agent-status-${agentId}`}
+                style={{
+                  alignSelf: "flex-start",
+                  fontSize: 11,
+                  padding: "2px 8px",
+                  borderRadius: 999,
+                  background: style.bg,
+                  color: style.color,
+                }}
+              >
+                {style.label}
+              </span>
+              <span hidden={!showDetails} style={{ fontSize: 11, color: "var(--fg-muted, #bfa3a1)" }}>
                 {entry.last_summary}
                 {entry.attempt !== null ? ` (attempt #${entry.attempt})` : ""}
               </span>
@@ -233,12 +252,52 @@ export default function PipelineStatus({
           );
         })}
       </div>
-
-      <div style={{ fontSize: 11, color: "var(--fg-muted, #bfa3a1)", display: "flex", gap: 16, flexWrap: "wrap" }}>
-        <span>Events applied: {stream.events.length}</span>
-        <span>Duplicates ignored: {stream.duplicate_count}</span>
-        <span>Late/out-of-order ignored: {stream.ignored_late_count}</span>
+      {latest && (
+        <div aria-hidden="true" style={{ display: "grid", gridTemplateColumns: COLUMNS, marginTop: 8 }}>
+          <div
+            data-testid={`retry-loop-${latest.from}`}
+            style={{
+              gridColumn: LOOP_COLUMNS[latest.from],
+              position: "relative",
+              height: 24,
+              marginLeft: 6,
+              // Ends under the sender's dot; a Coder retry is a short loop under its own dot.
+              ...(latest.from === "coder" ? { width: 40 } : { marginRight: -6 }),
+              color: "var(--accent, #e8b4a0)",
+            }}
+          >
+            <svg width="100%" height="24" viewBox="0 0 100 24" preserveAspectRatio="none" style={{ display: "block", overflow: "visible" }}>
+              <path className={running ? "retry-flow" : undefined} d="M100 0 V22 H0 V4" fill="none" stroke="currentColor"
+                strokeWidth="2" strokeDasharray="6 4" vectorEffect="non-scaling-stroke" />
+            </svg>
+            <span style={{ position: "absolute", top: -3, left: -5, borderLeft: "5px solid transparent", borderRight: "5px solid transparent", borderBottom: "8px solid currentColor" }} />
+          </div>
+        </div>
+      )}
       </div>
+      {latest && (
+        <div role="status" data-testid="retry-summary" style={{ fontSize: 12, color: "var(--fg-main, #f5e9e6)" }}>
+          {LOOP_REASON[latest.from]}, so the work went back to the Coder for attempt {latest.attempt + 1}
+          {maxAttempts ? ` of ${maxAttempts}` : ""}.
+          {retries.length > 1 && (
+            <ol style={{ margin: "6px 0 0", paddingLeft: 18, color: "var(--fg-muted, #bfa3a1)" }}>
+              {retries.map(retry => <li key={retry.attempt}>{LOOP_REASON[retry.from]}</li>)}
+            </ol>
+          )}
+        </div>
+      )}
+
+      <details onToggle={e => setShowDetails(e.currentTarget.open)} style={{ fontSize: 11, color: "var(--fg-muted, #bfa3a1)" }}>
+        <summary style={{ cursor: "pointer" }}>Agent details</summary>
+        <div style={{ display: "flex", gap: 16, flexWrap: "wrap", marginTop: 8 }}>
+          <span>Run <code>{stream.run_id}</code></span>
+          <span>State: <strong data-testid="pipeline-state">{stream.state}</strong></span>
+          <span>Last Seq: <code data-testid="pipeline-last-seq">{stream.last_seq}</code></span>
+          <span>Events applied: {stream.events.length}</span>
+          <span>Duplicates ignored: {stream.duplicate_count}</span>
+          <span>Late/out-of-order ignored: {stream.ignored_late_count}</span>
+        </div>
+      </details>
     </section>
   );
 }

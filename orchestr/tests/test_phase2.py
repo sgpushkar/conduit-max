@@ -1,0 +1,141 @@
+"""Phase 2 of docs/AGENT_FIX_PLAN.md: "verified" cannot be faked, and partial fixes are labelled."""
+import asyncio
+from unittest.mock import AsyncMock
+
+import pytest
+
+from app.agents import coder, scanner, tester
+from app.models.schemas import (CheckResult, Finding, Patch, Review, RunCreate, RunState, ScanResult, TestReport)
+from app.services import llm, patches
+from app.services.orchestrator import Orchestrator, compute_partial, compute_verdict
+from app.services.proc import run_cmd
+from tests.test_conduit import APPROVE
+from tests.test_phase1 import finding, repo
+
+EDIT = "FILE: a.py\n<<<<<<< SEARCH\nx = 1\n=======\n{}\n>>>>>>> REPLACE\n"
+
+
+@pytest.mark.parametrize("comment", ["x = 2  # nosemgrep", "x = 2  # NOSEC", "x = 2  # noqa"])
+async def test_silencing_the_scanner_is_rejected(tmp_path, monkeypatch, comment):
+    work = repo(tmp_path, {"a.py": "x = 1\n"})
+    monkeypatch.setattr(llm, "complete", AsyncMock(return_value=EDIT.format(comment)))
+    result = await coder.patch(work, ScanResult(status="ok", findings=[finding("a.py")]))
+    assert result.status == "failed" and (work / "a.py").read_bytes() == b"x = 1\n"
+    report = await tester.run_tests(work, "--- a/a.py\n+++ b/a.py\n@@ -1 +1 @@\n-x = 1\n+" + comment + "\n")
+    assert report.checks[0].status == "failed"
+
+
+async def test_scanner_ignores_nosemgrep_comments(tmp_path, monkeypatch):
+    run = AsyncMock(return_value=(0, '{"results": [], "errors": []}'))
+    monkeypatch.setattr(scanner, "run_cmd", run)
+    monkeypatch.setattr(scanner, "_resolve_semgrep", lambda: "semgrep")
+    await scanner.scan(tmp_path)
+    assert "--disable-nosem" in run.await_args.args[0]
+
+
+async def test_existing_tests_are_read_only(tmp_path, monkeypatch):
+    work = repo(tmp_path, {"a.py": "x = 1\n", "tests/test_a.py": "x = 1\n"})
+    monkeypatch.setattr(llm, "complete", AsyncMock(
+        return_value=EDIT.format("x = 2") + EDIT.format("x = 2").replace("a.py", "tests/test_a.py")))
+    result = await coder.patch(work, ScanResult(status="ok", findings=[finding("a.py")]), None, True)
+    assert result.status == "failed" and (work / "tests/test_a.py").read_bytes() == b"x = 1\n"
+
+
+@pytest.mark.parametrize("name,kept", [
+    ("tests/test_fix.py", True), ("tests/new/test_fix.py", True), ("tests/test_a.py", False),
+    ("../test_fix.py", False), ("tests/conftest.py", False), (".git/test_fix.py", False), ("app.py", False),
+])
+async def test_only_new_test_files_may_be_created(tmp_path, monkeypatch, name, kept):
+    work = repo(tmp_path, {"a.py": "x = 1\n", "tests/test_a.py": "x = 1\n"})
+    reply = EDIT.format("x = 2") + f"\nNEW FILE: {name}\n<<<<<<< CONTENT\ndef test_fix():\n    assert True\n>>>>>>> END\n"
+    monkeypatch.setattr(llm, "complete", AsyncMock(return_value=reply))
+    result = await coder.patch(work, ScanResult(status="ok", findings=[finding("a.py")]), None, True)
+    assert result.status == "ok", result.note
+    assert (f"+++ b/{name}" in result.diff) is kept
+    assert (work / "tests/test_a.py").read_bytes() == b"x = 1\n"
+    # The candidate survives the whole path: undo, apply again, and commit.
+    assert await patches.restore(work, "")
+    assert not kept or not (work / name).exists()
+    assert (await run_cmd(["git", "status", "--porcelain"], cwd=work)) == (0, "")
+    assert (await patches.apply_checked(work, result.diff))[0] == 0
+    names = await patches.candidate_paths(work, result.diff)
+    assert len(names) == 1 + kept
+    code, out = await run_cmd(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "--only",
+                               "-qm", "fix", "--", *names], cwd=work)
+    assert code == 0, out
+    assert (await run_cmd(["git", "status", "--porcelain"], cwd=work)) == (0, "")
+
+
+def report(left, partial=True, suite="passed"):
+    return TestReport(partial=partial, remaining_findings=left, checks=[
+        CheckResult(name="patch integrity", status="passed", exit_code=0),
+        CheckResult(name="security rescan", status="failed", exit_code=1),
+        CheckResult(name="pytest", status=suite, exit_code=0 if suite == "passed" else 1)])
+
+
+def test_partial_is_never_verified():
+    left = [finding("b.py")]
+    assert compute_partial(APPROVE, report(left)) and not compute_verdict(APPROVE, report(left))
+    assert not compute_partial(APPROVE, report(left, suite="failed"))
+    assert not compute_partial(Review(status="ok", verdict="rejected"), report(left))
+    before = [finding("a.py"), finding("b.py")]
+    assert tester.is_partial(before, left)
+    assert not tester.is_partial(before, before)
+    assert not tester.is_partial(before, [finding("c.py")])
+
+
+class Partial:
+    """Fixes a.py on the first attempt; b.py never yields a usable patch."""
+    async def clone(self, run, dest, token=""):
+        dest.mkdir()
+        repo(dest, {"a.py": "x = 1\n", "b.py": "y = 1\n"})
+
+    async def head_sha(self, work):
+        return (await run_cmd(["git", "rev-parse", "HEAD"], cwd=work))[1].strip()
+
+    async def scan(self, work):
+        return ScanResult(status="ok", findings=[finding("a.py", i=1), finding("b.py", i=2)])
+
+    async def patch(self, work, scan, feedback=None):
+        if (work / "a.py").read_text() == "x = 2\n":
+            return Patch(status="failed", note="no usable edit")
+        (work / "a.py").write_bytes(b"x = 2\n")
+        return Patch(status="ok", diff=(await run_cmd(["git", "diff"], cwd=work))[1])
+
+    async def review(self, scan, patch):
+        return APPROVE.model_copy(deep=True)
+
+    async def test(self, work, diff):
+        return report([finding("b.py", i=2)])
+
+
+async def test_partial_fix_is_kept_and_labelled():
+    controller = Orchestrator(Partial())
+    run = controller.create(RunCreate(repo_url="https://github.com/example/example"), "123")
+    run.max_attempts = 2
+    await controller._execute(run)
+    assert run.state == RunState.awaiting_approval, run.error
+    assert run.partial and not run.verified and run.attempts == 1
+    assert "not verified" in run.history[-1].note and "+x = 2" in run.patch.diff
+    assert run.artifact_digest and run.commit_sha != run.base_sha
+
+
+async def test_one_run_at_a_time_and_waiting_run_can_be_cancelled():
+    active, peak, release = 0, 0, asyncio.Event()
+    controller = Orchestrator(Partial())
+
+    async def execute(run):
+        nonlocal active, peak
+        active += 1
+        peak = max(peak, active)
+        await release.wait()
+        active -= 1
+    controller._execute = execute
+    runs = [controller.create(RunCreate(repo_url="https://github.com/example/example"), str(i)) for i in range(3)]
+    for run in runs:
+        await controller.start(run)
+    await asyncio.sleep(0.05)
+    assert active == 1 and await controller.cancel(runs[2].id)
+    release.set()
+    await asyncio.gather(*controller.tasks.values())
+    assert peak == 1 and runs[2].state == RunState.cancelled

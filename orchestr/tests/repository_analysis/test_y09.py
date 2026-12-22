@@ -16,7 +16,7 @@ from repository_analysis import (
 
 NOW = datetime(2026, 12, 22, 0, 0, 0, tzinfo=timezone.utc)
 END = NOW + timedelta(minutes=5)
-FIX = json.loads((Path(__file__).resolve().parents[1] / "fixtures" / "compatibility.json").read_text(encoding="utf-8"))
+FIX = json.loads((Path(__file__).resolve().parents[2] / "fixtures" / "repository_analysis" / "compatibility.json").read_text(encoding="utf-8"))
 CANARY = FIX["canary"]
 
 

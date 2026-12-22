@@ -1,15 +1,15 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { CONTRACT_SCHEMA_VERSION, PipelineEvent } from "../console/contracts";
+import { CONTRACT_SCHEMA_VERSION, PipelineEvent } from "../../console/contracts";
 import {
   applyPipelineEvent,
   createInitialStreamState,
   detectSilentStream,
   reconcileFromSnapshot,
   requestCancellation,
-} from "../console/events";
-import PipelineStatus from "../console/PipelineStatus";
+} from "../../console/events";
+import PipelineStatus from "../../console/PipelineStatus";
 
 afterEach(() => {
   cleanup();

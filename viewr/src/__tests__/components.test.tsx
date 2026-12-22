@@ -172,3 +172,18 @@ it("sends only the bundled fixture during the release hold", () => {
   fireEvent.click(screen.getByRole("button", {name:/Launch Remediation/}));
   expect(launch).toHaveBeenCalledWith("https://github.com/conduit-demo/vulnerable-fixture","main",false,undefined,false);
 });
+
+it("attaches the sample server only when asked", () => {
+  const launch = vi.fn().mockResolvedValue(undefined);
+  render(<ScannerHero fixtureOnly user={null} onLaunch={launch} busy={false} onOpenAuth={vi.fn()} />);
+  fireEvent.click(screen.getByRole("checkbox", {name:/sample server \(made-up data\)/}));
+  fireEvent.click(screen.getByRole("button", {name:/Launch Remediation/}));
+  expect(launch.mock.calls[0][5]).toBe("sample-server");
+});
+
+it("never calls a partial fix verified", () => {
+  render(<RemediationWorkspace run={makeRun({ state: "awaiting_approval", verified: false, partial: true })}
+    onRunUpdate={vi.fn()} onReset={vi.fn()} />);
+  expect(screen.getByText("Partially Fixed, Not Verified")).toBeInTheDocument();
+  expect(screen.queryByText(/Applied & Verified/)).toBeNull();
+});

@@ -1,0 +1,10 @@
+*
+!requirements.txt
+!app
+!coordination
+!inspection
+!repository_analysis
+!fixtures
+!sandbox
+**/__pycache__
+**/.env*

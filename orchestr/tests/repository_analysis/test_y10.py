@@ -18,7 +18,7 @@ from repository_analysis import (
     snapshot,
 )
 
-ORCHESTR_DIR = Path(__file__).resolve().parents[2] / "orchestr"
+ORCHESTR_DIR = Path(__file__).resolve().parents[2]
 if str(ORCHESTR_DIR) not in sys.path:
     sys.path.insert(0, str(ORCHESTR_DIR))
 

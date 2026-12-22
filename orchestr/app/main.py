@@ -3,6 +3,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from app import config
 from app.api import agent, auth, repos, runs
+from app.services import coderun
 from app.services.orchestrator import orchestrator
 from app.services.runtime import capabilities
 from app.security.sessions import set_session_redis
@@ -56,7 +57,7 @@ async def health():
 async def runtime():
     if not config.USE_QUEUE:
         return {"worker": "in process", "queue": "local", "database": "memory",
-                "sandbox": "unprobed" if config.ALLOW_DOCKER_TESTS else "disabled"}
+                "sandbox": "two layers" if coderun.ENABLED else "unprobed" if config.ALLOW_DOCKER_TESTS else "disabled"}
     observations = await capabilities(orchestrator.queue)
     try:
         await app.state.ping()

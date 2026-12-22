@@ -1,0 +1,31 @@
+# The demo: one container, one user, one run at a time. No Postgres or Redis.
+#   docker compose -f docker-compose.sandbox.yml up --build -d
+name: conduit-sandbox
+services:
+  sandbox:
+    build: { context: orchestr, dockerfile: sandbox/Dockerfile }
+    image: conduit-sandbox
+    container_name: conduit-sandbox   # a fixed name: a second sandbox cannot start
+    init: true
+    env_file: [orchestr/.env]
+    environment: { DATABASE_URL: "", REDIS_URL: "" }   # runs stay in memory
+    ports: ["127.0.0.1:${SANDBOX_PORT:-8000}:8000"]
+    cpus: ${SANDBOX_CPUS:-2}
+    mem_limit: ${SANDBOX_MEMORY:-3g}
+    memswap_limit: ${SANDBOX_MEMORY:-3g}   # same as mem_limit: no swap
+    pids_limit: 256
+    read_only: true
+    tmpfs:
+      - /code:mode=755,size=768m,nosuid,nodev,exec   # test tools such as jest must be able to start
+      - /run:mode=755,size=512m,nosuid,nodev
+      - /tmp:mode=1777,size=64m,nosuid,nodev
+    volumes: ["workspaces:/agent/data"]
+    cap_drop: [ALL]
+    cap_add: [NET_ADMIN, SETUID, SETGID, CHOWN]   # firewall and user switch at start; every service drops them
+    security_opt: ["no-new-privileges:true"]
+    sysctls: { net.ipv6.conf.all.disable_ipv6: "1" }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 15s
+      retries: 5
+volumes: { workspaces: {} }

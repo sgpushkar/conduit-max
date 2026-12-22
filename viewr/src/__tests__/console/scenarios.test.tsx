@@ -13,42 +13,42 @@ import {
   RepoContext,
   ReportBundle,
   Review,
-} from "../console/contracts";
-import { SessionStateManager } from "../console/session";
+} from "../../console/contracts";
+import { SessionStateManager } from "../../console/session";
 import {
   buildApprovalIntent,
   checkCandidateEligibility,
-} from "../console/intent";
+} from "../../console/intent";
 import {
   applyPipelineEvent,
   createInitialStreamState,
   reconcileFromSnapshot,
   requestCancellation,
-} from "../console/events";
+} from "../../console/events";
 import TargetSelector, {
   buildRunLaunchPayload,
   DeploymentTarget,
-} from "../console/TargetSelector";
-import EvidencePanel, { PatchAttempt } from "../console/EvidencePanel";
-import InspectionFeed, { DisconnectGap } from "../console/InspectionFeed";
-import VerificationTable from "../console/VerificationTable";
+} from "../../console/TargetSelector";
+import EvidencePanel, { PatchAttempt } from "../../console/EvidencePanel";
+import InspectionFeed, { DisconnectGap } from "../../console/InspectionFeed";
+import VerificationTable from "../../console/VerificationTable";
 import {
   computeReportCounts,
   ReportAuthContext,
   serializeReportJson,
   serializeReportMarkdown,
-} from "../console/reports";
-import ReportsDrawer from "../console/ReportsDrawer";
-import SceneAdapter, { mapStreamToSceneNodes } from "../console/SceneAdapter";
+} from "../../console/reports";
+import ReportsDrawer from "../../console/ReportsDrawer";
+import SceneAdapter, { mapStreamToSceneNodes } from "../../console/SceneAdapter";
 import {
   calculateEvaluationMetrics,
   EvaluationDataset,
-} from "../console/metrics";
-import EvaluationDashboard from "../console/EvaluationDashboard";
-import s01Fixture from "../fixtures/s01_targets.json";
-import u05Fixture from "../fixtures/u05_evidence.json";
-import reportFixture from "../fixtures/report.json";
-import outcomesFixture from "../fixtures/outcomes.json";
+} from "../../console/metrics";
+import EvaluationDashboard from "../../console/EvaluationDashboard";
+import s01Fixture from "../../fixtures/s01_targets.json";
+import u05Fixture from "../../fixtures/u05_evidence.json";
+import reportFixture from "../../fixtures/report.json";
+import outcomesFixture from "../../fixtures/outcomes.json";
 
 afterEach(() => {
   cleanup();

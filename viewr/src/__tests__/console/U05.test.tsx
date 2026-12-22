@@ -2,7 +2,7 @@ import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
-import fixture from "../fixtures/u05_evidence.json";
+import fixture from "../../fixtures/u05_evidence.json";
 import {
   Check,
   Coverage,
@@ -11,13 +11,13 @@ import {
   Proposal,
   RepoContext,
   Review,
-} from "../console/contracts";
+} from "../../console/contracts";
 import EvidencePanel, {
   ExportPayload,
   PatchAttempt,
-} from "../console/EvidencePanel";
-import InspectionFeed, { DisconnectGap } from "../console/InspectionFeed";
-import VerificationTable, { CHECK_STATUS_LIST } from "../console/VerificationTable";
+} from "../../console/EvidencePanel";
+import InspectionFeed, { DisconnectGap } from "../../console/InspectionFeed";
+import VerificationTable, { CHECK_STATUS_LIST } from "../../console/VerificationTable";
 
 afterEach(() => {
   cleanup();

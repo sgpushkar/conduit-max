@@ -1,8 +1,8 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import ApprovalPanel from "../console/ApprovalPanel";
-import { ApprovalCandidate, buildApprovalIntent } from "../console/intent";
+import ApprovalPanel from "../../console/ApprovalPanel";
+import { ApprovalCandidate, buildApprovalIntent } from "../../console/intent";
 
 afterEach(() => {
   cleanup();
@@ -137,11 +137,14 @@ describe("U02 bound approval interaction", () => {
     );
 
     expect(screen.getByTestId("approval-block-reasons")).toHaveTextContent("missing_required_proof");
-    expect(screen.getByRole("checkbox")).toBeDisabled();
-
-    // Selecting 'Keep Local Patch' enables local choice without remote publish
-    fireEvent.click(screen.getByRole("radio", { name: /Keep Local Patch/i }));
+    // A blocked action is never preselected: the local choice is, and still needs confirming
+    expect(screen.getByRole("radio", { name: /Keep Local Patch/i })).toBeChecked();
     expect(screen.getByRole("checkbox")).toBeEnabled();
+    expect(screen.getByRole("button", { name: /Confirm Keep Local Patch/i })).toBeDisabled();
+
+    // Selecting a remote action stays blocked without proof
+    fireEvent.click(screen.getByRole("radio", { name: /Create Pull Request/i }));
+    expect(screen.getByRole("checkbox")).toBeDisabled();
   });
 
   it("blocks actions on unknown major schema, legacy history, and inactive target", () => {

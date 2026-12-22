@@ -16,7 +16,7 @@ def main() -> None:
                   repo_id="repo-a", base_sha="fixture-a")
     request = Request(schema_version="1.0.0", scope=scope, deadline_at=end,
                       cancellation_requested=False)
-    snapshot = Snapshot(scope=scope, root=Path(__file__).absolute().parents[1] / "fixtures",
+    snapshot = Snapshot(scope=scope, root=Path(__file__).absolute().parents[1] / "fixtures" / "repository_analysis",
                         approved_paths=("tree.json",), allowed=True, expires_at=end,
                         budget=Budget(max_files=1, max_file_bytes=4096,
                                       max_total_bytes=4096, max_depth=0))

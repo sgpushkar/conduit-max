@@ -27,8 +27,9 @@ ALLOWED = {
     RunState.queued: {RunState.cloning, RunState.scanning} | _X,
     RunState.cloning: {RunState.scanning} | _X,
     RunState.scanning: {RunState.patching, RunState.completed} | _X,
-    RunState.patching: {RunState.patching, RunState.reviewing} | _X,
-    RunState.reviewing: {RunState.patching, RunState.testing, RunState.rejected, RunState.completed} | _X,
+    RunState.patching: {RunState.patching, RunState.reviewing, RunState.awaiting_approval} | _X,
+    RunState.reviewing: {RunState.patching, RunState.testing, RunState.rejected, RunState.completed,
+                         RunState.awaiting_approval} | _X,
     RunState.testing: {RunState.patching, RunState.awaiting_approval, RunState.completed} | _X,
     RunState.awaiting_approval: {RunState.completed, RunState.rejected} | _X,
     **{t: set() for t in _T},
@@ -49,6 +50,7 @@ class ScanResult(BaseModel):
     status: Literal["ok", "unavailable", "failed"]
     tool: str = "semgrep"
     findings: list[Finding] = []
+    unparsed: list[str] = []  # files Semgrep could not fully read
     note: str = ""
 
 
@@ -63,6 +65,7 @@ class Patch(BaseModel):
     diff: str = ""
     explanation: str = ""
     note: str = ""
+    model: str = ""
     changes: list[FileChange] = []
 
 
@@ -90,6 +93,7 @@ class Review(BaseModel):
         return self
     issues: list[str] = []
     summary: str = ""
+    model: str = ""
 
 
 class CheckResult(BaseModel):
@@ -98,12 +102,14 @@ class CheckResult(BaseModel):
     status: Literal["passed", "failed", "skipped", "unavailable"]
     exit_code: Optional[int] = None
     output: str = ""
+    known_failures: int = 0  # tests that already failed before the patch
 
 
 class TestReport(BaseModel):
     __test__ = False
     checks: list[CheckResult] = []
     remaining_findings: list[Finding] = []
+    partial: bool = False  # fewer findings, nothing new, but not clean
 
 
 class StageEvent(BaseModel):
@@ -133,7 +139,7 @@ class RunCreate(BaseModel):
 class Run(BaseModel):
     target_id: str | None = None
     target_pin: str | None = None
-    inventory: dict = Field(default_factory=lambda: {"status": "unavailable"})
+    inventory: dict = Field(default_factory=lambda: {"status": "pending"})
     infrastructure: dict | None = None
     artifact_digest: str | None = None
     id: str = Field(default_factory=lambda: uuid.uuid4().hex)
@@ -146,6 +152,7 @@ class Run(BaseModel):
     review: Optional[Review] = None
     tests: Optional[TestReport] = None
     verified: bool = False
+    partial: bool = False  # some findings fixed and tested; never verified
     error: str = ""
     pr_url: Optional[str] = None
     user_id: str = "local"

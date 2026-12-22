@@ -1,4 +1,5 @@
 import json
+import re
 from pathlib import Path
 from app.models.schemas import Patch, Review, ScanResult
 from app.services import llm
@@ -14,22 +15,28 @@ SYS = (
 )
 
 
-def _changed_file_excerpts(workdir: Path | None, diff: str, max_chars: int = 4000) -> str:
+def _changed_file_excerpts(workdir: Path | None, diff: str, max_chars: int = 16000) -> str:
     if not workdir or not workdir.exists():
         return ""
-    files: list[str] = []
+    files: dict[str, list[tuple[int, int]]] = {}
+    name = None
     for line in diff.splitlines():
         if line.startswith("+++ b/"):
-            files.append(line[6:].strip())
+            name = line[6:].strip()
+            files.setdefault(name, [])
+        elif name and (m := re.match(r"@@ -\S+ \+(\d+)(?:,(\d+))? @@", line)):
+            start = int(m[1])
+            files[name].append((max(1, start - 20), start + int(m[2] or 1) + 20))
     excerpts: list[str] = []
     root = workdir.resolve()
     used = 0
-    for rel in dict.fromkeys(files):
+    for rel, hunks in files.items():
         p = (root / rel).resolve()
         if restricted_source(p):
             raise llm.LLMUnavailable("Sensitive source excluded from model context")
         if root in p.parents and p.is_file():
-            snippet = p.read_text(encoding="utf-8", errors="replace")[:1500]
+            lines = p.read_text(encoding="utf-8", errors="replace").splitlines()
+            snippet = "\n...\n".join("\n".join(lines[a - 1:b]) for a, b in hunks or [(1, 40)])
             block = f"FILE {rel}:\n{snippet}"
             if used + len(block) > max_chars:
                 break
@@ -58,6 +65,7 @@ async def review(scan: ScanResult, patch: Patch, workdir: Path | None = None) ->
             verdict=verdict,
             issues=list(d.get("issues", [])),
             summary=str(d.get("summary", "")),
+            model=llm.last_model,
         )
     except llm.LLMUnavailable as e:
         return Review(status="unavailable", summary=str(e))

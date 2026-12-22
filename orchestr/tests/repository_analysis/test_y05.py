@@ -13,7 +13,7 @@ from repository_analysis.inventory import summarize
 from repository_analysis.secrets_adapter import evaluate
 from repository_analysis.snapshot import Budget, Request, Scope, Snapshot, inventory
 
-FIXTURES = Path(__file__).parents[1] / "fixtures"
+FIXTURES = Path(__file__).parents[2] / "fixtures" / "repository_analysis"
 CONFIG = json.loads((FIXTURES / "configurations.json").read_text())
 RECORDS = json.loads((FIXTURES / "secrets.json").read_text())
 NOW = datetime(2026, 12, 22, tzinfo=timezone.utc)

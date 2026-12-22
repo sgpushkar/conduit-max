@@ -8,10 +8,10 @@ import tempfile
 
 
 def evaluate():
-    root = Path(__file__).resolve().parents[2]
-    sys.path.insert(0, str(root / "yash"))
-    replay = runpy.run_path(str(root / "yash/tests/test_y08.py"))
-    source = root / "yash/fixtures/labels.json"
+    root = Path(__file__).resolve().parents[1]
+    sys.path.insert(0, str(root))
+    replay = runpy.run_path(str(root / "tests/repository_analysis/test_y08.py"))
+    source = root / "fixtures/repository_analysis/labels.json"
     labels = json.loads(source.read_bytes())["scenarios"]
     counts = dict(tp=0, fp=0, tn=0, fn=0)
     gaps = []

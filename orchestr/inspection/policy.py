@@ -864,7 +864,7 @@ def dispatch_target_request(
 
 def load_targets_fixture(path: Optional[Path] = None) -> tuple[str, dict[str, TargetRecord]]:
     """Load synthetic target records from ``fixtures/targets.json``."""
-    fixture_path = path or (Path(__file__).resolve().parent.parent / "fixtures" / "targets.json")
+    fixture_path = path or (Path(__file__).resolve().parent.parent / "fixtures" / "inspection" / "targets.json")
     raw = json.loads(fixture_path.read_text(encoding="utf-8"))
     fixed_clock = raw["fixed_clock_utc"]
     targets: dict[str, TargetRecord] = {}

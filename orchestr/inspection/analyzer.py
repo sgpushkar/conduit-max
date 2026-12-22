@@ -728,5 +728,5 @@ def analyze_infrastructure(
 
 def load_intent_fixture(path: Optional[Path] = None) -> dict[str, Any]:
     """Load synthetic ``RepoContext`` intent fixtures for local inspection tests."""
-    fixture_path = path or (Path(__file__).resolve().parent.parent / "fixtures" / "intent.json")
+    fixture_path = path or (Path(__file__).resolve().parent.parent / "fixtures" / "inspection" / "intent.json")
     return json.loads(fixture_path.read_text(encoding="utf-8"))

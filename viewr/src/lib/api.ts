@@ -1,6 +1,6 @@
-import { evaluateCsrfRecovery, SessionStateManager } from "../../../sukant/console/session";
-import type { ReportBundle } from "../../../sukant/console/contracts";
-import type { DeploymentTarget } from "../../../sukant/console/TargetSelector";
+import { evaluateCsrfRecovery, SessionStateManager } from "../console/session";
+import type { ReportBundle } from "../console/contracts";
+import type { DeploymentTarget } from "../console/TargetSelector";
 
 export const API = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
@@ -72,13 +72,14 @@ export interface Run {
   policy: { delivery_intent?: unknown; auto_pr: boolean; actions: string[]; branch_protected?: boolean };
   state: State;
   verified: boolean;
+  partial?: boolean;
   error: string;
   pr_url: string | null;
   created_at?: string;
   history: { state: State; at: string; note: string }[];
-  scan: { status: string; note: string; findings: Finding[] } | null;
-  patch: { status: string; diff: string; explanation: string; note: string; changes?: FileChange[] } | null;
-  review: { status: string; verdict: string | null; approved: boolean | null; issues: string[]; summary: string } | null;
+  scan: { status: string; note: string; unparsed?: string[]; findings: Finding[] } | null;
+  patch: { status: string; diff: string; explanation: string; note: string; model?: string; changes?: FileChange[] } | null;
+  review: { status: string; verdict: string | null; approved: boolean | null; issues: string[]; summary: string; model?: string } | null;
   tests: { checks: Check[]; remaining_findings?: Finding[] } | null;
 }
 

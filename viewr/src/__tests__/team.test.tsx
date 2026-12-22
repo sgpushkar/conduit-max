@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import RunReports from "../components/RunReports";
 import { approve, Run } from "../lib/api";
-import report from "../../../sukant/fixtures/report.json";
+import report from "../fixtures/report.json";
 
 const run = {id: "run-a", base_sha: "a".repeat(40), attempts: 2, artifact_digest: "b".repeat(64)} as Run;
 const respond = (value: unknown) => new Response(JSON.stringify(value), {status: 200});

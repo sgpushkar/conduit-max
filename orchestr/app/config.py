@@ -23,7 +23,8 @@ MAX_OUTPUT_CHARS = 8000
 MAX_FINDINGS_PER_RUN = int(os.getenv("MAX_FINDINGS_PER_RUN", "50"))
 # V1 release holds require a reviewed code change. Legacy environment keys are inert.
 ALLOW_DOCKER_DEPENDENCY_INSTALL = False
-REMOTE_RUNS_RELEASED = False
+# Local opt-in: signed-in GitHub users can scan real repositories. Guests stay on the fixture.
+REMOTE_RUNS_RELEASED = _b("CONDUIT_ALLOW_REMOTE_RUNS", False)
 ENABLE_AGENT_PREVIEW = _b("CONDUIT_AGENT_PREVIEW", False)
 AUTO_PUBLISH_RELEASED = False
 SHALLOW_CLONE = _b("SHALLOW_CLONE", False)
@@ -38,14 +39,14 @@ OAUTH_REDIRECT_URI = os.getenv("OAUTH_REDIRECT_URI", "http://localhost:8000/auth
 FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173")
 PRODUCTION = os.getenv("ENV", "dev") == "production"
 ALLOW_HOST_TESTS = False
-TARGET_RECORDS = os.getenv("CONDUIT_TARGET_RECORDS", "")
+TARGET_RECORDS = os.getenv("CONDUIT_TARGET_RECORDS", "")  # written by inspection/collect.py
 SESSION_TTL = int(os.getenv("SESSION_TTL_SECONDS", "28800"))
 MAX_ATTEMPTS = int(os.getenv("MAX_ATTEMPTS", "6"))
 GITHUB_CONFIGURED = bool(GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET)
 DATABASE_URL = os.getenv("DATABASE_URL", "")
 REDIS_URL = os.getenv("REDIS_URL", "")
 TOKEN_ENCRYPTION_KEY = os.getenv("TOKEN_ENCRYPTION_KEY", "")
-WORKER_CONCURRENCY = int(os.getenv("WORKER_CONCURRENCY", "2"))
+WORKER_CONCURRENCY = 1  # one run, and so one agent, at a time
 USE_QUEUE = bool(DATABASE_URL and REDIS_URL)
 WORKSPACE_DIR = Path(os.getenv("WORKSPACE_DIR", str(Path(__file__).resolve().parents[2] / "workspaces")))
 WORKSPACE_DIR.mkdir(parents=True, exist_ok=True)

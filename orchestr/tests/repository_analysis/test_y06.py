@@ -14,9 +14,9 @@ from repository_analysis.inventory import summarize
 from repository_analysis.normalize import aggregate
 from repository_analysis.semgrep_adapter import Policy, validate_record
 from repository_analysis.snapshot import Budget, Error, Snapshot, inventory
-from tests.test_y03 import NOW, REQUEST, END, parser, payload, recording
+from test_y03 import NOW, REQUEST, END, parser, payload, recording
 
-HERE = Path(__file__).parents[1] / "fixtures"
+HERE = Path(__file__).parents[2] / "fixtures" / "repository_analysis"
 DATA = json.loads((HERE / "aggregate.json").read_text())
 SECRET = json.loads((HERE / "secrets.json").read_text())
 

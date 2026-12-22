@@ -36,11 +36,11 @@ class GitHub:
             if e.status in (403, 404):
                 return None
             raise
-    async def create_pr(self, o, r, head, base, title, body, *, repository_id, base_sha, candidate):
+    async def create_pr(self, o, r, head, base, title, body, *, repository_id, base_sha, candidate, draft=False):
         path = f"/repos/{o}/{r}/pulls"
         try:
             pr = await self._req("POST", path, json={"head": head, "base": base,
-                                                     "title": title, "body": body})
+                                                     "title": title, "body": body, "draft": draft})
         except GitHubError as exc:
             if exc.status != 422 and exc.status < 500:
                 raise

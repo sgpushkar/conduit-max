@@ -14,7 +14,7 @@ from repository_analysis.inventory import summarize
 from repository_analysis.semgrep_adapter import Policy, validate_record
 from repository_analysis.snapshot import Budget, Request, Scope, Snapshot, inventory
 
-FIXTURE = json.loads((Path(__file__).parents[1] / "fixtures/semgrep.json").read_text())
+FIXTURE = json.loads((Path(__file__).parents[2] / "fixtures/repository_analysis/semgrep.json").read_text())
 CASES = {item["id"]: item for item in FIXTURE["scenarios"]}
 NOW = datetime(2026, 12, 22, tzinfo=timezone.utc)
 END = NOW + timedelta(seconds=30)

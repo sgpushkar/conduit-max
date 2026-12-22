@@ -301,7 +301,7 @@ async def test_outbound_client_blocks_redirects_auth_retries_and_uses_bounded_ba
     assert sleeps == [1.0, 1.5]
 
     # Verify client.py never passes verify=False or follow_redirects=True.
-    client_src = Path(__file__).resolve().parent.parent / "inspection" / "client.py"
+    client_src = Path(__file__).resolve().parents[2] / "inspection" / "client.py"
     tree = ast.parse(client_src.read_text(encoding="utf-8"))
     for node in ast.walk(tree):
         if isinstance(node, ast.Call):

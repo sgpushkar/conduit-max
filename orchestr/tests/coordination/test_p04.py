@@ -22,7 +22,7 @@ PATCH = b"--- a/file\r\n+++ b/file\r\n\xff" + CANARY.encode()
 @pytest.fixture
 def validate_run(monkeypatch):
     # schemas imports only validation helpers, so no application startup or .env.
-    monkeypatch.syspath_prepend(str(FIXTURES.parents[1] / "orchestr"))
+    monkeypatch.syspath_prepend(str(FIXTURES.parents[1]))
     from app.models.schemas import Run
     return Run.model_validate
 

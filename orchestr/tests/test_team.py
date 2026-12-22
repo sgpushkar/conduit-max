@@ -74,8 +74,8 @@ async def test_real_team_handoff_and_revocation(recording):
     pipe.patch.assert_not_awaited()
     assert not run.commit_sha and not run.verified
     api, other = client("123"), client("456")
-    assert other.get("/api/runs/targets").json() == []
-    assert api.get("/api/runs/targets").json()[0]["target_id"] == "sample"
+    assert [t["target_id"] for t in other.get("/api/runs/targets").json()] == [team.SAMPLE]
+    assert [t["target_id"] for t in api.get("/api/runs/targets").json()] == [team.SAMPLE, "sample"]
     url = f"/api/runs/{run.id}/report?version=1.0.0"
     assert other.get(url).status_code == 404
     response = api.get(url)

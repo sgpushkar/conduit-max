@@ -3,6 +3,7 @@ import os
 from unittest.mock import AsyncMock
 import pytest
 
+from app.agents.scanner import parse_semgrep
 from app.agents import coder
 from app.models.schemas import Finding
 from app.services.orchestrator import Pipeline
@@ -122,3 +123,9 @@ async def test_refuse_path_disagreement_and_metadata(tmp_path):
                  patch(".git/config"), patch("src/../two.txt"), patch("two.txt") + patch("local.txt")):
         with pytest.raises(ValueError):
             files.targets(diff)
+
+
+def test_semgrep_windows_paths_match_tracked_names():
+    """Semgrep on Windows reports backslashes; Git tracks forward slashes."""
+    raw = '{"results":[{"check_id":"r","path":".github\\\\workflows\\\\ci.yml","start":{"line":7},"extra":{}}]}'
+    assert parse_semgrep(raw)[0].file == ".github/workflows/ci.yml"

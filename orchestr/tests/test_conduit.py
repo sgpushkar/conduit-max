@@ -86,3 +86,12 @@ async def test_scan_unavailable_fails_honestly():
 async def test_patch_unavailable_reports_partial():
     r = await go(Fake(APPROVE, chk("passed"), patch=Patch(status="unavailable", note="no key")))
     assert r.state == RunState.failed and r.scan is not None
+
+
+async def test_inventory_is_published_before_the_scan(monkeypatch):
+    from app.services.events import event_bus
+    seen = []
+    monkeypatch.setattr(event_bus, "publish",
+                        lambda run: seen.append((run.state.value, run.inventory["status"], run.scan is None)))
+    await go(Fake(APPROVE, chk("passed")))
+    assert any(state == "scanning" and status != "pending" and unscanned for state, status, unscanned in seen)

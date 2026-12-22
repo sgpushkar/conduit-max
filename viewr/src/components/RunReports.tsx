@@ -1,9 +1,9 @@
 import { useState } from "react";
-import EvidencePanel from "../../../sukant/console/EvidencePanel";
-import InspectionFeed from "../../../sukant/console/InspectionFeed";
-import VerificationTable from "../../../sukant/console/VerificationTable";
-import ReportsDrawer from "../../../sukant/console/ReportsDrawer";
-import type { ReportBundle } from "../../../sukant/console/contracts";
+import EvidencePanel from "../console/EvidencePanel";
+import InspectionFeed from "../console/InspectionFeed";
+import VerificationTable from "../console/VerificationTable";
+import ReportsDrawer from "../console/ReportsDrawer";
+import type { ReportBundle } from "../console/contracts";
 import { me, reportBundle, Run } from "../lib/api";
 
 function version({generated_at, ...data}: ReportBundle) {
@@ -78,7 +78,7 @@ export default function RunReports({ run, owner }: { run: Run; owner: string }) 
         findings={findings.map(f=>({...f,status:remediation.outcomes.some(o=>o.finding_id===f.id && o.status==="fixed_verified") ? "fixed_verified" : "unresolved"}))}
         candidateDigest={run.artifact_digest ?? undefined}
         reviewVerdict={remediation.reviews.find(r=>r.artifact_digest===run.artifact_digest)?.verdict}
-        pushAllowed={run.verified && run.state === "awaiting_approval" && !!run.artifact_digest && !run.demo && !run.policy?.delivery_intent} />
+        pushAllowed={(run.verified || !!run.partial) && run.state === "awaiting_approval" && !!run.artifact_digest && !run.demo && !run.policy?.delivery_intent} />
     </>}
     {bundle && tab === "View security reports" && <ReportsDrawer bundle={bundle} onClose={() => setTab(null)}
       authorizeExport={authorizeExport}

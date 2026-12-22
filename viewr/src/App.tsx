@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import EvaluationDashboard from "../../sukant/console/EvaluationDashboard";
-import type { EvaluationDataset } from "../../sukant/console/metrics";
-import outcomes from "../../sukant/fixtures/outcomes.json";
+import EvaluationDashboard from "./console/EvaluationDashboard";
+import type { EvaluationDataset } from "./console/metrics";
+import outcomes from "./fixtures/outcomes.json";
 import "./console.css";
 import Navbar from "./components/Navbar";
 import TokenModal from "./components/TokenModal";
@@ -290,6 +290,11 @@ export default function App() {
           <button aria-pressed={!evaluation} onClick={() => setEvaluation(false)}>Run workspace</button>
           <button aria-pressed={evaluation} onClick={() => setEvaluation(true)}>Evaluation dashboard</button>
         </nav>
+        <RunHistoryPanel
+          runs={recentRuns}
+          activeRunId={activeRun?.id}
+          onSelectRun={(r) => { setActiveRun(r); setEvaluation(false); }}
+        />
       </Navbar>
 
       <div className="app-main">
@@ -301,15 +306,18 @@ export default function App() {
         </div>}
         <div hidden={evaluation}>
         <div className="console-stack">
-        <ScannerHero key={JSON.stringify([user?.user_id,config.direct_scan])}
-          fixtureOnly={!config.direct_scan || !!user?.demo}
-          allowAutoPublish={config.auto_publish}
-          user={user}
-          onLaunch={handleLaunch}
-          busy={busy}
-          onOpenAuth={() => setIsAuthModalOpen(true)}
-          serverTokenConfigured={config.server_token_configured}
-        />
+        {/* Hidden, not unmounted, so the form keeps its values for the next scan. */}
+        <div hidden={!!activeRun}>
+          <ScannerHero key={JSON.stringify([user?.user_id,config.direct_scan])}
+            fixtureOnly={!config.direct_scan || !user?.has_token}
+            allowAutoPublish={config.auto_publish}
+            user={user}
+            onLaunch={handleLaunch}
+            busy={busy}
+            onOpenAuth={() => setIsAuthModalOpen(true)}
+            serverTokenConfigured={config.server_token_configured}
+          />
+        </div>
 
         {globalError && (
           <div className="alert-error" role="alert">
@@ -317,11 +325,6 @@ export default function App() {
           </div>
         )}
 
-        <RunHistoryPanel
-          runs={recentRuns}
-          activeRunId={activeRun?.id}
-          onSelectRun={(r) => setActiveRun(r)}
-        />
 
         {activeRun && (
           <div style={{ display: "flex", flexDirection: "column", gap: 32 }}>
@@ -329,6 +332,7 @@ export default function App() {
               run={activeRun}
               liveMode={liveMode}
               onRunUpdate={updateRun}
+              onNewScan={() => setActiveRun(null)}
             />
             {user?.user_id && (TERMINAL.includes(activeRun.state) || activeRun.state === "awaiting_approval") &&
               <RunReports key={JSON.stringify([user.user_id, activeRun.id, activeRun.state, activeRun.attempts])}

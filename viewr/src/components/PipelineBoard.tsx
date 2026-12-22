@@ -1,14 +1,15 @@
 import { useState } from "react";
 import { Square } from "lucide-react";
-import PipelineStatus from "../../../sukant/console/PipelineStatus";
-import SceneAdapter from "../../../sukant/console/SceneAdapter";
-import { createInitialStreamState, reconcileFromSnapshot, AgentDisplayStatus } from "../../../sukant/console/events";
+import PipelineStatus, { Retry } from "../console/PipelineStatus";
+import SceneAdapter from "../console/SceneAdapter";
+import { createInitialStreamState, reconcileFromSnapshot, AgentDisplayStatus } from "../console/events";
 import { Run, TERMINAL, cancelRun, getRun } from "../lib/api";
 
 interface PipelineBoardProps {
   run: Run;
   liveMode?: "sse" | "poll" | "idle";
   onRunUpdate?: (run: Run) => void;
+  onNewScan?: () => void;
 }
 
 
@@ -24,27 +25,43 @@ export function pipelineSnapshot(run:Run) {
   const agent = (status:AgentDisplayStatus, summary:string) => ({ status, summary });
   const phase = (state:Run["state"], status:AgentDisplayStatus) =>
     run.state === state ? "running" : status;
+  const changes = run.review?.verdict === "changes_requested";
+  // The repository is analyzed while it is cloned and just before the scan.
+  const analyzing = run.inventory?.status === "pending" && !run.scan;
+  const analyzer:AgentDisplayStatus = !analyzing ? result(run.inventory?.status) :
+    run.state === "cloning" || run.state === "scanning" ? "running" :
+    run.state === "queued" ? "queued" : run.state === "failed" ? "failed" : "unvisited";
   const checked = !run.tests ? "unvisited" : checks.some(c => c.status === "failed") ? "failed" :
     run.verified ? "completed" : "incomplete";
   return reconcileFromSnapshot(createInitialStreamState(run.id), {
     run_id:run.id, state:run.state === "scanning" ? "scanning_app" : run.state,
     last_seq:run.history.length,
     agents:{
-      repo_analyzer: agent(result(run.inventory?.status), run.inventory?.languages?.join(", ") || "Repository inventory"),
-      scanner: agent(phase("scanning", result(run.scan?.status)), run.scan ? run.scan.findings.length + " findings" : "Application scan"),
+      repo_analyzer: agent(analyzer, run.inventory?.languages?.join(", ") || "Repository inventory"),
+      scanner: agent(analyzing && run.state === "scanning" ? "queued" : phase("scanning", result(run.scan?.status)), run.scan ? run.scan.findings.length + " findings" : "Application scan"),
       inspector: agent(!run.target_id ? "skipped" : !run.infrastructure ? "unvisited" :
         coverage.length && coverage.every(c=>c.status==="completed") ? "completed" : "incomplete",
         run.target_id ? "Recorded coverage only" : "Code-only run"),
       infra_analyzer: agent(!run.target_id ? "skipped" : run.infrastructure ? "completed" : "unvisited",
         run.target_id ? "Recorded target analysis" : "Code-only run"),
       coder: agent(phase("patching",result(run.patch?.status)), run.patch ? run.files.length + " files" : "Patch generation"),
-      reviewer: agent(phase("reviewing",result(run.review?.status)), run.review?.verdict ?? "Patch review"),
-      tester: agent(phase("testing",checked), checks.filter(c=>c.status==="passed").length + " of " + checks.length + " checks passed"),
+      reviewer: agent(run.state === "patching" && run.attempts > 1 ? "queued" :
+        phase("reviewing", changes ? "incomplete" : result(run.review?.status)),
+        changes ? "Asked for changes" : run.review?.verdict ?? "Patch review"),
+      tester: agent((run.state === "patching" || run.state === "reviewing") && run.attempts > 1 ? "queued" : phase("testing",checked), checks.filter(c=>c.status==="passed").length + " of " + checks.length + " checks passed"),
     }
   });
 }
 
-export default function PipelineBoard({ run, liveMode = "idle", onRunUpdate }: PipelineBoardProps) {
+/** Which agent sent the work back to the Coder, for every attempt that was followed by another. */
+export function retryLoops(run:Run): Retry[] {
+  return (run.patch_history ?? []).filter(a => a.attempt < run.attempts).map(a => ({
+    attempt: a.attempt,
+    from: a.review_verdict === "changes_requested" ? "reviewer" : a.tests_passed === false ? "tester" : "coder",
+  }));
+}
+
+export default function PipelineBoard({ run, liveMode = "idle", onRunUpdate, onNewScan }: PipelineBoardProps) {
   const isActive = !TERMINAL.includes(run.state) && run.state !== "awaiting_approval";
 
   const [pending,setPending] = useState(false);
@@ -108,6 +125,9 @@ export default function PipelineBoard({ run, liveMode = "idle", onRunUpdate }: P
               <span>{pending ? "Cancelling…" : "Cancel"}</span>
             </button>
           )}
+          {onNewScan && (
+            <button type="button" className="btn-secondary" onClick={onNewScan}>New scan</button>
+          )}
         </div>
       </div>
 
@@ -120,7 +140,7 @@ export default function PipelineBoard({ run, liveMode = "idle", onRunUpdate }: P
       {scene ? <SceneAdapter stream={stream}
         webglSupported={webgl}
         prefersReducedMotion={window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false} />
-        : <PipelineStatus stream={stream} />}
+        : <PipelineStatus stream={stream} retries={retryLoops(run)} maxAttempts={run.max_attempts || 6} running={isActive} />}
     </div>
   );
 }

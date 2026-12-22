@@ -6,7 +6,7 @@ from pathlib import Path
 from .contracts import Candidate, Inspection, Replay
 
 
-FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "coordination"
 SCENARIOS = {"C1": Inspection, "C2": Inspection, "C3": Candidate, "C4": Replay}
 
 

@@ -33,7 +33,8 @@ def parse_semgrep(raw: str) -> list[Finding]:
     for i, r in enumerate(data.get("results", [])):
         x = r.get("extra", {})
         out.append(Finding(id=f"F{i+1}", rule=r.get("check_id", "unknown"),
-                           severity=SEV.get(x.get("severity", ""), "info"), file=r.get("path", ""),
+                           severity=SEV.get(x.get("severity", ""), "info"),
+                           file=r.get("path", "").replace("\\", "/"),  # Git names use "/"; Windows Semgrep does not
                            line=r.get("start", {}).get("line", 0), message=x.get("message", ""),
                            evidence=(x.get("lines") or "")[:500]))
     return out
@@ -44,7 +45,8 @@ async def scan(workdir: Path, run=None) -> ScanResult:
     if not semgrep_bin:
         return ScanResult(status="unavailable", note="semgrep is not installed; no scan was performed")
     cfg = config.SEMGREP_CONFIG or "p/default"
-    cmd = [semgrep_bin, "--config", cfg, "--json", "--quiet"]
+    # Ignore nosemgrep comments: a patch must not be able to silence a finding.
+    cmd = [semgrep_bin, "--config", cfg, "--json", "--quiet", "--disable-nosem", "--jobs", "2"]
     if cfg != "auto":
         cmd.append("--metrics=off")
     cmd.append(".")
@@ -55,8 +57,12 @@ async def scan(workdir: Path, run=None) -> ScanResult:
         return ScanResult(status="failed", note="Scan did not finish successfully")
     try:
         parsed = json.loads(out[out.index("{"):out.rindex("}") + 1])
-        if not isinstance(parsed.get("results"), list) or parsed.get("errors"):
+        errors = parsed.get("errors") or []
+        # An error about one file is a gap to report. Anything else means the scan itself broke.
+        if not isinstance(parsed.get("results"), list) or not all(e.get("path") for e in errors):
             return ScanResult(status="failed", note="Incomplete scanner results")
-        return ScanResult(status="ok", findings=parse_semgrep(out))
+        unparsed = sorted({e["path"].replace("\\", "/") for e in errors})
+        note = f"{len(unparsed)} file(s) could not be fully read: {', '.join(unparsed[:5])}" if unparsed else ""
+        return ScanResult(status="ok", findings=parse_semgrep(out), unparsed=unparsed, note=note)
     except Exception:
         return ScanResult(status="failed", note="Unreadable scanner output")

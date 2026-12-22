@@ -38,14 +38,18 @@ def _records(s):
 
 @router.get("/targets")
 async def targets(s: Session = Depends(current)):
-    return [dict(target_id=r.target_id, label=r.target_id, repo_url=r.repo_url,
+    sample = dict(target_id=team.SAMPLE, label="Sample server (made-up data)", repo_url=DEMO_URL,
+                  mode="read_only", status="active", policy_revision=1,
+                  allowed_domains=["os_services", "network_ports"], allowed_ports=[], allowed_config_paths=[],
+                  last_heartbeat_at=None, token_generation=0)
+    return [sample] + [dict(target_id=r.target_id, label=r.target_id, repo_url=r.repo_url,
                  mode=r.mode, status="active", policy_revision=r.revision,
                  allowed_domains=r.domains, allowed_ports=[], allowed_config_paths=[],
                  last_heartbeat_at=None, token_generation=0) for r in _records(s).values()]
 
 
 def _check_target(run, s):
-    if run.target_id:
+    if run.target_id and not team.is_sample(run):
         row = _records(s).get(run.target_id)
         if not row or row.pin() != run.target_pin or row.repo_url != run.repo_url:
             raise HTTPException(403, "Target access expired or revoked")
@@ -62,8 +66,8 @@ async def _get(run_id: str, s: Session) -> Run:
 @router.get("", response_model=list[Run])
 async def list_runs(limit: int = 30, s: Session = Depends(current)):
     rows = await orch.list_runs(s.user_id, limit=max(1, min(limit, 100)))
-    allowed = _records(s) if any(r.target_id for r in rows) else {}
-    return [r for r in rows if not r.target_id or
+    allowed = _records(s) if any(r.target_id and not team.is_sample(r) for r in rows) else {}
+    return [r for r in rows if not r.target_id or team.is_sample(r) or
             (r.target_id in allowed and allowed[r.target_id].pin() == r.target_pin)]
 
 
@@ -75,14 +79,15 @@ async def create_run(req: RunCreate, s: Session = Depends(csrf)):
         raise HTTPException(429, f"Rate limit exceeded. Try again in {retry}s.", headers={"Retry-After": str(retry)})
 
     record = None
-    if req.target_id:
+    use_sample = req.target_id == team.SAMPLE and req.repo_url == DEMO_URL
+    if req.target_id and not use_sample:
         record = _records(s).get(req.target_id)
         if not record or record.repo_url != req.repo_url or req.auto_pr:
             raise HTTPException(403, "Read-only target requires explicit permission and manual delivery")
     fixture = s.demo or req.repo_url == DEMO_URL
     if guest and not fixture:
         raise HTTPException(403, "Guests can run only the bundled fixture")
-    if fixture and req.target_id:
+    if fixture and req.target_id and not use_sample:
         raise HTTPException(403, "Fixture runs cannot inspect targets")
     if not fixture and not config.REMOTE_RUNS_RELEASED:
         raise HTTPException(403, "Remote runs are on security hold. Use the bundled fixture.")

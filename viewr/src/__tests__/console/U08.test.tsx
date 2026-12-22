@@ -1,9 +1,9 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import EvaluationDashboard from "../console/EvaluationDashboard";
-import { calculateEvaluationMetrics, EvaluationDataset } from "../console/metrics";
-import outcomesFixture from "../fixtures/outcomes.json";
+import EvaluationDashboard from "../../console/EvaluationDashboard";
+import { calculateEvaluationMetrics, EvaluationDataset } from "../../console/metrics";
+import outcomesFixture from "../../fixtures/outcomes.json";
 
 afterEach(() => {
   cleanup();

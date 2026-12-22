@@ -506,5 +506,5 @@ def collect_service_metadata(
 
 def load_linux_fixture(path: Optional[Path] = None) -> dict[str, Any]:
     """Load synthetic Linux records from ``fixtures/linux.json``."""
-    fixture_path = path or (Path(__file__).resolve().parent.parent / "fixtures" / "linux.json")
+    fixture_path = path or (Path(__file__).resolve().parent.parent / "fixtures" / "inspection" / "linux.json")
     return json.loads(fixture_path.read_text(encoding="utf-8"))

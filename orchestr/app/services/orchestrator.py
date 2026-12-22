@@ -1,4 +1,5 @@
 import asyncio, base64, inspect, os, re, shutil, stat, tempfile, time
+from collections import Counter
 from collections.abc import Iterable
 from datetime import datetime, timezone
 from pathlib import Path
@@ -22,18 +23,38 @@ class PolicyError(Exception):
     def __init__(self, status: int, msg: str): self.status, self.msg = status, msg
 
 
+def _proven(review: Review | None, checks) -> bool:
+    """Reviewer approved, the patch is intact, a real test suite ran and nothing new failed."""
+    names = [c.name for c in checks]
+    return bool(review and review.status == "ok" and review.verdict == "approved"
+                and names.count("patch integrity") == 1
+                and all(c.status == "passed" and (c.exit_code == 0 or (c.exit_code == 1 and c.known_failures > 0))
+                        for c in checks)
+                and any(name.split(" (")[0] in {"pytest", "npm test", "go test", "cargo test", "mvn test"}
+                        for name in names))
+
+
 def compute_verdict(review: Review | None, tests: TestReport | None) -> bool:
     """An approved review cannot override missing or failed execution evidence."""
-    if not review or review.status != "ok" or review.verdict != "approved" or not tests or not tests.checks:
-        return False
-    if tests.remaining_findings or any(c.status != "passed" or c.exit_code not in (0, None)
-                                       for c in tests.checks):
-        return False
-    names = [c.name for c in tests.checks]
-    return (names.count("patch integrity") == names.count("security rescan") == 1
-            and all(c.exit_code == 0 for c in tests.checks)
-            and any(c.name.split(" (")[0] in {"pytest", "npm test", "go test", "cargo test", "mvn test"}
-                    for c in tests.checks))
+    return bool(tests and not tests.remaining_findings and _proven(review, tests.checks)
+                and [c.name for c in tests.checks].count("security rescan") == 1)
+
+
+def compute_partial(review: Review | None, tests: TestReport | None) -> bool:
+    """Some findings are gone and none are new, but the rescan is not clean. Never the same as verified."""
+    return bool(tests and tests.partial and tests.remaining_findings
+                and _proven(review, [c for c in tests.checks if c.name != "security rescan"]))
+
+
+def fixed_findings(run: Run):
+    left = Counter((f.file, f.rule) for f in (run.tests.remaining_findings if run.tests else []))
+    fixed = []
+    for f in run.scan.findings if run.scan else []:
+        if left[f.file, f.rule]:
+            left[f.file, f.rule] -= 1
+        else:
+            fixed.append(f)
+    return fixed
 
 
 def _auth_env(token: str):
@@ -201,6 +222,7 @@ class Orchestrator:
         self.tasks: dict[str, asyncio.Task] = {}
         self._tokens: dict[str, str] = {}  # never serialized
         self.pipe, self.gh = pipeline or Pipeline(), gh
+        self._one = asyncio.Lock()  # one run at a time; others wait as queued
 
     def create(self, req: RunCreate, user_id="local", demo=False, token="") -> Run:
         run = Run(
@@ -242,7 +264,16 @@ class Orchestrator:
                 raise PolicyError(503, "Run dispatch unavailable") from None
             self._tokens.pop(run.id, None)  # the queue job carries its own encrypted copy
         else:
-            self.tasks[run.id] = asyncio.create_task(self._execute(run))
+            self.tasks[run.id] = asyncio.create_task(self._alone(run))
+
+    async def _alone(self, run: Run):
+        try:
+            async with self._one:
+                await self._execute(run)
+        except asyncio.CancelledError:  # cancelled while still waiting for its turn
+            await self._fail(run, "cancelled", RunState.cancelled)
+        finally:
+            self._tokens.pop(run.id, None)
 
     async def load(self, run_id: str):
         return await self.store.get(run_id) or self.runs.get(run_id)
@@ -284,7 +315,7 @@ class Orchestrator:
 
     async def _fail(self, run: Run, msg: str, state=RunState.failed):
         if run.state not in TERMINAL:
-            run.verified = False
+            run.verified = run.partial = False
             run.error = msg
             await self._go(run, state, msg)
 
@@ -324,6 +355,18 @@ class Orchestrator:
             last_good_diff = ""
             restore_checkpoint = False
             feedback = None
+            best = None  # the best partial fix so far
+
+            async def settle(otherwise):
+                """Out of attempts: keep the best partial fix if there is one, else end as asked."""
+                if best is None or not await patches.restore(work, best.patch.diff):
+                    return await otherwise
+                otherwise.close()
+                run.patch, run.review, run.tests = best.patch, best.review, best.tests
+                run.files, run.attempts, run.partial = best.files, best.attempts, True
+                run.artifact_digest = team.digest(run)
+                return None
+
             if not 1 <= run.max_attempts <= 12:
                 return await self._fail(run, "Invalid attempt limit")
 
@@ -364,13 +407,13 @@ class Orchestrator:
                 else:
                     run.patch = await self.pipe.patch(work, active_scan, feedback)
                 if run.patch.status == "unavailable":
-                    return await self._fail(run, f"Patch {run.patch.status}: {run.patch.note}")
+                    return await settle(self._fail(run, f"Patch {run.patch.status}: {run.patch.note}"))
                 if run.patch.status != "ok":
                     restore_checkpoint = True
                     feedback = run.patch.note or "Previous patch failed to apply cleanly; regenerate a minimal valid patch."
                     run.patch_history.append(PatchAttempt(attempt=attempt, diff="", explanation="Generation failed"))
-                    if attempt == run.max_attempts:
-                        return await self._fail(run, f"Patch {run.patch.status}: {run.patch.note}")
+                    if attempt == run.max_attempts or run.patch.note == coder.NOTHING_TO_PATCH:
+                        return await settle(self._fail(run, f"Patch {run.patch.status}: {run.patch.note}"))
                     return "patch"
                 run.files = changed_files(run.patch.diff)
                 run.artifact_digest = team.digest(run)
@@ -389,19 +432,20 @@ class Orchestrator:
                 else:
                     run.review = await self.pipe.review(run.scan, run.patch)
                 if run.review.status != "ok":
-                    return await self._fail(run, f"Review {run.review.status}: {run.review.summary}")
+                    return await settle(self._fail(run, f"Review {run.review.status}: {run.review.summary}"))
 
                 attempt_rec = review_record()
 
                 if run.review.verdict == "rejected":
                     run.patch_history.append(attempt_rec)
-                    return await self._go(run, RunState.rejected, "Reviewer rejected the patch")
+                    return await settle(self._go(run, RunState.rejected, "Reviewer rejected the patch"))
                 if run.review.verdict == "changes_requested":
                     run.patch_history.append(attempt_rec)
                     restore_checkpoint = True
                     feedback = "; ".join(run.review.issues) or run.review.summary
                     if attempt == run.max_attempts:
-                        return await self._go(run, RunState.completed, "Changes still requested at retry limit; not verified")
+                        return await settle(
+                            self._go(run, RunState.completed, "Changes still requested at retry limit; not verified"))
                     return "patch"
 
                 if run.review.approved:
@@ -409,7 +453,7 @@ class Orchestrator:
                 return "test"
 
             async def test():
-                nonlocal active_scan, last_good_diff, restore_checkpoint, feedback
+                nonlocal active_scan, last_good_diff, restore_checkpoint, feedback, best
                 attempt = run.attempts
                 await self._go(run, RunState.testing)
                 if _accepts_extra_args(self.pipe.test, 2):
@@ -422,6 +466,12 @@ class Orchestrator:
                 if passed:
                     await team.save_candidate(run, work, self.store, "test")
                     return None
+
+                stuck = False
+                if compute_partial(run.review, run.tests):
+                    stuck = best is not None and len(run.tests.remaining_findings) >= len(best.tests.remaining_findings)
+                    if not stuck:
+                        best = run.model_copy(deep=True)
 
                 failed_checks = [c for c in run.tests.checks if c.status == "failed"]
                 only_rescan_failed = (
@@ -450,11 +500,11 @@ class Orchestrator:
                     restore_checkpoint = True
                     feedback = "\n".join(f"{c.name} {c.status}: {c.output[-1500:]}" for c in failed_checks)
 
-                if not feedback or attempt == run.max_attempts:
+                if not feedback or stuck or attempt == run.max_attempts:
                     missing = "; ".join(f"{c.name} unavailable ({c.output})"
                                         for c in run.tests.checks if c.status == "unavailable")
-                    return await self._go(run, RunState.completed,
-                                          f"Not verified: {missing}" if missing else "Not verified")
+                    return await settle(self._go(run, RunState.completed,
+                                                 f"Not verified: {missing}" if missing else "Not verified"))
                 return "patch"
 
             await team.execute(run, work, self.pipe, self.store, clone=clone, patch=patch,
@@ -467,14 +517,14 @@ class Orchestrator:
                 return await self._go(run, RunState.completed, "No repository findings to patch")
             if await self.store.is_cancelled(run.id):
                 raise team.RunCancelled()
-            if not compute_verdict(run.review, run.tests):
+            if not (compute_partial if run.partial else compute_verdict)(run.review, run.tests):
                 return await self._fail(run, "Graph stopped without verification")
 
             # In-place remediation: Create dedicated branch and commit fixes locally
             branch_name = f"conduit/fix-{run.id[:8]}"
             commit_msg = (
                 f"fix: automated security remediation by CONDUIT\n\n"
-                f"Remediated {len(run.scan.findings)} vulnerability finding(s)."
+                f"Remediated {len(fixed_findings(run))} of {len(run.scan.findings)} vulnerability finding(s)."
             )
             if run.demo and run.policy.get("candidate_checkpoint"):
                 if not run.policy.get("local_commit"):
@@ -518,10 +568,12 @@ class Orchestrator:
 
             if "repository_id" in run.policy:
                 run.artifact_digest = team.digest(run)
-            run.verified = True
-            await self._go(run, RunState.awaiting_approval, "Verified; ready to raise Pull Request")
+            run.verified = not run.partial
+            await self._go(run, RunState.awaiting_approval,
+                           f"Partially fixed, not verified: {len(run.tests.remaining_findings)} finding(s) remain"
+                           if run.partial else "Verified; ready to raise Pull Request")
 
-            if config.AUTO_PUBLISH_RELEASED and run.policy["auto_pr"] and not run.demo and not run.target_id:
+            if run.verified and config.AUTO_PUBLISH_RELEASED and run.policy["auto_pr"] and not run.demo and not run.target_id:
                 latest = await self.store.get(run.id)
                 if not latest or not latest.policy.get("auto_pr") or await self.store.is_cancelled(run.id):
                     return
@@ -555,7 +607,7 @@ class Orchestrator:
         intent = run.policy.get("delivery_intent") or {}
         action, branch = intent.get("action"), intent.get("branch")
         repository = run.policy.get("repository_id")
-        if (run.state != RunState.awaiting_approval or not run.verified or not run.ref
+        if (run.state != RunState.awaiting_approval or not (run.verified or run.partial) or not run.ref
                 or action not in {"branch", "pr"} or not isinstance(branch, str)
                 or not branch.startswith("conduit/") or branch == run.ref
                 or type(repository) is not int or repository <= 0 or not run.commit_sha
@@ -587,7 +639,7 @@ class Orchestrator:
             raise PolicyError(409, "Delivery remains unresolved") from None
         current = await self.store.get(run.id)
         if (not current or current.state != RunState.awaiting_approval
-                or current.user_id != run.user_id or not current.verified
+                or current.user_id != run.user_id or not (current.verified or current.partial)
                 or current.artifact_digest != run.artifact_digest or team.digest(current) != run.artifact_digest
                 or current.policy.get("delivery_intent") != intent or await self.store.is_cancelled(run.id)):
             raise PolicyError(409, "Delivery claim changed")
@@ -607,7 +659,7 @@ class Orchestrator:
     ) -> dict:
         if automatic and not config.AUTO_PUBLISH_RELEASED:
             raise PolicyError(403, "Automated publication is paused")
-        if (run.state != RunState.awaiting_approval or not run.verified or not run.patch
+        if (run.state != RunState.awaiting_approval or not (run.verified or run.partial) or not run.patch
                 or run.policy.get("delivery_intent")
                 or not run.artifact_digest or team.digest(run) != run.artifact_digest
                 or await self.store.is_cancelled(run.id)):
@@ -696,10 +748,13 @@ class Orchestrator:
             body = "\n".join([
                 "### Automated Security Remediation by CONDUIT",
                 "",
+                *(["**Partially fixed. This is not a verified fix.** Findings that remain:", "",
+                   *(f"- `{f.severity.upper()}` {f.rule} in `{f.file}:{f.line}`" for f in run.tests.remaining_findings),
+                   ""] if run.partial else []),
                 f"**Branch**: `{branch}`",
                 "",
                 "#### Identified Findings Remediated:",
-                *(f"- `{f.severity.upper()}` {f.rule} in `{f.file}:{f.line}`: {f.message}" for f in (run.scan.findings if run.scan else [])),
+                *(f"- `{f.severity.upper()}` {f.rule} in `{f.file}:{f.line}`: {f.message}" for f in fixed_findings(run)),
                 "",
                 f"**Reviewer Audit**: {run.review.verdict if run.review else 'approved'}",
                 "",
@@ -713,7 +768,8 @@ class Orchestrator:
             if run.target_id:
                 team.selected(run)
             pr = await gh.create_pr(o, r, branch, base, message or "Security remediation (CONDUIT)", body,
-                                    repository_id=repository_id, base_sha=run.base_sha, candidate=run.commit_sha)
+                                    repository_id=repository_id, base_sha=run.base_sha, candidate=run.commit_sha,
+                                    **({"draft": True} if run.partial else {}))
             run.pr_url = pr["html_url"]
             run.policy["actions"].append(f"pushed {branch}, opened PR")
             await self._go(run, RunState.completed, "Pull request created")
@@ -756,6 +812,9 @@ class Orchestrator:
             "base_sha": run.base_sha,
             "state": run.state,
             "verified": run.verified,
+            "partial": run.partial,
+            "limitations": [run.scan.note] if run.scan and run.scan.note else [],
+            "models": {"coder": run.patch.model if run.patch else "", "reviewer": run.review.model if run.review else ""},
             "attempts": run.attempts,
             "files": run.files,
             "local_path": run.local_path,

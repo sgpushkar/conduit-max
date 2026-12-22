@@ -11,14 +11,14 @@ from unittest.mock import AsyncMock, patch
 import pytest
 
 
-ROOT = Path(__file__).resolve().parents[1]
-BASELINE = json.loads((ROOT / "fixtures/legacy.json").read_text(encoding="utf-8"))
+ROOT = Path(__file__).resolve().parents[2]
+BASELINE = json.loads((ROOT / "fixtures/coordination/legacy.json").read_text(encoding="utf-8"))
 
 
 @pytest.fixture
 def backend(tmp_path, monkeypatch):
     # app.config normally loads orchestr/.env and creates workspaces on import.
-    monkeypatch.syspath_prepend(str(ROOT.parent / "orchestr"))
+    monkeypatch.syspath_prepend(str(ROOT))
     config = ModuleType("app.config")
     config.WORKSPACE_DIR = tmp_path
     config.WORKSPACE_TTL_HOURS = 24

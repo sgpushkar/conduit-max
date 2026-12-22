@@ -16,9 +16,9 @@ import {
   Globe,
 } from "lucide-react";
 import { branchesByUrl, listTargets, Me, Repo } from "../lib/api";
-import { resolveAutoPrSetting } from "../../../sukant/console/session";
-import TargetManagerModal from "../../../sukant/console/TargetManagerModal";
-import TargetSelector from "../../../sukant/console/TargetSelector";
+import { resolveAutoPrSetting } from "../console/session";
+import TargetManagerModal from "../console/TargetManagerModal";
+import TargetSelector from "../console/TargetSelector";
 import RepoExplorerModal from "./RepoExplorerModal";
 
 interface ScannerHeroProps {
@@ -45,8 +45,10 @@ const PRESETS = [
   { label: "Gin Framework", url: "https://github.com/gin-gonic/gin", branch: "master" },
 ];
 
+const FIXTURE_URL = "https://github.com/conduit-demo/vulnerable-fixture";
+
 export default function ScannerHero({ user, onLaunch, busy, onOpenAuth, serverTokenConfigured = false, fixtureOnly = false, allowAutoPublish = false }: ScannerHeroProps) {
-  const [repoUrl, setRepoUrl] = useState(fixtureOnly ? "https://github.com/conduit-demo/vulnerable-fixture" : PRESETS[0].url);
+  const [repoUrl, setRepoUrl] = useState(fixtureOnly ? FIXTURE_URL : PRESETS[0].url);
   const [branch, setBranch] = useState("main");
   const [branchesList, setBranchesList] = useState<string[]>(["main"]);
   const [autoPr, setAutoPr] = useState(false);
@@ -54,6 +56,8 @@ export default function ScannerHero({ user, onLaunch, busy, onOpenAuth, serverTo
   const [targetError, setTargetError] = useState(false);
   const [targets, setTargets] = useState<Awaited<ReturnType<typeof listTargets>>>([]);
   const [targetId, selectTarget] = useState<string | null>(null);
+  const [sampleServer, setSampleServer] = useState(false);
+  const isFixture = repoUrl.trim() === FIXTURE_URL;
   const available = targets.filter(t => t.repo_url === repoUrl.trim());
   const [generateRegressionTest, setGenerateRegressionTest] = useState(false);
 
@@ -113,7 +117,8 @@ export default function ScannerHero({ user, onLaunch, busy, onOpenAuth, serverTo
       userExplicitlyEnabled: autoPr, migrationPauseAutoPr: fixtureOnly || !allowAutoPublish || !!targetId
     });
     const args = [repoUrl.trim(), branch, canAutoPr, customPat.trim() || undefined, generateRegressionTest] as const;
-    if (targetId) onLaunch(...args, targetId);
+    if (isFixture && sampleServer) onLaunch(...args, "sample-server");
+    else if (targetId) onLaunch(...args, targetId);
     else onLaunch(...args);
   };
 
@@ -349,6 +354,11 @@ export default function ScannerHero({ user, onLaunch, busy, onOpenAuth, serverTo
             )}
           </div>
 
+          {isFixture && <label className="launch-note" style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <input type="checkbox" checked={sampleServer} onChange={e => setSampleServer(e.target.checked)} />
+            Also inspect the sample server (made-up data), so all seven agents run
+          </label>}
+
           <details className="scope-options">
             <summary>{targetId ? "Code + recorded infrastructure · " + targetId : "Code only · Deployment targets"}</summary>
             {targetError && <p role="alert">Target list unavailable. Only code analysis is available.</p>}
@@ -357,7 +367,7 @@ export default function ScannerHero({ user, onLaunch, busy, onOpenAuth, serverTo
               onOpenManager={() => setManager(true)} isGuest={!user?.has_token && !user?.demo} isDemo={Boolean(user?.demo)} />
           </details>
 
-          {fixtureOnly && <p className="launch-note">Bundled fixture only. Remote runs and automated publication are paused.</p>}
+          {fixtureOnly && <p className="launch-note">Bundled fixture only. Sign in with GitHub to scan your repositories, if remote runs are enabled. Automated publication is paused.</p>}
 
         </form>
       </div>

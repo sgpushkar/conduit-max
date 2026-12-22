@@ -374,5 +374,5 @@ def render_export_markdown(bundle: ProposalExportBundle) -> str:
 
 def load_labels_fixture(path: Optional[Path] = None) -> dict[str, Any]:
     """Load independent positive, negative, ambiguous, and negative-verification labels."""
-    fixture_path = path or (Path(__file__).resolve().parent.parent / "fixtures" / "labels.json")
+    fixture_path = path or (Path(__file__).resolve().parent.parent / "fixtures" / "inspection" / "labels.json")
     return json.loads(fixture_path.read_text(encoding="utf-8"))

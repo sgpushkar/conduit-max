@@ -96,7 +96,7 @@ async def legacy_traces():
 
 
 def legacy():
-    """Run only in a fresh interpreter from pushkar/. Never load the local .env."""
+    """Run only in a fresh interpreter from orchestr/. Never load the local .env."""
     import asyncio
     import os
     from pathlib import Path
@@ -106,12 +106,11 @@ def legacy():
 
     import pytest
 
-    root = Path(__file__).resolve().parents[1]
-    backend = root.parent / "orchestr"
+    backend = Path(__file__).resolve().parents[1]
     if "app.config" in sys.modules:
         raise RuntimeError("fresh interpreter required")
     sys.path.insert(0, str(backend))
-    with TemporaryDirectory(dir=root) as directory:
+    with TemporaryDirectory(dir=backend) as directory:
         original = Path.exists
         def isolated(path):
             return False if path == backend / ".env" else original(path)

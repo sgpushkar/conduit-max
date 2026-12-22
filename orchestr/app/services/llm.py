@@ -1,8 +1,11 @@
 import asyncio
 import re
 import httpx
-from app.security.disclosure import filtered
+from app.security import secrets
 from app import config
+
+MAX_REPLY_TOKENS = 16000
+last_model = ""  # the model that answered; safe as a global because one run executes at a time
 
 
 class LLMUnavailable(Exception):
@@ -20,10 +23,10 @@ async def complete(system: str, user: str) -> str:
     if len(system) + len(user) > 65536:
         raise LLMUnavailable("Model input exceeds disclosure budget")
     try:
-        result = await _request(filtered(system), filtered(user))
-        # Never silently alter model-generated edits.
-        if isinstance(result, str) and result and filtered(result) == result and "[REDACTED" not in result:
-            return result
+        (system, user), values = secrets.hide([system, user])
+        result = await _request(system, user)
+        if isinstance(result, str) and result and config.LLM_API_KEY not in result:
+            return secrets.restore(result, values)
     except Exception:
         # Provider errors may include prompts, URLs and response bodies.
         pass
@@ -31,6 +34,8 @@ async def complete(system: str, user: str) -> str:
 
 
 async def _request(system: str, user: str) -> str:
+    global last_model
+    last_model = config.LLM_MODEL
     url = config.LLM_API_URL.strip() if config.LLM_API_URL else ""
     if url:
         endpoint = httpx.URL(url)
@@ -55,7 +60,7 @@ async def _request(system: str, user: str) -> str:
                             {"role": "system", "content": system},
                             {"role": "user", "content": user}
                         ],
-                        "max_tokens": 4000
+                        "max_tokens": MAX_REPLY_TOKENS
                     }
                 )
                 r.raise_for_status()
@@ -70,7 +75,7 @@ async def _request(system: str, user: str) -> str:
             payload = {
                 "system_instruction": {"parts": [{"text": system}]},
                 "contents": [{"role": "user", "parts": [{"text": user}]}],
-                "generationConfig": {"maxOutputTokens": 4000}
+                "generationConfig": {"maxOutputTokens": MAX_REPLY_TOKENS}
             }
 
             for model_id in models_to_try:
@@ -86,6 +91,7 @@ async def _request(system: str, user: str) -> str:
                         candidates = data.get("candidates", [])
                         if not candidates or "content" not in candidates[0]:
                             raise RuntimeError("Gemini returned no candidates")
+                        last_model = model_id
                         return "".join(p.get("text", "") for p in candidates[0]["content"].get("parts", []))
                     except Exception as ex:
                         last_err = ex
@@ -98,7 +104,7 @@ async def _request(system: str, user: str) -> str:
             r = await c.post(
                 url or "https://api.anthropic.com/v1/messages",
                 headers={"x-api-key": config.LLM_API_KEY, "anthropic-version": "2023-06-01"},
-                json={"model": config.LLM_MODEL, "max_tokens": 4000, "system": system,
+                json={"model": config.LLM_MODEL, "max_tokens": MAX_REPLY_TOKENS, "system": system,
                       "messages": [{"role": "user", "content": user}]}
             )
             r.raise_for_status()
@@ -113,7 +119,7 @@ async def _request(system: str, user: str) -> str:
                         {"role": "system", "content": system},
                         {"role": "user", "content": user}
                     ],
-                    "max_tokens": 4000
+                    "max_tokens": MAX_REPLY_TOKENS
                 }
             )
             r.raise_for_status()

@@ -1,6 +1,6 @@
 """Fixture-driven CLI entry point for local contract checks (C1 and C2).
 
-Usage from soham/:
+Usage from orchestr/:
     .\\.venv\\Scripts\\python.exe -m inspection.demo --scenario C1
     .\\.venv\\Scripts\\python.exe -m inspection.demo --scenario C2
 

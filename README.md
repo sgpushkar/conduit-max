@@ -3,7 +3,7 @@
 
 See [team integration and test results](docs/security-hardening/INTEGRATION_STATUS.md) for the workspace install, API changes and remaining release gates.
 
-**V1 security hold.** Real GitHub repositories are on a security hold (`orchestr/app/config.py`, `REMOTE_RUNS_RELEASED = False`); only the bundled fixture runs. Remote execution, remote branch discovery and automated publication are paused. [Hardening status](docs/security-hardening/SECURITY_HARDENING_STATUS.md) · [Release checklist](docs/security-hardening/RELEASE_READINESS_CHECKLIST.md)
+**V1 security hold.** Real GitHub repositories are on a security hold by default: only the bundled fixture runs. Setting `CONDUIT_ALLOW_REMOTE_RUNS=1` in `orchestr/.env` lets signed-in GitHub users scan real repositories and open PRs after manual approval. Do this only for repositories you trust. Automated publication stays paused. [Hardening status](docs/security-hardening/SECURITY_HARDENING_STATUS.md) · [Release checklist](docs/security-hardening/RELEASE_READINESS_CHECKLIST.md)
 
 ## Using the security console
 
@@ -13,7 +13,7 @@ Start the API and Vite from the same checkout. Open the [local workspace](http:/
 - Select a run to see the seven-stage pipeline (`repo_analyzer`, `scanner`, `inspector`, `infra_analyzer`, `coder`, `reviewer`, `tester`) or the pipeline map. These views use run snapshots. The map uses Sukant's scene adapter with a reduced-motion fallback.
 - After a run finishes or reaches approval, open **Evidence**, **Inspection**, **Verification** or **View security reports**. Inspection displays recorded evidence summaries. Host proposals are manual only. The existing diff and test tabs remain below these controls.
 - The approval panel binds a decision to the current attempt, base commit and artifact. A rejected approval requires a fresh decision. The local and discard actions do not publish.
-- **Evaluation dashboard** shows sample labeled benchmark datasets from `sukant/fixtures/outcomes.json`. These scores do not measure your current repository.
+- **Evaluation dashboard** shows sample labeled benchmark datasets from `viewr/src/fixtures/outcomes.json`. These scores do not measure your current repository.
 
 ## Problem
 Scanners produce findings, not fixes, and AI-generated fixes are often accepted without anyone checking them. CONDUIT runs a vulnerable repository through a seven-stage pipeline (`repo_analyzer`, `scanner`, `inspector`, `infra_analyzer`, `coder`, `reviewer`, `tester`) and only marks a patch verified when an independent review and isolated tests both back it up.
@@ -84,12 +84,45 @@ Note: this uses Python equivalents (SQLAlchemy 2 + asyncpg + Alembic, arq) rathe
 GitHub App installation flow, automatic recovery of interrupted delivery, live target enrollment, database migrations `0002`/`0003` (proposals only), and full wiring of Yash's dependency/secret/config scanning and normalized rescan.
 
 ## Structure
-`viewr/` frontend and `orchestr/` backend share modules from `sukant/`, `pushkar/`, `yash/` and `soham/`. Keep these directories together.
+- `orchestr/`: FastAPI backend, agents, and the `coordination/`, `repository_analysis/` and `inspection/` packages. Tests and fixtures are under `orchestr/tests/` and `orchestr/fixtures/`.
+- `viewr/`: React frontend. The console components are in `viewr/src/console/`.
 
 ## Prerequisites
 Python 3.10+, Node 18+, git, Docker (for sandboxed tests and optional Postgres/Redis). Optional but needed for real runs: Semgrep, Docker, an LLM API key.
 
-## Setup
+## Demo sandbox (recommended)
+
+One container runs the whole backend. It serves one user, runs one scan at a time and one agent at a time, and needs no Postgres or Redis.
+
+```powershell
+docker compose -f docker-compose.sandbox.yml up --build -d
+```
+
+Then start the UI (`npm run dev` in `viewr/`). Stop any other backend on port 8000 first, or set `SANDBOX_PORT`.
+
+| Layer | What is in it | What it can reach |
+|---|---|---|
+| Agent (`/agent`) | API, agents, Semgrep, model key, GitHub token | The code layer, and HTTPS to GitHub, Semgrep and your model provider only |
+| Code (`/code`) | The scanned repository's code and tests | Its own files. No internet, no DNS, no API, nothing in the agent layer |
+
+- Limits: 2 CPUs and 3 GB of memory, no swap, 256 processes. Change them with `SANDBOX_CPUS` and `SANDBOX_MEMORY`. If tests use too much memory, they are killed before the agents.
+- Dependencies install from npm (`package-lock.json` required) or PyPI (`requirements.txt`, prebuilt packages only) for every npm project in the repository, with install scripts off. The one exception: `prebuild-install` packages may download their ready-made binary from GitHub releases. Only Node and Python tests run in this sandbox.
+- Both layers share one Linux kernel. This is strong separation for a demo, not a virtual machine. Scan repositories you trust.
+
+Check the walls and the test runner while it is up (the first line in Git Bash):
+
+```bash
+docker exec -i conduit-sandbox bash -s < orchestr/scripts/check_code_layer.sh
+```
+
+`orchestr/scripts/check_code_jobs.py` has its own command at the top of the file.
+
+### Infrastructure facts
+
+- Demo: tick "Also inspect the sample server" on the bundled fixture. Its data is made up and labelled so.
+- Your own server: run `python -m inspection.collect --help` there. It reads, changes nothing, and prints the file that `CONDUIT_TARGET_RECORDS` points to. In the sandbox, that file must also be mounted into the container.
+
+## Setup without the sandbox
 Note: Semgrep crashes when started from the Claude desktop app's own shell; run the API from a normal terminal.
 
 ### Sandbox image (required for test verification)
@@ -107,7 +140,6 @@ Linux / macOS:
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-pip install -e "..[integration]"
 cp .env.example .env   # fill in LLM_API_KEY and LLM_MODEL
 uvicorn app.main:app --reload --port 8000
 pytest
@@ -118,7 +150,6 @@ Windows (PowerShell):
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
-pip install -e "..[integration]"
 Copy-Item .env.example .env   # fill in LLM_API_KEY and LLM_MODEL
 uvicorn app.main:app --reload --port 8000
 pytest

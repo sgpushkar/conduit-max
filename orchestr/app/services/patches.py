@@ -11,6 +11,27 @@ from app.services.proc import _sync_run, run_cmd
 from app.services.sandbox import _regular_path
 
 
+NEW_TEST = re.compile(r"(?:test_[\w-]+|[\w-]+_test)\.py|[\w.-]+\.(?:test|spec)\.[cm]?[jt]sx?|[\w-]+_test\.go")
+SUPPRESSION = re.compile(r"(?i)nosem|nosec|noqa|nosonar|eslint-disable")
+
+
+def suppresses(diff):
+    """True if a patch hides findings from scanners instead of fixing them."""
+    return any(line.startswith("+") and (SUPPRESSION.search(line) or line.startswith("+++") and line.endswith("ignore"))
+               for line in diff.splitlines())
+
+
+def created(diff):
+    lines = diff.split("\n")
+    return [lines[i+1][6:].removesuffix("\t") for i, line in enumerate(lines[:-1])
+            if line == "--- /dev/null" and lines[i+1].startswith("+++ b/")]
+
+
+async def track_new(root, names):
+    """Record new files as intent-to-add, so git diff shows them and the index still matches HEAD."""
+    return not names or (await run_cmd(["git", "--literal-pathspecs", "add", "-N", "--", *names], cwd=root))[0] == 0
+
+
 @dataclass(frozen=True)
 class TrackedFiles:
     root: Path
@@ -44,6 +65,19 @@ class TrackedFiles:
         path, _ = _regular_path(self.root, name)
         return path
 
+    def new_test(self, name):
+        """A path where one new test file may be created. Existing files are never returned."""
+        base = name.rsplit("/", 1)[-1]
+        if (not NEW_TEST.fullmatch(base) or name in self.names or not name.isprintable() or len(name) > 200
+                or "\\" in name or ":" in name
+                or any(p.casefold().rstrip(" .") in {"", ".git"} or p.endswith((" ", ".")) for p in name.split("/"))):
+            raise ValueError("Not a new test file")
+        path = self.root / name
+        # resolve() equality refuses links and Windows short or differently cased names in the parents.
+        if os.path.lexists(path) or path.parent.resolve() != path.parent:
+            raise ValueError("Not a new test file")
+        return path
+
     def write(self, name, original, content):
         path = self.path(name)
         info = path.lstat()
@@ -63,21 +97,33 @@ class TrackedFiles:
         if lines[-1] == "":
             lines.pop()
         names = []
+        new = set()
         i = 0
         while i < len(lines):
-            git_header = None
+            git_header, created = None, False
             if lines[i].startswith("diff --git "):
                 git_header = lines[i]
                 i += 1
+                created = i < len(lines) and lines[i] == "new file mode 100644"
+                i += created
                 if i < len(lines) and re.fullmatch(r"index [0-9a-f]+\.\.[0-9a-f]+(?: 100(?:644|755))?", lines[i]):
                     i += 1
-            if i + 2 >= len(lines) or not lines[i].startswith("--- a/"):
+            if created and i + 2 < len(lines) and lines[i] == "--- /dev/null" and lines[i+1].startswith("+++ b/"):
+                name = lines[i+1][6:].removesuffix("\t")
+                new.add(name)
+            elif created or i + 2 >= len(lines) or not lines[i].startswith("--- a/"):
                 raise ValueError("Only existing text files may be edited")
-            name = lines[i][6:].removesuffix("\t")
+            else:
+                name = lines[i][6:].removesuffix("\t")
             if (name in names or lines[i+1].removesuffix("\t") != "+++ b/" + name
                     or (git_header and git_header != f"diff --git a/{name} b/{name}")):
                 raise ValueError("Inconsistent patch paths")
-            self.path(name, allowed)
+            if name in new and not NEW_TEST.fullmatch(name.rsplit("/", 1)[-1]):
+                raise ValueError("Only new test files may be created")
+            if name in new and name not in self.names:
+                self.new_test(name)
+            else:
+                self.path(name, None if name in new else allowed)
             names.append(name)
             i += 2
             if not lines[i].startswith("@@ "):
@@ -116,10 +162,11 @@ async def apply_checked(root, diff, *, allowed=None, reverse_check=False, comman
                 raise ValueError("Non-text edit")
             if [row.split("\t", 2)[2] for row in rows] != names:
                 raise ValueError("Git patch path mismatch")
-            for name in names:
-                files.path(name, allowed)
             flags = ["--reverse", "--check"] if reverse_check else []
-            return await command([*args, *flags, "--", str(patch)], cwd=root)
+            code, output = await command([*args, *flags, "--", str(patch)], cwd=root)
+            if code == 0 and not reverse_check and not await track_new(root, created(diff)):
+                raise ValueError("Cannot track new file")
+            return code, output
     except (ValueError, OSError):
         return 1, "Patch rejected by tracked-file policy"
 
@@ -137,9 +184,18 @@ async def restore(root, checkpoint):
             return True
         if current:
             names = files.targets(current)
-            code, _ = await run_cmd(["git", "--literal-pathspecs", "restore", "--worktree", "--", *names], cwd=root)
-            if code != 0:
-                return False
+            new = created(current)
+            if new:
+                paths = [files.path(name) for name in new]
+                if (await run_cmd(["git", "--literal-pathspecs", "rm", "--cached", "-q", "-f", "--", *new], cwd=root))[0] != 0:
+                    return False
+                for path in paths:
+                    path.unlink()
+            names = [name for name in names if name not in new]
+            if names:
+                code, _ = await run_cmd(["git", "--literal-pathspecs", "restore", "--worktree", "--", *names], cwd=root)
+                if code != 0:
+                    return False
         if checkpoint and (await apply_checked(root, checkpoint))[0] != 0:
             return False
         return (await run_cmd(["git", "diff", "--no-ext-diff"], cwd=root)) == (0, checkpoint)

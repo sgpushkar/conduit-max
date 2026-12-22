@@ -1,12 +1,12 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import ApprovalPanel from "./ApprovalPanel";
-import { CONTRACT_SCHEMA_VERSION, PipelineEvent } from "./contracts";
-import { ALL_AGENTS, applyPipelineEvent, createInitialStreamState } from "./events";
-import PipelineStatus from "./PipelineStatus";
-import TargetManagerModal from "./TargetManagerModal";
-import TargetSelector, { DeploymentTarget } from "./TargetSelector";
+import ApprovalPanel from "../../console/ApprovalPanel";
+import { CONTRACT_SCHEMA_VERSION, PipelineEvent } from "../../console/contracts";
+import { ALL_AGENTS, applyPipelineEvent, createInitialStreamState } from "../../console/events";
+import PipelineStatus from "../../console/PipelineStatus";
+import TargetManagerModal from "../../console/TargetManagerModal";
+import TargetSelector, { DeploymentTarget } from "../../console/TargetSelector";
 
 afterEach(() => {
   cleanup();
@@ -106,17 +106,19 @@ describe("Console cross-component accessibility", () => {
 
     const radios = screen.getAllByRole("radio");
     expect(radios.length).toBe(4);
-    expect(screen.getByRole("radio", { name: /Create Pull Request/i })).toBeChecked();
+    expect(screen.getByRole("radio", { name: /Create Pull Request/i })).not.toBeChecked();
     expect(screen.getByRole("radio", { name: /Push Branch Only/i })).not.toBeChecked();
-    expect(screen.getByRole("radio", { name: /Keep Local Patch/i })).not.toBeChecked();
+    expect(screen.getByRole("radio", { name: /Keep Local Patch/i })).toBeChecked();
     expect(screen.getByRole("radio", { name: /Discard Patch/i })).not.toBeChecked();
 
-    expect(screen.getByLabelText(/Target Branch Name/i)).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: /I manually confirm/i })).toBeInTheDocument();
     expect(screen.getByRole("alert")).toHaveTextContent(/Actions restricted:/i);
 
-    const submitBtn = screen.getByRole("button", { name: /Confirm Create Pull Request/i });
+    const submitBtn = screen.getByRole("button", { name: /Confirm Keep Local Patch/i });
     expect(submitBtn).toBeDisabled();
+
+    fireEvent.click(screen.getByRole("radio", { name: /Create Pull Request/i }));
+    expect(screen.getByLabelText(/Target Branch Name/i)).toBeInTheDocument();
   });
 
   it("renders readable text statuses, live regions, and wrapping layout in PipelineStatus", () => {

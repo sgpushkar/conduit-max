@@ -17,7 +17,7 @@ SCOPE = Scope(run_id="run-a", request_id="request-a", actor_id="actor-a",
               repo_id="repo-a", base_sha="fixture-a")
 REQUEST = Request(schema_version="1.0.0", scope=SCOPE, deadline_at=END,
                   cancellation_requested=False)
-CASES = json.loads((Path(__file__).parents[1] / "fixtures/context.json").read_text())
+CASES = json.loads((Path(__file__).parents[2] / "fixtures/repository_analysis/context.json").read_text())
 
 
 def build(root, name="python", *, allowed=True, limit=50):

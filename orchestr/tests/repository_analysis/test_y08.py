@@ -16,8 +16,8 @@ from repository_analysis import (
     snapshot,
 )
 
-YASH_ROOT = Path(__file__).resolve().parents[1]
-LABELS_DOC = json.loads((YASH_ROOT / "fixtures" / "labels.json").read_text(encoding="utf-8"))
+YASH_ROOT = Path(__file__).resolve().parents[2]
+LABELS_DOC = json.loads((YASH_ROOT / "fixtures" / "repository_analysis" / "labels.json").read_text(encoding="utf-8"))
 SCENARIOS = LABELS_DOC["scenarios"]
 CANARY = "SYNTHETIC_CANARY_TOKEN_DO_NOT_EXPOSE"
 NOW = datetime(2026, 12, 22, 0, 0, 0, tzinfo=timezone.utc)
@@ -266,7 +266,7 @@ def test_labels_schema_unique_ids_and_valid_fixture_refs() -> None:
     assert {s["category"] for s in SCENARIOS} == {"benign", "positive", "unsupported"}
     for s in SCENARIOS:
         rel = s["fixture_ref"].split("#")[0]
-        assert (YASH_ROOT / rel).is_file(), f"Missing fixture {rel}"
+        assert (YASH_ROOT / rel.replace("fixtures/", "fixtures/repository_analysis/")).is_file(), f"Missing fixture {rel}"
         assert s["contract_version"] == "1.0.0"
 
 

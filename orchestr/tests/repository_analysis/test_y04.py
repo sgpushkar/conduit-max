@@ -13,7 +13,7 @@ from repository_analysis.dependencies import Policy, evaluate
 from repository_analysis.inventory import summarize
 from repository_analysis.snapshot import Budget, Request, Scope, Snapshot, inventory
 
-DATA = json.loads((Path(__file__).parents[1] / "fixtures/advisories.json").read_text())
+DATA = json.loads((Path(__file__).parents[2] / "fixtures/repository_analysis/advisories.json").read_text())
 NOW = datetime(2026, 12, 22, tzinfo=timezone.utc)
 POLICY = Policy(at=NOW, max_age=timedelta(days=1))
 REQUEST = Request(schema_version="1.0.0", cancellation_requested=False,

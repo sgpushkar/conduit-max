@@ -284,7 +284,7 @@ async def test_proposal_cannot_enter_operation_registry_or_dispatch_through_brok
     assert prop.id not in OPERATION_REGISTRY
 
     # AST check: proposals.py must not import execution or network modules.
-    proposals_path = Path(__file__).resolve().parent.parent / "inspection" / "proposals.py"
+    proposals_path = Path(__file__).resolve().parents[2] / "inspection" / "proposals.py"
     tree = ast.parse(proposals_path.read_text(encoding="utf-8"))
     imported: set[str] = set()
     for node in ast.walk(tree):

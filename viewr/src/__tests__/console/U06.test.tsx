@@ -2,8 +2,8 @@ import "@testing-library/jest-dom/vitest";
 import React from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import reportFixture from "../fixtures/report.json";
-import { ReportBundle } from "../console/contracts";
+import reportFixture from "../../fixtures/report.json";
+import { ReportBundle } from "../../console/contracts";
 import {
   buildExecutionHistoryAppendix,
   buildExecutiveSummaryReport,
@@ -15,8 +15,8 @@ import {
   ReportAuthContext,
   serializeReportJson,
   serializeReportMarkdown,
-} from "../console/reports";
-import ReportsDrawer from "../console/ReportsDrawer";
+} from "../../console/reports";
+import ReportsDrawer from "../../console/ReportsDrawer";
 
 const bundle = reportFixture as unknown as ReportBundle;
 

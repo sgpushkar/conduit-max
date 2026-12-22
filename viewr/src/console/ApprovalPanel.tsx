@@ -48,7 +48,9 @@ export default function ApprovalPanel({
   onRefresh,
   disabled = false,
 }: ApprovalPanelProps) {
-  const [selectedAction, setSelectedAction] = useState<DeliveryAction>("pr");
+  // Never preselect an action that cannot run: its controls are folded away.
+  const [selectedAction, setSelectedAction] = useState<DeliveryAction>(() =>
+    checkCandidateEligibility(candidate).canPublishRemote ? "pr" : "local");
   const [branchName, setBranchName] = useState<string>(candidate.defaultBranch ?? `conduit/${candidate.runId}`);
   const [confirmed, setConfirmed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -77,6 +79,8 @@ export default function ApprovalPanel({
   const actionAllowed = isRemotePublish
     ? eligibility.canPublishRemote
     : eligibility.canChooseLocalOrDiscard;
+
+  const foldRemote = !eligibility.canPublishRemote && eligibility.canChooseLocalOrDiscard && !isRemotePublish;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -142,9 +146,6 @@ export default function ApprovalPanel({
       <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
         <div>
           <h3 style={{ margin: 0, fontSize: 16 }}>Bound Delivery Approval</h3>
-          <p style={{ margin: "4px 0 0", fontSize: 12, color: "var(--fg-muted, #bfa3a1)" }}>
-            Run <code>{candidate.runId}</code> · Attempt #{candidate.attempt} of #{candidate.currentAttempt}
-          </p>
         </div>
         <span
           style={{
@@ -160,32 +161,38 @@ export default function ApprovalPanel({
         </span>
       </header>
 
-      <dl
-        style={{
-          display: "grid",
-          gridTemplateColumns: "auto 1fr",
-          gap: "4px 12px",
-          margin: 0,
-          fontSize: 13,
-          background: "var(--bg-input, #0f0708)",
-          border: "1px solid var(--border-subtle, #341416)",
-          padding: 10,
-          borderRadius: 12,
-        }}
-      >
-        <dt style={{ color: "var(--fg-muted, #bfa3a1)" }}>Reviewed Base SHA</dt>
-        <dd style={{ margin: 0 }}>
-          <code data-testid="approval-base-sha">{candidate.baseSha || "missing"}</code>
-        </dd>
-        <dt style={{ color: "var(--fg-muted, #bfa3a1)" }}>Artifact Digest</dt>
-        <dd style={{ margin: 0 }}>
-          <code data-testid="approval-digest">{candidate.artifactDigest || "missing"}</code>
-        </dd>
-        <dt style={{ color: "var(--fg-muted, #bfa3a1)" }}>Schema Version</dt>
-        <dd style={{ margin: 0 }}>
-          <code>{candidate.isLegacy ? "legacy" : candidate.schemaVersion ?? "missing"}</code>
-        </dd>
-      </dl>
+      <details style={{ fontSize: 12 }}>
+        <summary style={{ cursor: "pointer", color: "var(--fg-muted, #bfa3a1)" }}>Candidate details</summary>
+          <p style={{ margin: "8px 0", fontSize: 12, color: "var(--fg-muted, #bfa3a1)" }}>
+            Run <code>{candidate.runId}</code> · Attempt #{candidate.attempt} of #{candidate.currentAttempt}
+          </p>
+        <dl
+          style={{
+            display: "grid",
+            gridTemplateColumns: "auto 1fr",
+            gap: "4px 12px",
+            margin: 0,
+            fontSize: 13,
+            background: "var(--bg-input, #0f0708)",
+            border: "1px solid var(--border-subtle, #341416)",
+            padding: 10,
+            borderRadius: 12,
+          }}
+        >
+          <dt style={{ color: "var(--fg-muted, #bfa3a1)" }}>Reviewed Base SHA</dt>
+          <dd style={{ margin: 0 }}>
+            <code data-testid="approval-base-sha">{candidate.baseSha || "missing"}</code>
+          </dd>
+          <dt style={{ color: "var(--fg-muted, #bfa3a1)" }}>Artifact Digest</dt>
+          <dd style={{ margin: 0 }}>
+            <code data-testid="approval-digest">{candidate.artifactDigest || "missing"}</code>
+          </dd>
+          <dt style={{ color: "var(--fg-muted, #bfa3a1)" }}>Schema Version</dt>
+          <dd style={{ margin: 0 }}>
+            <code>{candidate.isLegacy ? "legacy" : candidate.schemaVersion ?? "missing"}</code>
+          </dd>
+        </dl>
+      </details>
 
       {!eligibility.isCurrentAttempt ? (
         <div role="status" style={{ padding: 10, borderRadius: 12, background: "var(--bg-card-hover, #1e0c0d)", border: "1px solid var(--border-subtle, #341416)", fontSize: 13 }}>
@@ -194,73 +201,149 @@ export default function ApprovalPanel({
         </div>
       ) : (
         <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          <fieldset style={{ border: "1px solid var(--border-subtle, #341416)", borderRadius: 12, padding: 10 }}>
-            <legend style={{ fontSize: 12, color: "var(--accent, #e8b4a0)", padding: "0 4px" }}>
-              Remote Delivery (Requires Full Verification &amp; Review)
-            </legend>
-            {(["pr", "branch"] as DeliveryAction[]).map((action) => (
-              <label key={action} style={{ display: "flex", gap: 8, marginBottom: 6, fontSize: 13 }}>
-                <input
-                  type="radio"
-                  name="delivery-action"
-                  value={action}
-                  checked={selectedAction === action}
-                  onChange={() => setSelectedAction(action)}
-                />
-                <span>
-                  <strong>{ACTION_LABELS[action].title}</strong> — {ACTION_LABELS[action].hint}
-                </span>
-              </label>
-            ))}
-            {isRemotePublish && (
-              <label htmlFor={`approval-branch-${candidate.runId}`} style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 8, fontSize: 12 }}>
-                Target Branch Name
-                <input
-                  id={`approval-branch-${candidate.runId}`}
-                  name="target-branch"
-                  type="text"
-                  value={branchName}
-                  onChange={(e) => setBranchName(e.target.value)}
-                  style={{
-                    padding: "6px 10px",
-                    borderRadius: 12,
-                    border: "1px solid var(--border-subtle, #341416)",
-                    background: "var(--bg-input, #0f0708)",
-                    color: "var(--fg-main, #f5e9e6)",
-                  }}
-                />
-              </label>
-            )}
-          </fieldset>
-
-          <fieldset style={{ border: "1px solid var(--border-subtle, #341416)", borderRadius: 12, padding: 10 }}>
-            <legend style={{ fontSize: 12, color: "var(--fg-muted, #bfa3a1)", padding: "0 4px" }}>
-              Local / No Remote Push (Distinct From Delivery)
-            </legend>
-            {(["local", "discard"] as DeliveryAction[]).map((action) => (
-              <label key={action} style={{ display: "flex", gap: 8, marginBottom: 6, fontSize: 13 }}>
-                <input
-                  type="radio"
-                  name="delivery-action"
-                  value={action}
-                  checked={selectedAction === action}
-                  onChange={() => setSelectedAction(action)}
-                />
-                <span>
-                  <strong>{ACTION_LABELS[action].title}</strong> — {ACTION_LABELS[action].hint}
-                </span>
-              </label>
-            ))}
-          </fieldset>
-
-          {eligibility.reasons.length > 0 && (
-            <div
-              role="alert"
-              data-testid="approval-block-reasons"
-              style={{ padding: 10, borderRadius: 12, background: "var(--amber-soft, rgba(245, 192, 74, 0.10))", border: "1px solid var(--amber-border, rgba(245, 192, 74, 0.30))", color: "var(--amber, #f5c04a)", fontSize: 12 }}
-            >
-              <strong>Actions restricted:</strong> {eligibility.reasons.join(", ")}
-            </div>
+          {foldRemote ? (
+            <>
+              <fieldset style={{ border: "1px solid var(--border-subtle, #341416)", borderRadius: 12, padding: 10 }}>
+                <legend style={{ fontSize: 12, color: "var(--fg-muted, #bfa3a1)", padding: "0 4px" }}>
+                  Local / No Remote Push (Distinct From Delivery)
+                </legend>
+                {(["local", "discard"] as DeliveryAction[]).map((action) => (
+                  <label key={action} style={{ display: "flex", gap: 8, marginBottom: 6, fontSize: 13 }}>
+                    <input
+                      type="radio"
+                      name="delivery-action"
+                      value={action}
+                      checked={selectedAction === action}
+                      onChange={() => setSelectedAction(action)}
+                    />
+                    <span>
+                      <strong>{ACTION_LABELS[action].title}</strong> — {ACTION_LABELS[action].hint}
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+              <details>
+                <summary style={{ cursor: "pointer", fontSize: 13, color: "var(--fg-muted, #bfa3a1)" }}>Remote delivery unavailable</summary>
+                <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 8 }}>
+                  <fieldset style={{ border: "1px solid var(--border-subtle, #341416)", borderRadius: 12, padding: 10 }}>
+                    <legend style={{ fontSize: 12, color: "var(--accent, #e8b4a0)", padding: "0 4px" }}>
+                      Remote Delivery (Requires Full Verification &amp; Review)
+                    </legend>
+                    {(["pr", "branch"] as DeliveryAction[]).map((action) => (
+                      <label key={action} style={{ display: "flex", gap: 8, marginBottom: 6, fontSize: 13 }}>
+                        <input
+                          type="radio"
+                          name="delivery-action"
+                          value={action}
+                          checked={selectedAction === action}
+                          onChange={() => setSelectedAction(action)}
+                        />
+                        <span>
+                          <strong>{ACTION_LABELS[action].title}</strong> — {ACTION_LABELS[action].hint}
+                        </span>
+                      </label>
+                    ))}
+                    {isRemotePublish && (
+                      <label htmlFor={`approval-branch-${candidate.runId}`} style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 8, fontSize: 12 }}>
+                        Target Branch Name
+                        <input
+                          id={`approval-branch-${candidate.runId}`}
+                          name="target-branch"
+                          type="text"
+                          value={branchName}
+                          onChange={(e) => setBranchName(e.target.value)}
+                          style={{
+                            padding: "6px 10px",
+                            borderRadius: 12,
+                            border: "1px solid var(--border-subtle, #341416)",
+                            background: "var(--bg-input, #0f0708)",
+                            color: "var(--fg-main, #f5e9e6)",
+                          }}
+                        />
+                      </label>
+                    )}
+                  </fieldset>
+                  {eligibility.reasons.length > 0 && (
+                    <div
+                      role="alert"
+                      data-testid="approval-block-reasons"
+                      style={{ padding: 10, borderRadius: 12, background: "var(--amber-soft, rgba(245, 192, 74, 0.10))", border: "1px solid var(--amber-border, rgba(245, 192, 74, 0.30))", color: "var(--amber, #f5c04a)", fontSize: 12 }}
+                    >
+                      <strong>Actions restricted:</strong> {eligibility.reasons.join(", ")}
+                    </div>
+                  )}
+                </div>
+              </details>
+            </>
+          ) : (
+            <>
+              <fieldset style={{ border: "1px solid var(--border-subtle, #341416)", borderRadius: 12, padding: 10 }}>
+                <legend style={{ fontSize: 12, color: "var(--accent, #e8b4a0)", padding: "0 4px" }}>
+                  Remote Delivery (Requires Full Verification &amp; Review)
+                </legend>
+                {(["pr", "branch"] as DeliveryAction[]).map((action) => (
+                  <label key={action} style={{ display: "flex", gap: 8, marginBottom: 6, fontSize: 13 }}>
+                    <input
+                      type="radio"
+                      name="delivery-action"
+                      value={action}
+                      checked={selectedAction === action}
+                      onChange={() => setSelectedAction(action)}
+                    />
+                    <span>
+                      <strong>{ACTION_LABELS[action].title}</strong> — {ACTION_LABELS[action].hint}
+                    </span>
+                  </label>
+                ))}
+                {isRemotePublish && (
+                  <label htmlFor={`approval-branch-${candidate.runId}`} style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 8, fontSize: 12 }}>
+                    Target Branch Name
+                    <input
+                      id={`approval-branch-${candidate.runId}`}
+                      name="target-branch"
+                      type="text"
+                      value={branchName}
+                      onChange={(e) => setBranchName(e.target.value)}
+                      style={{
+                        padding: "6px 10px",
+                        borderRadius: 12,
+                        border: "1px solid var(--border-subtle, #341416)",
+                        background: "var(--bg-input, #0f0708)",
+                        color: "var(--fg-main, #f5e9e6)",
+                      }}
+                    />
+                  </label>
+                )}
+              </fieldset>
+              <fieldset style={{ border: "1px solid var(--border-subtle, #341416)", borderRadius: 12, padding: 10 }}>
+                <legend style={{ fontSize: 12, color: "var(--fg-muted, #bfa3a1)", padding: "0 4px" }}>
+                  Local / No Remote Push (Distinct From Delivery)
+                </legend>
+                {(["local", "discard"] as DeliveryAction[]).map((action) => (
+                  <label key={action} style={{ display: "flex", gap: 8, marginBottom: 6, fontSize: 13 }}>
+                    <input
+                      type="radio"
+                      name="delivery-action"
+                      value={action}
+                      checked={selectedAction === action}
+                      onChange={() => setSelectedAction(action)}
+                    />
+                    <span>
+                      <strong>{ACTION_LABELS[action].title}</strong> — {ACTION_LABELS[action].hint}
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+              {eligibility.reasons.length > 0 && (
+                <div
+                  role="alert"
+                  data-testid="approval-block-reasons"
+                  style={{ padding: 10, borderRadius: 12, background: "var(--amber-soft, rgba(245, 192, 74, 0.10))", border: "1px solid var(--amber-border, rgba(245, 192, 74, 0.30))", color: "var(--amber, #f5c04a)", fontSize: 12 }}
+                >
+                  <strong>Actions restricted:</strong> {eligibility.reasons.join(", ")}
+                </div>
+              )}
+            </>
           )}
 
           <label htmlFor={`approval-confirm-${candidate.runId}`} style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13 }}>
@@ -273,8 +356,8 @@ export default function ApprovalPanel({
               disabled={disabled || submitting || !actionAllowed}
               style={{ accentColor: "var(--accent, #e8b4a0)" }}
             />
-            I manually confirm <strong>{ACTION_LABELS[selectedAction].title}</strong> for base{" "}
-            <code>{candidate.baseSha}</code> and digest <code>{candidate.artifactDigest}</code>.
+            <span style={{ minWidth: 0, overflowWrap: "anywhere" }}>I manually confirm <strong>{ACTION_LABELS[selectedAction].title}</strong> for base{" "}
+            <code>{candidate.baseSha}</code> and digest <code>{candidate.artifactDigest}</code>.</span>
           </label>
 
           <div style={{ display: "flex", gap: 8 }}>

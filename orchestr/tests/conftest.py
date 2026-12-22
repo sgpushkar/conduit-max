@@ -15,3 +15,4 @@ if "app.config" not in sys.modules:
         "TOKEN_ENCRYPTION_KEY",
     ):
         os.environ[_key] = ""
+    os.environ["CONDUIT_ALLOW_REMOTE_RUNS"] = "0"  # a developer's .env must not lift the hold in tests

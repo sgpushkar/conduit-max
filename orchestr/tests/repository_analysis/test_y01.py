@@ -43,7 +43,7 @@ def test_empty(root):
 
 
 def test_mixed_tree(root, monkeypatch):
-    tree = json.loads((Path(__file__).parents[1] / "fixtures/tree.json").read_text())
+    tree = json.loads((Path(__file__).parents[2] / "fixtures/repository_analysis/tree.json").read_text())
     approved = []
     for name, value in tree.items():
         path = root / name

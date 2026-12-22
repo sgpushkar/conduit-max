@@ -417,7 +417,7 @@ def test_container_inventory_requires_provider_drops_secrets_and_has_no_daemon_c
     assert "capabilities" not in res_ok.to_contract_dict()
 
     # Static AST audit: containers.py must not import direct daemon/network/subprocess clients.
-    containers_path = Path(__file__).resolve().parent.parent / "inspection" / "containers.py"
+    containers_path = Path(__file__).resolve().parents[2] / "inspection" / "containers.py"
     tree = ast.parse(containers_path.read_text(encoding="utf-8"))
     imported: set[str] = set()
     for node in ast.walk(tree):

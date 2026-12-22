@@ -1,9 +1,9 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { CONTRACT_SCHEMA_VERSION, PipelineEvent } from "../console/contracts";
-import { ALL_AGENTS, applyPipelineEvent, createInitialStreamState } from "../console/events";
-import SceneAdapter, { mapStreamToSceneNodes, SCENE_DEFERRAL_RECORD } from "../console/SceneAdapter";
+import { CONTRACT_SCHEMA_VERSION, PipelineEvent } from "../../console/contracts";
+import { ALL_AGENTS, applyPipelineEvent, createInitialStreamState } from "../../console/events";
+import SceneAdapter, { mapStreamToSceneNodes, SCENE_DEFERRAL_RECORD } from "../../console/SceneAdapter";
 
 afterEach(() => {
   cleanup();

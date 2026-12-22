@@ -1,17 +1,17 @@
 import { describe, expect, it } from "vitest";
-import legacyFixture from "../fixtures/legacy.json";
+import legacyFixture from "../../fixtures/legacy.json";
 import {
   checkSchemaCompatibility,
   evaluateActionGate,
   LegacyRun,
   mapLegacyRun,
   redactSensitiveText,
-} from "../console/contracts";
+} from "../../console/contracts";
 import {
   evaluateCsrfRecovery,
   resolveAutoPrSetting,
   SessionStateManager,
-} from "../console/session";
+} from "../../console/session";
 
 describe("U01 contract and identity adapters", () => {
   it("maps legacy snapshots safely and blocks historical delivery approval", () => {

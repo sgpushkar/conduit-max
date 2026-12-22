@@ -13,6 +13,7 @@ from coordination.delivery import ProposalContent, bundle_digest
 from coordination.builder import compile_steps
 from coordination.evidence import Scope
 from inspection.analyzer import analyze_infrastructure
+from inspection.collect import SampleRunner, collect
 from inspection.host import Observation
 from inspection.policy import Coverage, EvidenceRef, InspectionDomain, RepoContext
 from inspection.proposals import build_proposal_from_finding
@@ -22,6 +23,7 @@ from repository_analysis import snapshot
 
 from app import config
 from app.models.schemas import Run
+from app.services.events import event_bus
 from app.services.proc import run_cmd
 
 
@@ -68,7 +70,22 @@ def records(owner: str):
         raise PermissionError("target records unavailable") from None
 
 
+SAMPLE = "sample-server"  # made-up facts for the bundled fixture, so every agent can be shown
+
+
+def is_sample(run: Run) -> bool:
+    return run.demo and run.target_id == SAMPLE
+
+
+def sample(run: Run) -> Recording:
+    return Recording.model_validate_json(json.dumps(collect(
+        owner=run.user_id, target_id=SAMPLE, repo_url=run.repo_url, base_sha=run.base_sha,
+        ports=(22, 80, 443, 8000), declared_ports=(8000,), units=("app.service",), runner=SampleRunner())))
+
+
 def selected(run: Run) -> Recording:
+    if is_sample(run):
+        return sample(run)
     row = records(run.user_id).get(run.target_id)
     if (not row or row.pin() != run.target_pin or row.repo_url != run.repo_url
             or row.base_sha != run.base_sha or run.demo):
@@ -143,7 +160,9 @@ def correlate(run, row, context):
                 coverage=[dict(domain=c.domain, tool="recorded", status=c.status,
                                reason="Recorded coverage gap" if c.status != "completed" else None)
                           for c in result.coverage],
-                limitations=["Recorded observations only"] +
+                limitations=(["Sample server: made-up data, not a real machine"] if is_sample(run) else []) +
+                            ["Recorded observations only"] +
+                            [f"Not recorded: {r.operation.id}. {clean(r.reason)}" for r in result.inspection_requests] +
                             (["Additional evidence required"] if result.needs_more_evidence or result.gaps else []))
 
 
@@ -231,7 +250,7 @@ async def execute(run: Run, work, pipeline, store, *, clone, patch, review, test
     async def guard():
         if await store.is_cancelled(run.id):
             raise RunCancelled()
-        if run.target_id:
+        if run.target_id and not is_sample(run):
             selected(run)
 
     async def analyze():
@@ -247,6 +266,11 @@ async def execute(run: Run, work, pipeline, store, *, clone, patch, review, test
                     run.inventory = {"status": env.status}
         except (OSError, ValueError):
             context = None
+        if run.inventory.get("status") == "pending":
+            run.inventory = {"status": "unavailable"}
+        # Publish now: the scan is slow and the board would otherwise finish both agents at once.
+        await store.save(run)
+        event_bus.publish(run)
         return "scan"
 
     async def scan():

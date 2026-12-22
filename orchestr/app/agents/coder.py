@@ -64,8 +64,13 @@ SYS = (
     "@@ ... @@\n"
     "-<removed line>\n"
     "+<added line>\n\n"
+    "Existing test files are read-only. Never add comments that silence a scanner (nosemgrep, noqa, nosec, eslint-disable). "
+    "Tokens such as __CONDUIT_SECRET_<number>__ stand for hidden values: copy them exactly and never invent one. "
     "After all file modifications, write a line '---EXPLANATION---' followed by a concise explanation of the security remediation."
 )
+
+
+NEW_FILE = re.compile(r"NEW FILE:[ \t]*([^\r\n]+)\r?\n<<<<<<< CONTENT\r?\n([\s\S]*?)\r?\n>>>>>>> END")
 
 
 def _safe_target_path(workdir: Path, file_rel: str) -> Path | None:
@@ -95,7 +100,7 @@ def extract_windowed_context(content: str, findings: list[Finding], radius: int 
 
     chunks = []
     for start, end in ranges:
-        snippet = "\n".join(f"{i}: {lines[i - 1]}" for i in range(start, end + 1))
+        snippet = "\n".join(lines[start - 1:end])  # no line numbers: the model copies this text exactly
         chunks.append(f"--- Lines {start}-{end} of {total} ---\n{snippet}")
     joined = "\n\n".join(chunks)
     return joined[:max_chars]
@@ -181,8 +186,6 @@ async def _patch_batch(
         allowed = set(files_to_findings)
         for name in allowed:
             files.path(name)
-        if generate_regression_test:
-            allowed.update(name for name in files.names if _is_test(name))
     except (ValueError, OSError):
         return False, "", "Unapproved finding path"
     ctx = []
@@ -207,13 +210,18 @@ async def _patch_batch(
         + "\n\nCRITICAL: Provide clear, working remediations for all target files with actionable vulnerabilities. Do NOT add uninstalled packages."
     )
     if generate_regression_test:
-        user_prompt += "\nAdditionally, include a targeted unit/regression test verifying the security fix if tests exist in the repository."
+        user_prompt += (
+            "\nAdditionally, add ONE new regression test file for the fix, with a new name such as "
+            "tests/test_fix_x.py or tests/fix_x.test.js, in exactly this format:\n"
+            "NEW FILE: <relative_path>\n<<<<<<< CONTENT\n<whole file>\n>>>>>>> END\n")
     if feedback:
         user_prompt += f"\n\nPREVIOUS ATTEMPT REVIEWER FEEDBACK (you MUST fix these specific issues):\n{feedback}"
 
     raw = await llm.complete(SYS, user_prompt)
     diff_part, _, why = raw.partition("---EXPLANATION---")
     why = why.strip()
+    new_test = NEW_FILE.search(diff_part) if generate_regression_test else None
+    diff_part = NEW_FILE.sub("", diff_part)
 
     # Strategy 1: SEARCH/REPLACE blocks applied directly inside workdir
     if "<<<<<<< SEARCH" in diff_part:
@@ -221,17 +229,37 @@ async def _patch_batch(
         if modified:
             c, git_diff = await run_cmd(["git", "diff"], cwd=workdir)
             if c == 0 and git_diff.strip():
-                return True, why, ""
+                return True, why + await _add_test(workdir, new_test), ""
 
         return False, "", "Invalid or out-of-scope edit"
 
     # Strategy 2: Git text edits within this batch.
-    diff, extracted_why = extract_diff(raw)
+    diff, extracted_why = extract_diff(NEW_FILE.sub("", raw))
     why = why or extracted_why
     code, out = await patches.apply_checked(workdir, diff, allowed=allowed)
     if code == 0:
-        return True, why, ""
+        return True, why + await _add_test(workdir, new_test), ""
     return False, diff, out
+
+
+async def _add_test(workdir, match) -> str:
+    """Create the proposed regression test. A bad proposal is dropped; the fix still stands."""
+    if not match:
+        return ""
+    name, content = match[1].strip(), match[2] + "\n"
+    try:
+        path = (await patches.manifest(workdir)).new_test(name)
+        if len(content) > 20000:
+            raise ValueError("Test too large")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("xb") as stream:
+            stream.write(content.encode())
+        if not await patches.track_new(workdir, [name]):
+            path.unlink()
+            raise ValueError("Cannot track test")
+        return f"\n\nAdded regression test {name}."
+    except (ValueError, OSError):
+        return "\n\nThe proposed regression test was not a valid new test file and was left out."
 
 
 async def _collect_file_changes(workdir: Path, rel_files: list[str]) -> list[FileChange]:
@@ -253,6 +281,9 @@ def _is_test(name: str) -> bool:
     return any(marker in path for marker in ("/test/", "/tests/", ".test.", ".spec.", "/test_", "_test."))
 
 
+NOTHING_TO_PATCH = "No actionable target findings to patch"
+
+
 async def patch(
     workdir: Path,
     scan: ScanResult,
@@ -262,43 +293,46 @@ async def patch(
     # Prioritize application source code files over test harness files
     SEV = {"critical": 4, "high": 3, "medium": 2, "low": 1, "info": 0}
     src_findings = [f for f in scan.findings if not _is_test(f.file)]
-    test_findings = [f for f in scan.findings if _is_test(f.file)]
     src_findings.sort(key=lambda f: SEV.get(f.severity.lower(), 1), reverse=True)
-    test_findings.sort(key=lambda f: SEV.get(f.severity.lower(), 1), reverse=True)
-    targets = (src_findings + test_findings)[:config.MAX_FINDINGS_PER_RUN]
+    targets = src_findings[:config.MAX_FINDINGS_PER_RUN]
     if not targets:
-        return Patch(status="failed", note="No actionable target findings to patch")
+        return Patch(status="failed", note=NOTHING_TO_PATCH)
+    by_file: dict[str, list[Finding]] = {}
+    for f in targets:
+        by_file.setdefault(f.file, []).append(f)
+    skipped = [f"{name} (existing tests are read-only)" for name in
+               dict.fromkeys(f.file for f in scan.findings if _is_test(f.file))]
 
     explanations: list[str] = []
     last_diff = ""
     last_err = ""
-    batch_size = 5
     code, initial_diff = await run_cmd(["git", "diff", "--no-ext-diff"], cwd=workdir)
     if code != 0:
         return Patch(status="failed", note="Cannot establish initial candidate")
     try:
-        for i in range(0, len(targets), batch_size):
-            batch = targets[i:i + batch_size]
+        need_test = generate_regression_test
+        batches = [(name, rows[i:i + 5]) for name, rows in by_file.items() for i in range(0, len(rows), 5)]
+        for name, batch in batches:
             code, pre_batch_diff = await run_cmd(["git", "diff", "--no-ext-diff"], cwd=workdir)
             if code != 0:
                 return Patch(status="failed", note="Cannot establish batch checkpoint")
             ok, payload, err = await _patch_batch(
                 workdir,
                 batch,
-                feedback=feedback if i == 0 else None,
-                generate_regression_test=generate_regression_test and i == 0,
+                feedback=feedback,
+                generate_regression_test=need_test,
             )
             if ok:
+                need_test = False
                 if payload:
                     explanations.append(payload)
             else:
                 last_diff = payload
                 last_err = err
-                # Roll back only the failed batch while keeping prior valid edits
+                skipped.append(f"{name} ({err.strip()[-120:] or 'no usable edit'})")
+                # Roll back only this file while keeping prior valid edits
                 if not await patches.restore(workdir, pre_batch_diff):
                     return Patch(status="failed", note="Batch recovery rejected")
-                if i == 0 and not pre_batch_diff.strip():
-                    return Patch(status="failed", diff=last_diff, note=f"Generated diff does not apply: {last_err[-300:]}")
     except llm.LLMUnavailable:
         if not await patches.restore(workdir, initial_diff):
             return Patch(status="failed", note="Recovery rejected")
@@ -311,6 +345,10 @@ async def patch(
     if c_diff != 0 or not combined_diff.strip():
         await patches.restore(workdir, initial_diff)
         return Patch(status="failed", diff=last_diff, note=f"Generated diff does not apply: {last_err[-300:]}")
+
+    if patches.suppresses(combined_diff):
+        await patches.restore(workdir, initial_diff)
+        return Patch(status="failed", note="Do NOT silence the scanner with comments or ignore files. Fix the code.")
 
     # Reject edits that introduce uninstalled npm packages
     try:
@@ -332,7 +370,10 @@ async def patch(
     if code == 0:
         rel_files = (await patches.manifest(workdir)).targets(combined_diff)
         changes = await _collect_file_changes(workdir, rel_files)
-        return Patch(status="ok", diff=combined_diff, explanation="\n\n".join(explanations), changes=changes)
+        if skipped:
+            explanations.append("Not fixed: " + "; ".join(skipped))
+        return Patch(status="ok", diff=combined_diff, explanation="\n\n".join(explanations), changes=changes,
+                     model=llm.last_model)
 
     await patches.restore(workdir, initial_diff)
     return Patch(status="failed", diff=combined_diff, note=f"Generated diff does not apply: {out[-300:]}")
