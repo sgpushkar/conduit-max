@@ -60,7 +60,14 @@ def test_child_credentials_are_scoped(monkeypatch, tmp_path):
                 "GIT_ASKPASS", "NODE_OPTIONS", "AWS_SECRET_ACCESS_KEY", "UNEXPECTED_SECRET"):
         monkeypatch.setenv(key, "synthetic-secret")
     seen = []
+    monkeypatch.setattr(proc, "public_address", lambda _: "93.184.216.34")
     def capture(args, **kw):
+        if "help" in args:
+            assert "GIT_CONFIG_VALUE_0" not in kw["env"]
+            return proc.subprocess.CompletedProcess(args, 0, b"http.curloptResolve\n")
+        if "clone" in args:
+            assert "http.curloptResolve=github.com:443:93.184.216.34" in args
+            assert "http.followRedirects=false" in args
         seen.append(kw["env"])
         return proc.subprocess.CompletedProcess(args, 0, b"")
     monkeypatch.setattr(proc.subprocess, "run", capture)

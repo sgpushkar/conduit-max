@@ -22,3 +22,7 @@ Existing operator-provided recordings bind the owner, target, repository, base c
 ## Incident and rollback
 
 On unexpected execution, disable admission, stop queue consumers and preserve restricted logs. Reconcile pending GitHub state before considering a retry. Revoke potentially exposed credentials through the provider. Roll back only in an isolated environment with external admission and publication disabled. A rollback must not restore the old host fallback on an exposed worker.
+
+## Outbound network policy
+
+Keep repository workers isolated by default. Before enabling remote access, enforce an operator-managed outbound allowlist for GitHub HTTPS and the designated resolver. Deny internal and metadata networks, record denied connections and verify the policy from the deployed worker. Restrict model traffic separately. Application checks in `security/egress.py` and `services/proc.py` do not configure the host firewall. Validate certificate names and address pinning with the actual Git and TLS builds before enabling remote runs.

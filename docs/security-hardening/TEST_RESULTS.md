@@ -31,3 +31,7 @@ The earlier 926 count predates 12 Y10 cases and one viewr approval regression. T
 ## Solo plan — baseline and A8
 
 At `43a8e8c` all six suites passed **959** cases. On the implementation branch, five initial path-policy tests reproduced defects before the fix. Git fixture creation intermittently returned a Windows permission error on the D drive. With the same Python environment and Windows local application temp storage, all eight targeted cases passed. The final round passed **967** cases (84 orchestr, 350 pushkar, 392 yash, 79 soham, 54 sukant, 8 viewr). Both TypeScript checks, four parity traces and A16 shutdown passed. T/test_patch_paths.py used temporary Git repositories, hard links and an actual Windows junction. No remote publication was attempted. The A8 changes do not establish resistance to a hostile process modifying a checkout during verification.
+
+## A7 destination checks
+
+Eleven synthetic cases failed before the transport change. All 31 destination and isolation tests then passed, including a fail-closed Git capability check. All six suites passed **979** cases (96 orchestr, 350 pushkar, 392 yash, 79 soham, 54 sukant, 8 viewr). Both TypeScript checks, four parity traces and the A16 lifecycle passed. DNS answers, HTTP requests and Git transports were mocked for destination tests. No live GitHub, firewall or staging result is implied.

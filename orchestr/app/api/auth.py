@@ -1,6 +1,7 @@
 import base64, hashlib, secrets
 from urllib.parse import urlencode
 import httpx
+from app.security.egress import provider_request
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from app import config
@@ -47,11 +48,13 @@ async def callback(request: Request, code: str = "", state: str = "", error: str
     if not s or not s.oauth_state or not secrets.compare_digest(state, s.oauth_state):
         raise HTTPException(400, "Invalid OAuth state")
     s.oauth_state = ""  # single use
-    async with httpx.AsyncClient(timeout=20) as c:
-        r = await c.post("https://github.com/login/oauth/access_token", headers={"Accept": "application/json"},
+    try:
+        r = await provider_request("github.com", "POST", "/login/oauth/access_token", headers={"Accept": "application/json"},
                          data={"client_id": config.GITHUB_CLIENT_ID, "client_secret": config.GITHUB_CLIENT_SECRET, "code": code,
                                "redirect_uri": config.OAUTH_REDIRECT_URI, "code_verifier": s.verifier})
-    tok = r.json().get("access_token")
+        tok = r.json().get("access_token") if r.status_code == 200 else None
+    except (ValueError, TimeoutError, httpx.HTTPError):
+        raise HTTPException(502, "GitHub sign-in unavailable") from None
     if not tok:
         raise HTTPException(400, "GitHub sign-in failed")
     me = await GitHub(tok).me()

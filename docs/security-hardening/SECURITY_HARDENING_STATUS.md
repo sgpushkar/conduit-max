@@ -15,9 +15,11 @@ The implementation branch `feat/conduit-v1-solo-hardening` starts at `43a8e8c`, 
 
 **A8** — `orchestr/app/services/patches.py` checks the clean index, exact paths, file type and links. Coder context and generation are limited to the batch's tracked findings plus existing test files when explicitly requested. Text diffs require matching old and new names and agreement with Git. Scratch files live outside the checkout. Checkpoint restoration and both candidate commit paths use literal, validated path lists. Unknown formats, renames, modes, creation, deletion, binary patches and untracked regression files fail closed. Preserve private worker-owned checkout directories. Concurrent filesystem substitution by another host principal is outside the fixture evidence.
 
+**A7** — GitHub REST, OAuth exchange, clone and push check resolved addresses and disable redirects and inherited proxies. Git requires IPv4 and a build advertising `http.curloptResolve`. The remote hold stays active until operator egress controls and staging are independently tested.
+
 ## Next milestones in dependency order
 
-1. Complete A7 destination enforcement before enabling any remote source. Keep A4/A5 under review on every supported runner.
+1. Validate A7 on the deployed network before enabling any remote source. Keep A4/A5 under review on every supported runner.
 2. Add A11 outbound minimization, secret filtering, retention and error controls. Complete A6/A13 once owner and guest scopes can be reserved atomically across API instances.
 3. Close A12 and A9/A14 with atomic OAuth consumption, authenticated staging and provider reconciliation. Preserve manual consent and never replay ambiguous effects.
 4. Extend the shared graph, worker, stores and events for A10/A14/A15. Test separate processes, crash windows, recovery, cancellation and authorization loss.

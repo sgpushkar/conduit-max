@@ -1,6 +1,6 @@
 import httpx
 
-API = "https://api.github.com"
+from app.security.egress import provider_request
 
 
 class GitHubError(Exception):
@@ -15,8 +15,10 @@ class GitHub:
             self.h["Authorization"] = f"Bearer {token}"
 
     async def _req(self, method: str, path: str, **kw):
-        async with httpx.AsyncClient(timeout=30, follow_redirects=False, trust_env=False) as c:
-            r = await c.request(method, API + path, headers=self.h, **kw)
+        try:
+            r = await provider_request("api.github.com", method, path, headers=self.h, **kw)
+        except (ValueError, TimeoutError, httpx.HTTPError):
+            raise GitHubError(502, "GitHub connection unavailable") from None
         if r.status_code >= 300:
             raise GitHubError(r.status_code, "GitHub request failed")  # never echo upstream bodies
         return r.json()
