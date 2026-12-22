@@ -281,6 +281,34 @@ export default function EvaluationDashboard({
             displayValue={formatRatioPercent(metrics.verificationShare)}
             formula="Verified fixes / flagged findings"
           />
+            <MetricCard
+              testId="eval-acceptance"
+              label="Remediation Acceptance"
+              metric={metrics.remediationAcceptance}
+              displayValue={formatRatioPercent(metrics.remediationAcceptance)}
+              formula="Accepted / recorded decisions"
+            />
+            <MetricCard
+              testId="eval-verification-success"
+              label="Verification Success"
+              metric={metrics.verificationSuccess}
+              displayValue={formatRatioPercent(metrics.verificationSuccess)}
+              formula="Successful checks / recorded verification attempts"
+            />
+            <MetricCard
+              testId="eval-completion"
+              label="Workflow Completion"
+              metric={metrics.workflowCompletion}
+              displayValue={formatRatioPercent(metrics.workflowCompletion)}
+              formula="Completed / recorded workflows"
+            />
+            <MetricCard
+              testId="eval-recovery"
+              label="Recovery Success"
+              metric={metrics.recoverySuccess}
+              displayValue={formatRatioPercent(metrics.recoverySuccess)}
+              formula="Recovered / recorded recovery attempts"
+            />
           <MetricCard
             testId="eval-false-verifications"
             label="False Verifications"

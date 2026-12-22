@@ -66,3 +66,8 @@ Eight focused cases passed including the saver-enabled resume path and changed w
 ## Agent preview
 
 The isolated outbound HTTPS client used an ASGI test transport. Three channel cases passed within 137 backend tests and the 79 inspection tests passed. No live agent installation, network inspection, Docker socket access or host remediation occurred.
+
+
+## Evaluation dashboard and fixture replay
+
+The six suite counts now total 1,021 (137 orchestr, 350 pushkar, 392 yash, 79 soham, 55 sukant, 8 viewr). Both TypeScript checks and the Chrome exercise passed. Run python -B orchestr/scripts/evaluate_fixtures.py from the project root in the development environment. The Y08 replay read 23 synthetic scenarios. All 23 matched expected status and finding counts. Twelve had binary labels with precision 7/7, recall 7/7 and false-positive rate 0/5. Eleven unsupported cases were excluded from those ratios. These inputs are recorded adapter examples. No live scanner accuracy, real user acceptance or production recovery percentage can be inferred.

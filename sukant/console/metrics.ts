@@ -20,6 +20,10 @@ export interface EvaluationCase {
   unsupported_coverage: boolean;
   attempts: number | null;
   duration_ms: number | null;
+  remediation_accepted?: boolean | null;
+  workflow_completed?: boolean | null;
+  recovery_succeeded?: boolean | null;
+  verification_succeeded?: boolean | null;
   notes: string;
 }
 
@@ -54,6 +58,10 @@ export interface EvaluationMetrics {
   regressions: RatioMetric;
   unsupportedCoverage: RatioMetric;
   falseVerifications: RatioMetric;
+  remediationAcceptance: RatioMetric;
+  workflowCompletion: RatioMetric;
+  recoverySuccess: RatioMetric;
+  verificationSuccess: RatioMetric;
   avgAttemptsPerFinding: RatioMetric;
   avgDurationMsPerFinding: RatioMetric;
   gateStatus: EvaluationGateStatus;
@@ -80,6 +88,11 @@ function makeRatio(numerator: number, denominator: number, emptyReason: string):
 
 export function calculateEvaluationMetrics(dataset: EvaluationDataset): EvaluationMetrics {
   const cases = dataset.cases;
+  function observed(field: "remediation_accepted" | "workflow_completed" |
+                           "recovery_succeeded" | "verification_succeeded", reason: string) {
+    const measured = cases.filter(c => typeof c[field] === "boolean");
+    return makeRatio(measured.filter(c => c[field] === true).length, measured.length, reason);
+  }
   let tp = 0;
   let fp = 0;
   let tn = 0;
@@ -202,6 +215,10 @@ export function calculateEvaluationMetrics(dataset: EvaluationDataset): Evaluati
     regressions,
     unsupportedCoverage,
     falseVerifications,
+    remediationAcceptance: observed("remediation_accepted", "No recorded remediation decisions"),
+    workflowCompletion: observed("workflow_completed", "No recorded workflow outcomes"),
+    recoverySuccess: observed("recovery_succeeded", "No recorded recovery attempts"),
+    verificationSuccess: observed("verification_succeeded", "No recorded verification attempts"),
     avgAttemptsPerFinding,
     avgDurationMsPerFinding,
     gateStatus,

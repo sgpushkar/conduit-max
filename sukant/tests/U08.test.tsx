@@ -14,6 +14,21 @@ const falselyVerifiedDataset = outcomesFixture.datasets.falsely_verified as Eval
 const emptyDataset = outcomesFixture.datasets.empty as EvaluationDataset;
 
 describe("U08 evaluation dashboard and metrics", () => {
+  it("separates unmeasured operations from failed attempts", () => {
+    const baseline = calculateEvaluationMetrics(mixedDataset);
+    expect(baseline.recoverySuccess.status).toBe("unavailable");
+    const measured = calculateEvaluationMetrics({...mixedDataset, cases: [
+      {...mixedDataset.cases[0], workflow_completed: true, recovery_succeeded: true,
+        remediation_accepted: false, verification_succeeded: true},
+      {...mixedDataset.cases[1], workflow_completed: false, recovery_succeeded: false,
+        remediation_accepted: null, verification_succeeded: false},
+      mixedDataset.cases[2],
+    ]});
+    expect(measured.workflowCompletion).toMatchObject({numerator: 1, denominator: 2});
+    expect(measured.recoverySuccess).toMatchObject({numerator: 1, denominator: 2});
+    expect(measured.verificationSuccess).toMatchObject({numerator: 1, denominator: 2});
+    expect(measured.remediationAcceptance).toMatchObject({numerator: 0, denominator: 1});
+  });
   it("computes exact hand-calculated metrics for the mixed fixture", () => {
     const m = calculateEvaluationMetrics(mixedDataset);
 

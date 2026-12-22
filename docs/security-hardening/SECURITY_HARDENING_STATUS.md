@@ -44,3 +44,8 @@ No step above authorizes production rollout, host modification or a live provide
 
 
 The application graph now accepts the existing LangGraph PostgreSQL saver with synchronous durability. Production workers require explicit checkpoint configuration. An interrupted fixture with a validated, persisted scan can continue from the scan boundary. Inconsistent graph and run state stops recovery. Recovery of arbitrary intermediate stages, provider operations and deployed TLS verification remains outstanding.
+
+
+## Agent and evaluation follow-up
+
+A disabled-by-default local agent channel reuses the existing owner registry and outbound client. It has no host execution or inspection dispatch. See the deployment model for restrictions. The evaluation dashboard now measures remediation decisions, verification attempts, workflow completion and recovery only from explicit boolean observations. Null and missing observations remain unavailable. Existing dashboard datasets are synthetic. The separate adapter replay uses pre-existing Y08 labels.
