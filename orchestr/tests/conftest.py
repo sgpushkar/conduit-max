@@ -13,6 +13,7 @@ if "app.config" not in sys.modules:
         "DATABASE_URL",
         "REDIS_URL",
         "TOKEN_ENCRYPTION_KEY",
+        "CONDUIT_OWNER_ID",
     ):
         os.environ[_key] = ""
     os.environ["CONDUIT_ALLOW_REMOTE_RUNS"] = "0"  # a developer's .env must not lift the hold in tests

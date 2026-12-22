@@ -69,6 +69,32 @@ def _extract_provider_json(text: str) -> Optional[dict[str, Any]]:
     return parsed if isinstance(parsed, dict) else None
 
 
+def nginx_forwards(text: str) -> list[dict[str, str]]:
+    """Where each route goes, as ``{"route", "to": "host:port"}``. Expects one statement per line."""
+    stack: list[str] = []
+    upstreams: dict[str, list[str]] = {}
+    passes: list[tuple[str, str, str]] = []
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+        if line.endswith("{"):
+            stack.append(line[:-1].strip())
+        elif line == "}":
+            if stack:
+                stack.pop()
+        elif stack and stack[-1].startswith("upstream ") and (m := re.match(r"server ([^\s;]+)", line)):
+            upstreams.setdefault(stack[-1].split()[1], []).append(m[1])
+        elif m := re.match(r"proxy_pass (https?)://([^/\s;]+)", line):
+            route = next((block.split()[-1] for block in reversed(stack) if block.startswith("location ")), "/")
+            passes.append((route, m[1], m[2]))
+    found = []
+    for route, scheme, host in passes:
+        for to in upstreams.get(host, [host]):
+            if not re.search(r":\d+$", to):
+                to += ":443" if scheme == "https" else ":80"
+            found.append({"route": route, "to": to})
+    return found[:_MAX_ROUTES]
+
+
 def _parse_nginx_proxy_text(text: str) -> dict[str, Any]:
     """Extract allowlisted high-level fields from redacted Nginx-style config text."""
     routes: list[str] = []
@@ -107,6 +133,7 @@ def _parse_nginx_proxy_text(text: str) -> dict[str, Any]:
         "routes": routes,
         "tls_protocols": tls_protocols,
         "forwarded_headers": forwarded_headers,
+        "forwards": nginx_forwards(text),
         # Text excerpts cannot prove include directives were expanded.
         "includes_complete": False if has_include else None,
     }

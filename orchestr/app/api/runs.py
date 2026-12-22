@@ -31,7 +31,7 @@ def _records(s):
     if s.demo or not s.token:
         return {}
     try:
-        return team.records(s.user_id)
+        return team.servers(s.user_id)
     except PermissionError:
         raise HTTPException(503, "Target records unavailable") from None
 
@@ -42,16 +42,24 @@ async def targets(s: Session = Depends(current)):
                   mode="read_only", status="active", policy_revision=1,
                   allowed_domains=["os_services", "network_ports"], allowed_ports=[], allowed_config_paths=[],
                   last_heartbeat_at=None, token_generation=0)
-    return [sample] + [dict(target_id=r.target_id, label=r.target_id, repo_url=r.repo_url,
+    checks = {} if s.demo or not s.token else team.server_checks(s.user_id)
+    rows = _records(s)
+    listed = [dict(sample, target_id=name, repo_url=None,
+                   **(dict(label=name, last_heartbeat_at=check.check.taken_at, gaps=check.check.gaps,
+                           allowed_domains=sample["allowed_domains"] + ["reverse_proxy"] * bool(check.check.proxies))
+                      if isinstance(check, team.ServerCheck) else dict(label=f"{name}: {check}", status="offline")))
+              for name, check in checks.items() if not isinstance(rows.get(name), team.Recording)]
+    return [sample] + listed + [dict(target_id=r.target_id, label=r.target_id, repo_url=r.repo_url,
                  mode=r.mode, status="active", policy_revision=r.revision,
                  allowed_domains=r.domains, allowed_ports=[], allowed_config_paths=[],
-                 last_heartbeat_at=None, token_generation=0) for r in _records(s).values()]
+                 last_heartbeat_at=None, token_generation=0)
+                for r in rows.values() if isinstance(r, team.Recording)]
 
 
 def _check_target(run, s):
     if run.target_id and not team.is_sample(run):
         row = _records(s).get(run.target_id)
-        if not row or row.pin() != run.target_pin or row.repo_url != run.repo_url:
+        if not row or row.pin() != run.target_pin or row.repo_url not in (None, run.repo_url):
             raise HTTPException(403, "Target access expired or revoked")
 
 
@@ -82,7 +90,7 @@ async def create_run(req: RunCreate, s: Session = Depends(csrf)):
     use_sample = req.target_id == team.SAMPLE and req.repo_url == DEMO_URL
     if req.target_id and not use_sample:
         record = _records(s).get(req.target_id)
-        if not record or record.repo_url != req.repo_url or req.auto_pr:
+        if not record or record.repo_url not in (None, req.repo_url) or req.auto_pr:
             raise HTTPException(403, "Read-only target requires explicit permission and manual delivery")
     fixture = s.demo or req.repo_url == DEMO_URL
     if guest and not fixture:

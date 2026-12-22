@@ -13,6 +13,7 @@ export interface DeploymentTarget {
   last_heartbeat_at: string | null;
   policy_revision: number;
   token_generation: number;
+  gaps?: string[];
 }
 
 export interface RunLaunchPayload {
@@ -209,6 +210,19 @@ export default function TargetSelector({
             </option>
           ))}
         </select>
+        {selectedTarget?.last_heartbeat_at && (
+          <p style={{ margin: 0, fontSize: 12, color: "var(--fg-muted, #bfa3a1)" }}>
+            Checked {new Date(selectedTarget.last_heartbeat_at).toLocaleString()}. Usable for 24 hours.
+            {selectedTarget.gaps?.length
+              ? ` Not available: ${selectedTarget.gaps.join(", ")}. Running the check with sudo usually fixes this.`
+              : " Every check worked."}
+          </p>
+        )}
+        {!blockedUser && targets.filter((t) => t.status === "offline").map((t) => (
+          <p key={t.target_id} role="status" style={{ margin: 0, fontSize: 12, color: "var(--amber, #f5c04a)" }}>
+            {t.label}
+          </p>
+        ))}
       </div>
 
       <div style={{ fontSize: 12, background: "var(--bg-input, #0f0708)", padding: 10, borderRadius: 12, border: "1px solid var(--border-subtle, #341416)" }}>

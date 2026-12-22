@@ -98,7 +98,7 @@ One container runs the whole backend. It serves one user, runs one scan at a tim
 docker compose -f docker-compose.sandbox.yml up --build -d
 ```
 
-Then start the UI (`npm run dev` in `viewr/`). Stop any other backend on port 8000 first, or set `SANDBOX_PORT`.
+Then open http://localhost:8000: the container serves the UI too. Stop any other backend on port 8000 first, or set `SANDBOX_PORT`. For UI development, `npm run dev` in `viewr/` still works.
 
 | Layer | What is in it | What it can reach |
 |---|---|---|
@@ -120,7 +120,22 @@ docker exec -i conduit-sandbox bash -s < orchestr/scripts/check_code_layer.sh
 ### Infrastructure facts
 
 - Demo: tick "Also inspect the sample server" on the bundled fixture. Its data is made up and labelled so.
-- Your own server: run `python -m inspection.collect --help` there. It reads, changes nothing, and prints the file that `CONDUIT_TARGET_RECORDS` points to. In the sandbox, that file must also be mounted into the container.
+- Your own server: copy `orchestr/inspection/server_check.sh` there and run `sudo bash server_check.sh --expected-port 8000 nginx.service > my-server.txt`. It needs no Python, only reads, and reports every open port, the firewall and the web proxy. Name each port you meant to open with `--expected-port`; 80 and 443 are never flagged. Without `sudo`, firewall rules, port owners and the proxy configuration are usually unavailable.
+- Put that file in `server-checks/`, set `CONDUIT_OWNER_ID` in `orchestr/.env` to your numeric GitHub user id, and choose the server under "Deployment targets". It works for any of your repositories for 24 hours. Replacing or deleting the file also hides the runs that used it, so give a new check a new name to keep them.
+- `python -m inspection.collect --help` is the older way: it writes a file for one exact commit, which `CONDUIT_TARGET_RECORDS` points to.
+
+### The `conduit` command (not published yet)
+
+`cli/` is an npm package that installs all this with `conduit init` and runs the check with `conduit check-server`. To try it before it is published:
+
+```powershell
+docker compose -f docker-compose.sandbox.yml build
+cd cli; npm pack
+npm install -g ./conduit-local-0.1.0.tgz
+conduit init
+```
+
+It uses the same container name as the sandbox above, so stop that one first. Settings go to `~/.conduit`.
 
 ## Setup without the sandbox
 Note: Semgrep crashes when started from the Claude desktop app's own shell; run the API from a normal terminal.

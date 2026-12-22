@@ -277,9 +277,7 @@ def collect_listening_ports(
 
     assert target is not None
     allowed_fields = _effective_fields("listening_ports", target)
-    allowed_ports = frozenset(agent_input.policy.scope.allowed_ports) & frozenset(
-        target.scope.allowed_ports
-    )
+    scopes = (agent_input.policy.scope, target.scope)
     requested_port = agent_input.operation.args.get("port")
     raw_text = exec_result.output_redacted or ""
 
@@ -308,7 +306,7 @@ def collect_listening_ports(
         if port is None:
             continue
 
-        if port not in allowed_ports:
+        if not all(scope.permits_port(port) for scope in scopes):
             filtered_out_of_scope += 1
             continue
         if requested_port is not None and port != requested_port:
@@ -363,7 +361,7 @@ def collect_listening_ports(
         obs_idx += 1
 
     cov_reason: Optional[str] = None
-    if not allowed_ports:
+    if any(not scope.all_ports and not scope.allowed_ports for scope in scopes):
         cov_status: Literal["completed", "incomplete"] = "incomplete"
         cov_reason = "No ports allowed in policy scope; listener visibility withheld."
     elif filtered_out_of_scope > 0:

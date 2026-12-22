@@ -135,7 +135,7 @@ export default function App() {
         await refreshHistory();
       } catch (err) {
         setUser(null);
-        setGlobalError(`Unable to reach CONDUIT backend at ${API}. Ensure orchestr server is running.`);
+        setGlobalError(`Unable to reach CONDUIT backend at ${API || window.location.origin}. Ensure orchestr server is running.`);
       }
     } finally {
       initializing.current = false;

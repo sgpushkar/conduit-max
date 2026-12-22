@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from app import config
 from app.api import agent, auth, repos, runs
 from app.services import coderun
@@ -76,3 +77,7 @@ async def ready():
     except Exception:
         raise HTTPException(503, "Database or Redis unavailable")
     return {"status": "ok", "mode": "postgres+redis"}
+
+
+if config.UI_DIR.is_dir():  # last, so every API route wins
+    app.mount("/", StaticFiles(directory=config.UI_DIR, html=True))

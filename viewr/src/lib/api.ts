@@ -200,7 +200,7 @@ export const createRun = async (
   return post<Run>("/api/runs", { repo_url, ref, auto_pr, generate_regression_test, target_id });
 };
 
-export const listTargets = () => f<(DeploymentTarget & { repo_url: string })[]>("/api/runs/targets");
+export const listTargets = () => f<(DeploymentTarget & { repo_url: string | null })[]>("/api/runs/targets");
 export const reportBundle = (id: string) =>
   f<ReportBundle>(`/api/runs/${encodeURIComponent(id)}/report?version=1.0.0`);
 

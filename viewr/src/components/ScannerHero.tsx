@@ -58,7 +58,7 @@ export default function ScannerHero({ user, onLaunch, busy, onOpenAuth, serverTo
   const [targetId, selectTarget] = useState<string | null>(null);
   const [sampleServer, setSampleServer] = useState(false);
   const isFixture = repoUrl.trim() === FIXTURE_URL;
-  const available = targets.filter(t => t.repo_url === repoUrl.trim());
+  const available = targets.filter(t => t.repo_url === null || t.repo_url === repoUrl.trim());
   const [generateRegressionTest, setGenerateRegressionTest] = useState(false);
 
   useEffect(() => {

@@ -2,6 +2,7 @@
 import asyncio
 import hashlib
 import json
+import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Literal, TypedDict
@@ -13,9 +14,9 @@ from coordination.delivery import ProposalContent, bundle_digest
 from coordination.builder import compile_steps
 from coordination.evidence import Scope
 from inspection.analyzer import analyze_infrastructure
-from inspection.collect import SampleRunner, collect
+from inspection.collect import FixedClock, ReplayRunner, SampleRunner, collect
 from inspection.host import Observation
-from inspection.policy import Coverage, EvidenceRef, InspectionDomain, RepoContext
+from inspection.policy import Coverage, EvidenceRef, InspectionDomain, PortInt, RepoContext
 from inspection.proposals import build_proposal_from_finding
 from inspection.redactor import redact_text
 from repository_analysis.adapter import run_inventory
@@ -44,6 +45,7 @@ class Recording(BaseModel):
     domains: tuple[InspectionDomain, ...] = Field(min_length=1, max_length=6)
     observations: tuple[Observation, ...] = Field(max_length=64)
     coverage: tuple[Coverage, ...] = Field(max_length=32)
+    expected_ports: tuple[PortInt, ...] = ()
 
     def pin(self):
         return hashlib.sha256(self.model_dump_json().encode()).hexdigest()
@@ -73,6 +75,46 @@ def records(owner: str):
 SAMPLE = "sample-server"  # made-up facts for the bundled fixture, so every agent can be shown
 
 
+class ServerCheck:
+    """One server_check.sh file. It fits any repository; a run ties it to its own repository and commit."""
+    repo_url = None
+
+    def __init__(self, target_id: str, check: ReplayRunner):
+        self.target_id, self.check = target_id, check
+
+    def pin(self):
+        return self.check.digest
+
+    def bind(self, run: Run) -> Recording:
+        return Recording.model_validate_json(json.dumps(collect(
+            owner=run.user_id, target_id=self.target_id, repo_url=run.repo_url, base_sha=run.base_sha,
+            expected_ports=self.check.expected_ports, units=self.check.units, runner=self.check,
+            config_path=self.check.config_path,
+            clock=FixedClock(self.check.taken_at))))
+
+
+def server_checks(owner: str) -> dict[str, ServerCheck | str]:
+    """Server name to its check, or to the reason it cannot be used."""
+    if not owner or owner != config.OWNER_ID:
+        return {}
+    found, now = {}, datetime.now(timezone.utc)
+    for path in sorted(config.SERVER_CHECKS.glob("*.txt"))[:50]:
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", path.stem) or path.stem == SAMPLE:
+            continue
+        try:
+            found[path.stem] = ServerCheck(path.stem, ReplayRunner.load(path, now=now))
+        except OSError:
+            found[path.stem] = "the file cannot be read"
+        except ValueError as error:
+            found[path.stem] = str(error)
+    return found
+
+
+def servers(owner: str) -> dict[str, Recording | ServerCheck]:
+    checks = {name: check for name, check in server_checks(owner).items() if isinstance(check, ServerCheck)}
+    return {**checks, **records(owner)}
+
+
 def is_sample(run: Run) -> bool:
     return run.demo and run.target_id == SAMPLE
 
@@ -80,15 +122,15 @@ def is_sample(run: Run) -> bool:
 def sample(run: Run) -> Recording:
     return Recording.model_validate_json(json.dumps(collect(
         owner=run.user_id, target_id=SAMPLE, repo_url=run.repo_url, base_sha=run.base_sha,
-        ports=(22, 80, 443, 8000), declared_ports=(8000,), units=("app.service",), runner=SampleRunner())))
+        expected_ports=(8000,), units=("app.service",), runner=SampleRunner())))
 
 
-def selected(run: Run) -> Recording:
+def selected(run: Run) -> Recording | ServerCheck:
     if is_sample(run):
         return sample(run)
-    row = records(run.user_id).get(run.target_id)
-    if (not row or row.pin() != run.target_pin or row.repo_url != run.repo_url
-            or row.base_sha != run.base_sha or run.demo):
+    row = servers(run.user_id).get(run.target_id)
+    if (not row or row.pin() != run.target_pin or row.repo_url not in (None, run.repo_url)
+            or (isinstance(row, Recording) and row.base_sha != run.base_sha) or run.demo):
         raise PermissionError("target permission changed")
     return row
 
@@ -129,12 +171,13 @@ def correlate(run, row, context):
             ids.add(ref.id)
     if any(c.domain not in row.domains for c in row.coverage):
         raise PermissionError("foreign coverage")
+    context = context.model_copy(update={"declared_ports": tuple({*context.declared_ports, *row.expected_ports})})
     result = analyze_infrastructure(target_id=row.target_id, repo_context=context,
                                     observations=row.observations, coverage=row.coverage,
                                     allowed_domains=row.domains)
     # Store only minimal result fields. Never persist raw facts or follow-up arguments.
     owner = Scope(owner_id=run.user_id, run_id=run.id)
-    findings = [dict(id=owner.opaque_id("infra", item.id), rule=clean(item.rule),
+    findings = [dict(id=owner.opaque_id("infra", item.id), rule=clean(item.rule), title=clean(item.title),
                                severity=item.severity, confidence=item.confidence, status=item.status,
                                evidence_refs=[dict(id=owner.opaque_id("evidence", r.id),
                                    source_agent="inspector", source_type="recorded",
@@ -287,7 +330,8 @@ async def execute(run: Run, work, pipeline, store, *, clone, patch, review, test
     async def inspect():
         if context is None:
             raise ValueError("repository context unavailable")
-        result = correlate(run, selected(run), context)
+        row = selected(run)
+        result = correlate(run, row.bind(run) if isinstance(row, ServerCheck) else row, context)
         await guard()
         run.infrastructure = result
         return "patch" if run.scan.findings else END

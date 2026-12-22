@@ -12,6 +12,10 @@ conduit-*/
 .conduit.patch
 coverage/
 workspaces/
+cli/files/
+*.tgz
+server-checks/*
+!server-checks/.gitkeep
 .vitest-cache/
 .vite-preview-cache/
 *.egg-info/

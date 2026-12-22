@@ -1,0 +1,15 @@
+{
+  "name": "conduit-local",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Install and run CONDUIT: find the flaw, prove the fix.",
+  "type": "module",
+  "bin": { "conduit": "index.js" },
+  "files": ["index.js", "files"],
+  "engines": { "node": ">=18" },
+  "conduitImage": "conduit-sandbox",
+  "scripts": {
+    "prepack": "node -e \"const f=require('fs');f.mkdirSync('files',{recursive:true});f.copyFileSync('../docker-compose.sandbox.yml','files/compose.yml');f.copyFileSync('../orchestr/inspection/server_check.sh','files/server_check.sh')\"",
+    "test": "npm run prepack --silent && node --test"
+  }
+}

@@ -1,0 +1,14 @@
+# Only what the sandbox image needs. Everything else, including .env and .git, stays out.
+*
+!orchestr/requirements.txt
+!orchestr/app
+!orchestr/coordination
+!orchestr/inspection
+!orchestr/repository_analysis
+!orchestr/fixtures
+!orchestr/sandbox
+!viewr
+viewr/node_modules
+viewr/dist
+**/__pycache__
+**/.env*

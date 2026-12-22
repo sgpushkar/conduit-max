@@ -31,11 +31,12 @@ def bundle(run: Run):
                          status="incomplete" if run.scan and run.scan.status == "ok" else "unavailable",
                          reason="Per-file coverage is unavailable"))
     infra = run.infrastructure or {}
-    host = [dict(**item, layer="infrastructure", category="infrastructure", title=item["rule"],
+    host = [dict(**item, layer="infrastructure", category="infrastructure", title=title,
                  source_agent="infra_analyzer", description="Recorded observation",
                  affected_resource=dict(kind="target", locator=run.target_id),
                  impact="See evidence", remediation_direction="Manual review only")
-            for item in infra.get("findings", [])]
+            for item, title in (({k: v for k, v in f.items() if k != "title"}, f.get("title", f["rule"]))
+                                for f in infra.get("findings", []))]
     host_refs = {r["id"]: r for finding in host for r in finding["evidence_refs"]}
     ids = [f["id"] for f in findings]
     artifact = digest(run)

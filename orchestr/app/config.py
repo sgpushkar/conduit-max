@@ -40,6 +40,10 @@ FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:5173")
 PRODUCTION = os.getenv("ENV", "dev") == "production"
 ALLOW_HOST_TESTS = False
 TARGET_RECORDS = os.getenv("CONDUIT_TARGET_RECORDS", "")  # written by inspection/collect.py
+# <server name>.txt files printed by inspection/server_check.sh. Only this GitHub user id can see them.
+SERVER_CHECKS = Path(__file__).resolve().parents[2] / "server-checks"
+UI_DIR = Path(__file__).resolve().parents[2] / "ui"  # built UI, present only in the sandbox image
+OWNER_ID = os.getenv("CONDUIT_OWNER_ID", "").strip()
 SESSION_TTL = int(os.getenv("SESSION_TTL_SECONDS", "28800"))
 MAX_ATTEMPTS = int(os.getenv("MAX_ATTEMPTS", "6"))
 GITHUB_CONFIGURED = bool(GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET)

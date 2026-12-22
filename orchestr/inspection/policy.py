@@ -279,7 +279,10 @@ OPERATION_REGISTRY: Mapping[str, OperationSpec] = MappingProxyType(
             required_capability="proxy_config_read",
             args_model=ConfigPathArgs,
             allowed_fields=frozenset(
-                {"software", "config_path", "routes", "tls_protocols", "forwarded_headers", "includes_complete"}
+                {
+                    "software", "config_path", "routes", "tls_protocols", "forwarded_headers", "includes_complete",
+                    "forwards",
+                }
             ),
         ),
         "rate_limit_policy": OperationSpec(
@@ -345,8 +348,12 @@ class PolicyScope(_StrictFrozenModel):
     domains: tuple[InspectionDomain, ...] = ()
     allowed_domains: tuple[HostnameStr, ...] = ()
     allowed_ports: tuple[PortInt, ...] = ()
+    all_ports: StrictBool = False  # explicit: an empty allowed_ports still means "none"
     allowed_config_paths: tuple[SafeAbsPathStr, ...] = ()
     mode: Optional[PermissionMode] = None
+
+    def permits_port(self, port: int) -> bool:
+        return self.all_ports or port in self.allowed_ports
 
 
 class Policy(_StrictFrozenModel):
@@ -759,7 +766,8 @@ def authorize_target_request(
     if (
         not set(req_scope.domains).issubset(tgt_scope.domains)
         or not set(req_scope.allowed_domains).issubset(tgt_scope.allowed_domains)
-        or not set(req_scope.allowed_ports).issubset(tgt_scope.allowed_ports)
+        or (req_scope.all_ports and not tgt_scope.all_ports)
+        or not all(tgt_scope.permits_port(port) for port in req_scope.allowed_ports)
         or not _scope_paths_subset(req_scope.allowed_config_paths, tgt_scope.allowed_config_paths)
     ):
         return _deny("scope_expansion_denied", "Requested policy scope exceeds registered target scope.")
@@ -795,7 +803,7 @@ def authorize_target_request(
 
     if "port" in validated_args and validated_args["port"] is not None:
         port = validated_args["port"]
-        if port not in req_scope.allowed_ports or port not in tgt_scope.allowed_ports:
+        if not req_scope.permits_port(port) or not tgt_scope.permits_port(port):
             return _deny("port_denied", "Requested port is outside allowed_ports.")
 
     effective_fields = tuple(sorted(spec.allowed_fields & target.allowed_fields.get(spec.domain, frozenset())))

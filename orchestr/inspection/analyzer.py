@@ -11,6 +11,7 @@ never imply exposure or safety.
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any, Literal, Optional
@@ -159,9 +160,17 @@ def _add_followup(
     followups.append(FollowupRequest(operation=Operation(id=operation_id, args=args), reason=reason))
 
 
-def _firewall_allows_port(rules_summary: Sequence[str], port: int) -> bool:
-    token = f"dport={port}"
-    return any(token in rule and "accept" in rule for rule in rules_summary)
+def _firewall_allows_port(rules_summary: Sequence[str], protocol: str, port: int) -> bool:
+    """Match one port, a set (``{'set': [22, 80]}``) or a range (``{'range': [8000, 8010]}``)."""
+    for rule in rules_summary:
+        match = re.search(rf"\b(?:{re.escape(protocol)}|th)\.dport=(.+) accept\b", rule)
+        if not match:
+            continue
+        ranges = re.findall(r"'range': \[(\d+), (\d+)\]", match[1])
+        singles = re.findall(r"\b\d+\b", re.sub(r"'range': \[[^\]]*\]", "", match[1]))
+        if str(port) in singles or any(int(low) <= port <= int(high) for low, high in ranges):
+            return True
+    return False
 
 
 def analyze_infrastructure(
@@ -247,7 +256,15 @@ def analyze_infrastructure(
         if fw_obs and isinstance(fw_obs.facts.get("rules_summary"), list)
         else []
     )
+    # A cut rule list may hide the one that opens a port, so it cannot prove protection.
+    fw_drops = fw_policy == "drop" and "firewall_rules_summary_truncated" not in fw_obs.limitations
     declared_ports = set(repo_context.declared_ports)
+    proxied = {
+        int(m[1]): obs
+        for obs in proxies
+        for forward in obs.facts.get("forwards") or ()
+        if (m := re.fullmatch(r"(?:127\.[\d.]+|localhost|\[::1\]|0\.0\.0\.0):(\d{1,5})", str(forward.get("to"))))
+    }
     sens_routes = tuple(sensitive_routes) if sensitive_routes is not None else _default_sensitive_routes(repo_context)
 
     def _emit(finding: Finding) -> None:
@@ -263,6 +280,31 @@ def analyze_infrastructure(
         if not isinstance(port, int):
             continue
         locator = f"{target_id}:{bind_addr}:{port}"
+        is_ssh = port == 22 and owner_name in (None, "sshd")  # normal on a server: review, not alarm
+        is_open = bind_class in ("wildcard", "public")
+        fw_allows = fw_obs is not None and (
+            fw_policy == "accept" or _firewall_allows_port(fw_rules, str(obs.facts.get("protocol")), port)
+        )
+        # Docker-published ports are forwarded, so the input policy does not cover them.
+        fw_protects = fw_drops and not fw_allows and owner_name != "docker-proxy"
+        if is_open and port in proxied and port not in (80, 443) and not fw_protects:
+            refs = _dedupe_refs((*obs.evidence_refs, *proxied[port].evidence_refs, *(fw_obs.evidence_refs if fw_obs else ())))
+            _emit(
+                Finding(
+                    id=f"find-{target_id}-proxy-bypass-{idx}",
+                    category="proxy_bypass",
+                    rule="PROXY-BYPASS-001",
+                    title=f"Port {port} is served through the proxy but is also open directly",
+                    description=f"The proxy forwards to local port {port}, which also listens on {bind_addr}.",
+                    severity="medium",
+                    confidence="high" if fw_allows else "low",
+                    affected_resource=AffectedResource(kind="socket", locator=locator),
+                    evidence_refs=refs,
+                    status="confirmed" if fw_allows else "suspected",
+                    impact="Direct connections skip the proxy's TLS, access rules and rate limits.",
+                    remediation_direction=f"Bind the service on port {port} to 127.0.0.1 so only the proxy can reach it.",
+                )
+            )
         if bind_class == "loopback" and port in declared_ports:
             _emit(
                 Finding(
@@ -280,38 +322,42 @@ def analyze_infrastructure(
                     remediation_direction="No remediation required unless intent changes.",
                 )
             )
-        elif bind_class == "wildcard" and port not in declared_ports and port not in (80, 443):
-            if fw_obs is not None and (fw_policy == "accept" or _firewall_allows_port(fw_rules, port)):
+        elif is_open and port not in declared_ports and port not in (80, 443):
+            if fw_allows:
                 refs = _dedupe_refs((*obs.evidence_refs, *fw_obs.evidence_refs))
                 _emit(
                     Finding(
                         id=f"find-{target_id}-net-exp-{idx}",
                         category="unexpected_wildcard_listener",
                         rule="NET-WILDCARD-EXPOSED-001",
-                        title=f"Undeclared wildcard listener on port {port} permitted by host firewall",
+                        title=f"Undeclared {bind_class} listener on port {port} permitted by host firewall",
                         description=(
                             f"Port {port} binds on {bind_addr} outside declared ports and host firewall "
                             f"policy ({fw_policy or 'rule match'}) permits inbound traffic."
                         ),
-                        severity="high",
+                        severity="low" if is_ssh else "high",
                         confidence="high",
                         affected_resource=AffectedResource(kind="socket", locator=locator),
                         evidence_refs=refs,
-                        status="confirmed",
+                        status="suspected" if is_ssh else "confirmed",
                         impact="Service may accept unintended external or adjacent-network connections.",
-                        remediation_direction="Bind internal services to loopback/private interface and restrict inbound firewall rules.",
+                        remediation_direction=(
+                            "Confirm SSH should be public; prefer key-only login and a limited source range."
+                            if is_ssh
+                            else "Bind internal services to loopback/private interface and restrict inbound firewall rules."
+                        ),
                     )
                 )
                 limitations.append("host_evidence_only_cloud_firewall_unknown")
-            elif fw_obs is not None and fw_policy == "drop":
+            elif fw_protects:
                 refs = _dedupe_refs((*obs.evidence_refs, *fw_obs.evidence_refs))
                 _emit(
                     Finding(
                         id=f"find-{target_id}-net-fwdrop-{idx}",
                         category="network_binding",
                         rule="NET-WILDCARD-FW-DROP-001",
-                        title=f"Undeclared wildcard listener on port {port} behind host drop policy",
-                        description="Port binds wildcard but observed host nft input policy drops unmatched traffic.",
+                        title=f"Undeclared {bind_class} listener on port {port} behind host drop policy",
+                        description=f"Port binds {bind_addr} but observed host nft input policy drops unmatched traffic.",
                         severity="low",
                         confidence="medium",
                         affected_resource=AffectedResource(kind="socket", locator=locator),
@@ -329,12 +375,12 @@ def analyze_infrastructure(
                         id=f"find-{target_id}-net-susp-{idx}",
                         category="unexpected_wildcard_listener",
                         rule="NET-WILDCARD-UNKNOWN-FW-002",
-                        title=f"Undeclared wildcard listener on port {port} (firewall posture unknown)",
+                        title=f"Undeclared {bind_class} listener on port {port} (firewall posture unknown)",
                         description=(
                             f"Port {port} binds on {bind_addr} ({owner_note}) but host firewall state "
-                            "is unavailable or lacks an input chain policy."
+                            "is unavailable, incomplete or does not cover this listener."
                         ),
-                        severity="medium",
+                        severity="low" if is_ssh else "medium",
                         confidence="low",
                         affected_resource=AffectedResource(kind="socket", locator=locator),
                         evidence_refs=obs.evidence_refs,
@@ -350,7 +396,7 @@ def analyze_infrastructure(
                         seen_followups,
                         operation_id="firewall_summary",
                         args={},
-                        reason=f"Verify host firewall policy for undeclared wildcard listener on port {port}.",
+                        reason=f"Verify host firewall policy for undeclared {bind_class} listener on port {port}.",
                         allowed_domains=allow_set,
                     )
 

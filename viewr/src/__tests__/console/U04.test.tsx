@@ -33,6 +33,27 @@ describe("U04 authorized target UI", () => {
     expect("target_id" in payload).toBe(false);
   });
 
+  it("shows how old a server check is, what it missed, and why another cannot be used", () => {
+    const base = { ...targets[0], status: "active" as const, last_heartbeat_at: "2026-12-23T10:00:00Z" };
+    render(
+      <TargetSelector
+        repoUrl="https://github.com/example/repo-a"
+        refName="main"
+        targets={[
+          { ...base, target_id: "vps", label: "vps", gaps: ["firewall rules"] },
+          { ...base, target_id: "old", label: "old: too old, run it again", status: "offline" },
+        ]}
+        selectedTargetId="vps"
+        onSelectTarget={vi.fn()}
+        isGuest={false}
+        isDemo={false}
+      />
+    );
+    expect(screen.getByText(/Checked .*2026.*Not available: firewall rules/)).toBeInTheDocument();
+    expect(screen.getByText("old: too old, run it again")).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /old/ })).toBeNull();
+  });
+
   it("blocks guest and demo users from selecting targets", () => {
     const onSelect = vi.fn();
     const { rerender } = render(
