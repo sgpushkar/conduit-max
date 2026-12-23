@@ -79,11 +79,18 @@ from pydantic import BaseModel
 from fastapi.responses import JSONResponse
 
 
+def own_page(request: Request):
+    """Sign-in has no CSRF token yet. Browsers name the calling site, so refuse any other one."""
+    origin = request.headers.get("origin")
+    if origin and origin not in config.CORS_ORIGINS and origin.partition("://")[2] != request.headers.get("host"):
+        raise HTTPException(403, "Sign in from the CONDUIT page")
+
+
 class TokenLogin(BaseModel):
     token: str
 
 
-@router.post("/auth/token")
+@router.post("/auth/token", dependencies=[Depends(own_page)])
 async def token_login(body: TokenLogin):
     tok = body.token.strip()
     if not tok:
@@ -106,7 +113,7 @@ async def token_login(body: TokenLogin):
     return resp
 
 
-@router.post("/auth/guest")
+@router.post("/auth/guest", dependencies=[Depends(own_page)])
 async def guest_login():
     sid, s = new_session()
     s.login = "Workspace Analyst"
@@ -119,7 +126,7 @@ async def guest_login():
     return resp
 
 
-@router.post("/auth/demo")
+@router.post("/auth/demo", dependencies=[Depends(own_page)])
 async def demo(request: Request):
     if config.GITHUB_CONFIGURED:
         raise HTTPException(403, "Demo mode is disabled when GitHub OAuth is configured")

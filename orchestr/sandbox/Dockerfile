@@ -10,6 +10,8 @@ COPY viewr ./
 RUN VITE_API_URL= npm run build
 
 FROM node:22-slim AS node
+# The installer runs this copy, never the one a scanned repository brings.
+RUN npm install -g --no-audit --no-fund prebuild-install@7.1.3
 
 FROM python:3.12-slim
 RUN apt-get update \

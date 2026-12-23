@@ -140,7 +140,9 @@ async def branches(owner: str, repo: str, s: Session = Depends(current)):
         return ["main"]
     if not config.REMOTE_RUNS_RELEASED:
         raise HTTPException(403, "Remote branch discovery is paused")
+    if not s.token:  # a guest lookup would spend this server's own GitHub allowance
+        raise HTTPException(403, "Sign in with GitHub to list branches")
     try:
-        return [b["name"] for b in await GitHub(s.token or "").branches(owner, repo)]
+        return [b["name"] for b in await GitHub(s.token).branches(owner, repo)]
     except GitHubError:
         raise HTTPException(404, "Repository not found or not accessible") from None

@@ -106,7 +106,7 @@ Then open http://localhost:8000: the container serves the UI too. Stop any other
 | Code (`/code`) | The scanned repository's code and tests | Its own files. No internet, no DNS, no API, nothing in the agent layer |
 
 - Limits: 2 CPUs and 3 GB of memory, no swap, 256 processes. Change them with `SANDBOX_CPUS` and `SANDBOX_MEMORY`. If tests use too much memory, they are killed before the agents.
-- Dependencies install from npm (`package-lock.json` required) or PyPI (`requirements.txt`, prebuilt packages only) for every npm project in the repository, with install scripts off. The one exception: `prebuild-install` packages may download their ready-made binary from GitHub releases. Only Node and Python tests run in this sandbox.
+- Dependencies install from npm (`package-lock.json` required) or PyPI (`requirements.txt`, prebuilt packages only) for every npm project in the repository, with install scripts off. The one exception: `prebuild-install` packages may download their ready-made binary from GitHub releases, using CONDUIT's own copy of that tool. Packages that come straight from a git repository are not installed. Only Node and Python tests run in this sandbox.
 - Both layers share one Linux kernel. This is strong separation for a demo, not a virtual machine. Scan repositories you trust.
 
 Check the walls and the test runner while it is up (the first line in Git Bash):

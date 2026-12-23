@@ -22,7 +22,8 @@ ENV = {"PATH": "/usr/local/bin:/usr/bin:/bin", "LANG": "C.UTF-8", "CI": "1", "PY
 JOBS = {
     "deps": {
         "none": ["true"],  # only clears the previous repository's packages
-        "npm": ["npm", "ci", "--ignore-scripts", "--no-audit", "--no-fund"],
+        # npm runs code from git dependencies even with scripts off, so it gets no git.
+        "npm": ["npm", "ci", "--ignore-scripts", "--git=/bin/false", "--no-audit", "--no-fund"],
         "pip": ["python", "-m", "pip", "install", "--no-cache-dir", "--disable-pip-version-check",
                 "--only-binary=:all:", "--target", str(DEPS / "python"), "-r", "requirements.txt"],
     },
@@ -31,6 +32,12 @@ JOBS = {
         "npm test": ["npm", "test", "--silent"],
     },
 }[LAYER]
+
+
+# Our own copy of prebuild-install. After a download it loads the binary to try it, which would run package code here.
+PREBUILT = ["node", "-e", "const m = require('module'), load = m._load;"
+            "m._load = (id, ...rest) => /\\.node$/i.test(id) ? {} : load(id, ...rest);"
+            "require('/usr/local/lib/node_modules/prebuild-install/bin.js')"]
 
 
 def kill_others():
@@ -72,12 +79,11 @@ def install_npm(command, work, env, timeout):
             problems.append(f"{folder.relative_to(work)}: {output[-1000:]}")
             continue
         # Install scripts stay off. The one exception downloads a ready-made native binary.
-        tool = folder / "node_modules" / ".bin" / "prebuild-install"
         packages = folder / "node_modules"
         for manifest in [*packages.glob("*/package.json"), *packages.glob("@*/*/package.json")]:
             script = (json.loads(manifest.read_text(encoding="utf-8")).get("scripts") or {}).get("install", "")
-            if script.startswith("prebuild-install") and tool.exists():
-                code, output = run(["node", str(tool)], manifest.parent, env, max(1, end - time.monotonic()))
+            if script.startswith("prebuild-install"):
+                code, output = run(PREBUILT, manifest.parent, env, max(1, end - time.monotonic()))
                 if code:
                     problems.append(f"no ready-made binary for {manifest.parent.name}: {output[-300:]}")
     shutil.rmtree(DEPS / ".npm", ignore_errors=True)  # the download cache would sit in memory
