@@ -103,6 +103,7 @@ describe("End-to-End Acceptance Scenarios (C1–C4 & Cross-Cutting, U01–U08)",
         targets={targetsFixture}
         selectedTargetId={null}
         onSelectTarget={() => {}}
+        onLaunch={() => {}}
         isGuest={false}
         isDemo={false}
       />

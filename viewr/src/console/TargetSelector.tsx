@@ -124,46 +124,7 @@ export default function TargetSelector({
   });
 
   return (
-    <section
-      aria-label="Run Target Selection"
-      style={{
-        border: "1px solid var(--border-subtle, #341416)",
-        borderRadius: 18,
-        padding: 16,
-        background: "var(--bg-card, #170a0b)",
-        color: "var(--fg-main, #f5e9e6)",
-        display: "flex",
-        flexDirection: "column",
-        gap: 12,
-      }}
-    >
-      <header style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-        <div>
-          <h3 style={{ margin: 0, fontSize: 16 }}>Target Selection (Defaults to Code-Only)</h3>
-          <p style={{ margin: "4px 0 0", fontSize: 12, color: "var(--fg-muted, #bfa3a1)" }}>
-            Repo: <code>{repoUrl}</code> · Ref: <code>{refName || "default"}</code> · Mode:{" "}
-            <strong>{payload.target_id ? "code + read_only infra" : "code-only (C1)"}</strong>
-          </p>
-        </div>
-        {onOpenManager && !blockedUser && (
-          <button
-            type="button"
-            onClick={onOpenManager}
-            style={{
-              padding: "6px 14px",
-              borderRadius: 999,
-              border: "1px solid var(--border-subtle, #341416)",
-              background: "var(--bg-card-hover, #1e0c0d)",
-              color: "var(--fg-main, #f5e9e6)",
-              cursor: "pointer",
-              fontSize: 12,
-            }}
-          >
-            Manage Targets
-          </button>
-        )}
-      </header>
-
+    <section aria-label="Run Target Selection" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
       {blockedUser && (
         <div
           role="status"
@@ -185,28 +146,25 @@ export default function TargetSelector({
       )}
 
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-        <label htmlFor="target-selector-select" style={{ fontSize: 12, color: "var(--fg-muted, #bfa3a1)" }}>
-          Authorized Deployment Target (read_only only)
-        </label>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
+          <label htmlFor="target-selector-select" className="input-label">Server to check</label>
+          {onOpenManager && !blockedUser && (
+            <button type="button" className="link-button" onClick={onOpenManager}>Server details</button>
+          )}
+        </div>
         <select
           id="target-selector-select"
           name="target-selector"
           value={blockedUser || selectionInvalidated ? "" : selectedTargetId ?? ""}
           disabled={blockedUser}
           onChange={(e) => onSelectTarget(e.target.value || null)}
-          style={{
-            padding: "8px 12px",
-            borderRadius: 12,
-            border: "1px solid var(--border-subtle, #341416)",
-            background: blockedUser ? "var(--bg-card-hover, #1e0c0d)" : "var(--bg-input, #0f0708)",
-            color: blockedUser ? "var(--fg-dim, #957775)" : "var(--fg-main, #f5e9e6)",
-            fontSize: 13,
-          }}
+          className="select-input"
+          style={{ paddingLeft: 14 }}
         >
-          <option value="">Code-only — do not attach target (no target_id)</option>
+          <option value="">None, check the code only</option>
           {selectableTargets.map((t) => (
             <option key={t.target_id} value={t.target_id}>
-              {t.label} ({t.target_id} · read_only)
+              {t.label}
             </option>
           ))}
         </select>
@@ -218,6 +176,13 @@ export default function TargetSelector({
               : " Every check worked."}
           </p>
         )}
+        {!blockedUser && !selectedTarget && (
+          <p style={{ margin: 0, fontSize: 12, color: "var(--fg-muted, #bfa3a1)" }}>
+            {selectableTargets.length
+              ? "Choose a server to also check its open ports, firewall and proxy."
+              : "To check a server too, save its check file in the server-checks folder, then reload this page."}
+          </p>
+        )}
         {!blockedUser && targets.filter((t) => t.status === "offline").map((t) => (
           <p key={t.target_id} role="status" style={{ margin: 0, fontSize: 12, color: "var(--amber, #f5c04a)" }}>
             {t.label}
@@ -225,14 +190,14 @@ export default function TargetSelector({
         ))}
       </div>
 
-      <div style={{ fontSize: 12, background: "var(--bg-input, #0f0708)", padding: 10, borderRadius: 12, border: "1px solid var(--border-subtle, #341416)" }}>
+      {onLaunch && <div style={{ fontSize: 12, background: "var(--bg-input, #0f0708)", padding: 10, borderRadius: 12, border: "1px solid var(--border-subtle, #341416)" }}>
         <details>
         <summary style={{ color: "var(--fg-muted, #bfa3a1)", cursor: "pointer" }}>Request preview</summary>
         <pre data-testid="launch-payload-preview" style={{ margin: "6px 0 0", whiteSpace: "pre-wrap" }}>
           {JSON.stringify(payload, null, 2)}
         </pre>
         </details>
-      </div>
+      </div>}
 
       {onLaunch && (
         <div>

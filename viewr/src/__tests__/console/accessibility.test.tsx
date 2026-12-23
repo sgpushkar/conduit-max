@@ -170,7 +170,7 @@ describe("Console cross-component accessibility", () => {
     );
 
     expect(screen.getByRole("region", { name: /Run Target Selection/i })).toBeInTheDocument();
-    expect(screen.getByLabelText(/Authorized Deployment Target/i)).toBeDisabled();
+    expect(screen.getByLabelText(/Server to check/i)).toBeDisabled();
     expect(screen.getByRole("status")).toHaveTextContent(/Guest sessions cannot enroll or select/i);
     expect(screen.getByRole("button", { name: /Preview Launch Payload/i })).toBeInTheDocument();
 

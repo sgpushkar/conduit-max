@@ -69,7 +69,7 @@ describe("U04 authorized target UI", () => {
     );
 
     expect(screen.getByTestId("target-blocked-banner")).toHaveTextContent(/Guest/);
-    expect(screen.getByLabelText(/Authorized Deployment Target/i)).toBeDisabled();
+    expect(screen.getByLabelText(/Server to check/i)).toBeDisabled();
 
     rerender(
       <TargetSelector
@@ -83,7 +83,7 @@ describe("U04 authorized target UI", () => {
       />
     );
     expect(screen.getByTestId("target-blocked-banner")).toHaveTextContent(/Demo/);
-    expect(screen.getByLabelText(/Authorized Deployment Target/i)).toBeDisabled();
+    expect(screen.getByLabelText(/Server to check/i)).toBeDisabled();
 
     const guestAttempt = buildRunLaunchPayload({
       repoUrl: "https://github.com/example/repo-a",
@@ -109,6 +109,7 @@ describe("U04 authorized target UI", () => {
         targets={revokedTargets}
         selectedTargetId="target-a"
         onSelectTarget={onSelect}
+        onLaunch={vi.fn()}
         isGuest={false}
         isDemo={false}
       />

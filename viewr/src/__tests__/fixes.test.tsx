@@ -114,6 +114,7 @@ describe("F3, F4, and F12 UI fixes", () => {
       streamOnRun?.(approvalRunWithNullPath);
     });
 
+    fireEvent.click(await screen.findByRole("button", { name: "Create pull request" }));
     expect(await screen.findByText("/tmp/conduit-ws-123")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Copy Path/i })).toBeInTheDocument();
     expect(mockGetRun).toHaveBeenCalledWith("run-f4-1234");

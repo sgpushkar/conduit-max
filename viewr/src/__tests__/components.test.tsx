@@ -5,6 +5,7 @@ import PipelineBoard from "../components/PipelineBoard";
 import RemediationWorkspace from "../components/RemediationWorkspace";
 import RunHistoryPanel from "../components/RunHistoryPanel";
 import ScannerHero from "../components/ScannerHero";
+import * as api from "../lib/api";
 import { Run } from "../lib/api";
 
 afterEach(() => {
@@ -187,6 +188,34 @@ it("attaches the sample server only when asked", () => {
   fireEvent.click(screen.getByRole("checkbox", {name:/sample server \(made-up data\)/}));
   fireEvent.click(screen.getByRole("button", {name:/Launch Remediation/}));
   expect(launch.mock.calls[0][5]).toBe("sample-server");
+});
+
+it("offers the pull request beside the verdict, but still asks before sending it", () => {
+  const approve = vi.spyOn(api, "approve");
+  render(<RemediationWorkspace run={makeRun({ artifact_digest: "b".repeat(64) })} onRunUpdate={vi.fn()} onReset={vi.fn()} />);
+  expect(screen.queryByRole("button", { name: "Confirm Create Pull Request" })).toBeNull();
+  const open = screen.getByRole("button", { name: "Create pull request" });
+  fireEvent.click(open);
+  const confirm = screen.getByRole("button", { name: "Confirm Create Pull Request" });
+  expect(confirm).toBeDisabled();
+  expect(confirm.compareDocumentPosition(screen.getByText("Before / After")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  fireEvent.click(open);
+  expect(screen.queryByRole("button", { name: "Confirm Create Pull Request" })).toBeNull();
+  expect(approve).not.toHaveBeenCalled();
+});
+
+it("shows the server choice in the form and keeps it when the repository changes", async () => {
+  const server = { target_id: "lab", label: "lab", repo_url: null, mode: "read_only", status: "active", last_heartbeat_at: null };
+  vi.spyOn(api, "listTargets").mockResolvedValue([server] as unknown as Awaited<ReturnType<typeof api.listTargets>>);
+  const launch = vi.fn().mockResolvedValue(undefined);
+  render(<ScannerHero user={{ login: "a", user_id: "1", demo: false, has_token: true, csrf: "c" } as api.Me}
+    onLaunch={launch} busy={false} onOpenAuth={vi.fn()} />);
+  await screen.findByRole("option", { name: "lab" });
+  fireEvent.change(screen.getByLabelText("Server to check"), { target: { value: "lab" } });
+  fireEvent.change(screen.getByLabelText("Repository URL"), { target: { value: "https://github.com/a/b" } });
+  fireEvent.click(screen.getByRole("button", { name: /Launch Remediation/ }));
+  expect(launch.mock.calls[0][0]).toBe("https://github.com/a/b");
+  expect(launch.mock.calls[0][5]).toBe("lab");
 });
 
 it("never calls a partial fix verified", () => {

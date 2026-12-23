@@ -9,7 +9,7 @@ See [team integration and test results](docs/security-hardening/INTEGRATION_STAT
 
 Start the API and Vite from the same checkout. Open the [local workspace](http://localhost:5173). Use `npm run dev -- --strictPort` in `viewr/` to catch a second server holding that port.
 
-- **Run workspace** opens the repository form. The fixture cannot select deployment targets. Signed-in owners can view their recordings through **Manage Targets**. Provisioning and revocation remain operator-managed.
+- **Run workspace** opens the repository form. The fixture cannot select deployment targets. Signed-in owners can view their recordings through **Server details**. Provisioning and revocation remain operator-managed.
 - Select a run to see the seven-stage pipeline (`repo_analyzer`, `scanner`, `inspector`, `infra_analyzer`, `coder`, `reviewer`, `tester`) or the pipeline map. These views use run snapshots. The map uses Sukant's scene adapter with a reduced-motion fallback.
 - After a run finishes or reaches approval, open **Evidence**, **Inspection**, **Verification** or **View security reports**. Inspection displays recorded evidence summaries. Host proposals are manual only. The existing diff and test tabs remain below these controls.
 - The approval panel binds a decision to the current attempt, base commit and artifact. A rejected approval requires a fresh decision. The local and discard actions do not publish.
@@ -121,7 +121,7 @@ docker exec -i conduit-sandbox bash -s < orchestr/scripts/check_code_layer.sh
 
 - Demo: tick "Also inspect the sample server" on the bundled fixture. Its data is made up and labelled so.
 - Your own server: copy `orchestr/inspection/server_check.sh` there and run `sudo bash server_check.sh --expected-port 8000 nginx.service > my-server.txt`. It needs no Python, only reads, and reports every open port, the firewall and the web proxy. Name each port you meant to open with `--expected-port`; 80 and 443 are never flagged. Without `sudo`, firewall rules, port owners and the proxy configuration are usually unavailable.
-- Put that file in `server-checks/`, set `CONDUIT_OWNER_ID` in `orchestr/.env` to your numeric GitHub user id, and choose the server under "Deployment targets". It works for any of your repositories for 24 hours. Replacing or deleting the file also hides the runs that used it, so give a new check a new name to keep them.
+- Put that file in `server-checks/`, set `CONDUIT_OWNER_ID` in `orchestr/.env` to your numeric GitHub user id, and choose the server under "Server to check". It works for any of your repositories for 24 hours. Replacing or deleting the file also hides the runs that used it, so give a new check a new name to keep them.
 - `python -m inspection.collect --help` is the older way: it writes a file for one exact commit, which `CONDUIT_TARGET_RECORDS` points to.
 
 ### The `conduit` command (not published yet)

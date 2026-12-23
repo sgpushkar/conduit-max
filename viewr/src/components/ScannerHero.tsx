@@ -73,7 +73,8 @@ export default function ScannerHero({ user, onLaunch, busy, onOpenAuth, serverTo
     }
     return () => { active = false; };
   }, [user?.user_id, user?.has_token, user?.demo]);
-  useEffect(() => { selectTarget(null); }, [repoUrl, branch]);
+  // A recording belongs to one repository. A server check works for any, so keep that choice.
+  useEffect(() => { selectTarget(id => targets.find(t => t.target_id === id)?.repo_url === null ? id : null); }, [repoUrl, branch]);
   const [fetchingBranches, setFetchingBranches] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [customPat, setCustomPat] = useState("");
@@ -225,6 +226,12 @@ export default function ScannerHero({ user, onLaunch, busy, onOpenAuth, serverTo
             />
           </div>
 
+          {targetError && <p role="alert">Server list unavailable. Only the code can be checked.</p>}
+          {!fixtureOnly && user?.has_token && !user.demo && !targetError &&
+            <TargetSelector repoUrl={repoUrl} refName={branch} targets={available}
+              selectedTargetId={targetId} onSelectTarget={id => { selectTarget(id); setAutoPr(false); }}
+              onOpenManager={() => setManager(true)} isGuest={false} isDemo={false} />}
+
           <div className="launch-row">
             <div className="input-box-wrapper branch-chip">
               <label className="sr-only" htmlFor="branch-select">Target Branch</label>
@@ -358,14 +365,6 @@ export default function ScannerHero({ user, onLaunch, busy, onOpenAuth, serverTo
             <input type="checkbox" checked={sampleServer} onChange={e => setSampleServer(e.target.checked)} />
             Also inspect the sample server (made-up data), so all seven agents run
           </label>}
-
-          <details className="scope-options">
-            <summary>{targetId ? "Code + recorded infrastructure · " + targetId : "Code only · Deployment targets"}</summary>
-            {targetError && <p role="alert">Target list unavailable. Only code analysis is available.</p>}
-            <TargetSelector repoUrl={repoUrl} refName={branch} targets={fixtureOnly ? [] : available}
-              selectedTargetId={targetId} onSelectTarget={id => { selectTarget(id); setAutoPr(false); }}
-              onOpenManager={() => setManager(true)} isGuest={!user?.has_token && !user?.demo} isDemo={Boolean(user?.demo)} />
-          </details>
 
           {fixtureOnly && <p className="launch-note">Bundled fixture only. Sign in with GitHub to scan your repositories, if remote runs are enabled. Automated publication is paused.</p>}
 

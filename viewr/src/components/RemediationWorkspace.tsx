@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ShieldCheck,
   ShieldAlert,
@@ -29,6 +29,9 @@ export default function RemediationWorkspace({ run, onRunUpdate, onReset, onOpen
   const [commitMsg, setCommitMsg] = useState("fix: automated security remediation by CONDUIT");
   const [patToken, setPatToken] = useState("");
   const [selectedAttempt, setSelectedAttempt] = useState<number | null>(null);
+  const [deciding, setDeciding] = useState(false);
+  const panelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (deciding) panelRef.current?.scrollIntoView?.({ block: "nearest" }); }, [deciding]);
   const [diffView, setDiffView] = useState<"split" | "unified">("split");
 
   const attemptsList = run.patch_history ?? [];
@@ -86,6 +89,7 @@ export default function RemediationWorkspace({ run, onRunUpdate, onReset, onOpen
   const refresh = async () => onRunUpdate(await getRun(run.id));
   const attempt = activeAttemptRecord?.attempt ?? run.attempts;
   const deliverable = !!run.artifact_digest && (run.verified || !!run.partial) && !run.policy.delivery_intent;
+  const canDecide = isAwaitingApproval && !run.pr_url;
   return (
     <section className="results-card" id="remediation-workspace">
       {/* VERDICT BANNER */}
@@ -124,7 +128,7 @@ export default function RemediationWorkspace({ run, onRunUpdate, onReset, onOpen
               ) : isAwaitingApproval && run.partial ? (
                 `${run.tests?.remaining_findings?.length ?? 0} finding(s) remain. A pull request from this run opens as a draft.`
               ) : isAwaitingApproval ? (
-                "Fixes applied to local repository workspace. Check the results, then choose what to do below them."
+                "Fixes applied to local repository workspace. Check the results, then decide what to do with the fix."
               ) : run.error ? (
                 run.error
               ) : (
@@ -148,6 +152,19 @@ export default function RemediationWorkspace({ run, onRunUpdate, onReset, onOpen
               <ExternalLink size={11} />
             </a>
           )}
+          {canDecide && (
+            <button
+              className="btn-primary"
+              onClick={() => setDeciding(!deciding)}
+              aria-expanded={deciding}
+              aria-controls="delivery-panel"
+              id="btn-decide"
+              type="button"
+            >
+              <GitPullRequest size={13} />
+              <span>{!deliverable || run.demo ? "Review options" : run.partial ? "Create draft pull request" : "Create pull request"}</span>
+            </button>
+          )}
           {run.patch?.diff && (
             <button
               className="btn-secondary"
@@ -168,6 +185,51 @@ export default function RemediationWorkspace({ run, onRunUpdate, onReset, onOpen
           )}
         </div>
       </div>
+
+      {/* DELIVERY: next to the verdict, so nobody has to scroll past the results to find it */}
+      {canDecide && !deliverable && <p role="alert">Delivery unavailable. Check the current artifact and any pending delivery before retrying.</p>}
+      {canDecide && deciding && <div className="console-stack" id="delivery-panel" ref={panelRef}>
+        <ApprovalPanel disabled={!deliverable || attempt !== run.attempts}
+          candidate={{runId:run.id, attempt, currentAttempt:run.attempts, baseSha:run.base_sha,
+            artifactDigest:attempt === run.attempts ? run.artifact_digest ?? "" : "",
+            defaultBranch:run.branch || "conduit/fix-" + run.id.slice(0,8),
+            schemaVersion:run.artifact_digest ? "1.0.0" : null, isLegacy:!run.artifact_digest,
+            targetRequired:!!run.target_id, targetActive:!!run.target_id && !!run.infrastructure,
+            hasRequiredProof:deliverable && !run.demo,
+            reviewVerdict:run.review?.verdict === "approved" ? "approved" : null}}
+          onRefresh={refresh}
+          onSubmitIntent={async payload => {
+            if (!deliverable || attempt !== run.attempts || payload.diff_hash !== run.artifact_digest ||
+                payload.commit_sha !== run.base_sha) {
+              return {status:"conflict",code:"stale",message:"Refresh the candidate before confirming."};
+            }
+            try {
+              const response = await approve(run.id, payload.action, payload.branch, commitMsg,
+                patToken.trim() || undefined, run);
+              setPatToken("");
+              await refresh();
+              return {status:"accepted", branch:response.branch, pr_url:response.pr_url};
+            } catch (error) {
+              return {status:"conflict",code:"delivery",message:error instanceof Error ? error.message : "Check delivery status."};
+            }
+          }} />
+        <details className="scope-options">
+          <summary>Delivery credentials and commit message</summary>
+          <div style={{display:"grid",gap:12,padding:12}}>
+            <label>Commit message <input className="input-field" value={commitMsg}
+              onChange={e => setCommitMsg(e.target.value)} /></label>
+            <label>Optional GitHub token <input className="input-field" type="password" autoComplete="off"
+              value={patToken} onChange={e => setPatToken(e.target.value)} /></label>
+            {onOpenAuth && <button type="button" className="btn-secondary" onClick={onOpenAuth}>Connect GitHub</button>}
+          </div>
+        </details>
+        {run.local_path && <div>
+          <code>{run.local_path}</code>{" "}
+          <button type="button" className="btn-secondary" onClick={handleCopyPath}>
+            <Copy size={12} /> {copiedPath === "copied" ? "Copied" : copiedPath === "failed" ? "Copy Failed" : "Copy Path"}
+          </button>
+        </div>}
+      </div>}
 
       {/* DASHBOARD TABS */}
       <div className="dashboard-tabs">
@@ -499,50 +561,6 @@ export default function RemediationWorkspace({ run, onRunUpdate, onReset, onOpen
           </div>
         )}
       </div>
-
-      {isAwaitingApproval && !run.pr_url && <div className="console-stack" style={{padding:16}}>
-        {run.local_path && <div>
-          <code>{run.local_path}</code>{" "}
-          <button type="button" className="btn-secondary" onClick={handleCopyPath}>
-            <Copy size={12} /> {copiedPath === "copied" ? "Copied" : copiedPath === "failed" ? "Copy Failed" : "Copy Path"}
-          </button>
-        </div>}
-        {!deliverable && <p role="alert">Delivery unavailable. Check the current artifact and any pending delivery before retrying.</p>}
-        <details className="scope-options">
-          <summary>Delivery credentials and commit message</summary>
-          <div style={{display:"grid",gap:12,padding:12}}>
-            <label>Commit message <input className="input-field" value={commitMsg}
-              onChange={e => setCommitMsg(e.target.value)} /></label>
-            <label>Optional GitHub token <input className="input-field" type="password" autoComplete="off"
-              value={patToken} onChange={e => setPatToken(e.target.value)} /></label>
-            {onOpenAuth && <button type="button" className="btn-secondary" onClick={onOpenAuth}>Connect GitHub</button>}
-          </div>
-        </details>
-        <ApprovalPanel disabled={!deliverable || attempt !== run.attempts}
-          candidate={{runId:run.id, attempt, currentAttempt:run.attempts, baseSha:run.base_sha,
-            artifactDigest:attempt === run.attempts ? run.artifact_digest ?? "" : "",
-            defaultBranch:run.branch || "conduit/fix-" + run.id.slice(0,8),
-            schemaVersion:run.artifact_digest ? "1.0.0" : null, isLegacy:!run.artifact_digest,
-            targetRequired:!!run.target_id, targetActive:!!run.target_id && !!run.infrastructure,
-            hasRequiredProof:deliverable && !run.demo,
-            reviewVerdict:run.review?.verdict === "approved" ? "approved" : null}}
-          onRefresh={refresh}
-          onSubmitIntent={async payload => {
-            if (!deliverable || attempt !== run.attempts || payload.diff_hash !== run.artifact_digest ||
-                payload.commit_sha !== run.base_sha) {
-              return {status:"conflict",code:"stale",message:"Refresh the candidate before confirming."};
-            }
-            try {
-              const response = await approve(run.id, payload.action, payload.branch, commitMsg,
-                patToken.trim() || undefined, run);
-              setPatToken("");
-              await refresh();
-              return {status:"accepted", branch:response.branch, pr_url:response.pr_url};
-            } catch (error) {
-              return {status:"conflict",code:"delivery",message:error instanceof Error ? error.message : "Check delivery status."};
-            }
-          }} />
-      </div>}
     </section>
   );
 }

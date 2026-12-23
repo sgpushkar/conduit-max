@@ -10,3 +10,5 @@
 .console-stack section {min-width:0;max-width:100%}
 .console-stack [role=dialog] {overflow-wrap:anywhere}
 @media(max-width:620px){.console-switch button {font-size:12px;padding:9px}.console-stack {gap:16px}.console-stack section {overflow-x:auto}}
+.link-button {font:inherit;font-size:12px;padding:0;border:0;background:none;color:var(--fg-muted,#bfa3a1);text-decoration:underline;cursor:pointer}
+.link-button:hover {color:var(--fg-main,#f5e9e6)}
