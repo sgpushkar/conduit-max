@@ -518,7 +518,8 @@ class Orchestrator:
             if run.scan.status != "ok":
                 return await self._fail(run, f"Scan {run.scan.status}: {run.scan.note}")
             if not run.scan.findings:
-                return await self._go(run, RunState.completed, "No repository findings to patch")
+                return await self._go(run, RunState.completed, "No repository findings to patch"
+                                      + (f". This is not a clean result: {run.scan.note}" if run.scan.note else ""))
             if await self.store.is_cancelled(run.id):
                 raise team.RunCancelled()
             if not (compute_partial if run.partial else compute_verdict)(run.review, run.tests):

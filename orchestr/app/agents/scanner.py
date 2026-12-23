@@ -1,4 +1,6 @@
+import asyncio
 import json
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -6,6 +8,9 @@ from app import config
 from app.models.schemas import Finding, ScanResult
 from app.services.proc import run_cmd
 
+# Source code only: Semgrep has no rules for most other files, so listing those would hide the real gaps.
+SOURCE = (".py", ".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts", ".vue", ".go", ".java", ".kt", ".scala",
+          ".rb", ".php", ".cs", ".c", ".h", ".cc", ".cpp", ".hpp", ".rs", ".swift", ".sh")
 SEV = {"ERROR": "high", "WARNING": "medium", "INFO": "low"}
 
 
@@ -40,6 +45,14 @@ def parse_semgrep(raw: str) -> list[Finding]:
     return out
 
 
+def _source_files(root: Path) -> set[str]:
+    found = set()
+    for folder, dirs, names in os.walk(root):
+        dirs[:] = [d for d in dirs if d != ".git"]
+        found |= {(Path(folder) / name).relative_to(root).as_posix() for name in names if name.lower().endswith(SOURCE)}
+    return found
+
+
 async def scan(workdir: Path, run=None) -> ScanResult:
     semgrep_bin = _resolve_semgrep()
     if not semgrep_bin:
@@ -62,7 +75,11 @@ async def scan(workdir: Path, run=None) -> ScanResult:
         if not isinstance(parsed.get("results"), list) or not all(e.get("path") for e in errors):
             return ScanResult(status="failed", note="Incomplete scanner results")
         unparsed = sorted({e["path"].replace("\\", "/") for e in errors})
-        note = f"{len(unparsed)} file(s) could not be fully read: {', '.join(unparsed[:5])}" if unparsed else ""
-        return ScanResult(status="ok", findings=parse_semgrep(out), unparsed=unparsed, note=note)
+        # Semgrep silently leaves out big files and whatever the repository's .semgrepignore names.
+        read = {p.replace("\\", "/").removeprefix("./") for p in (parsed.get("paths") or {}).get("scanned") or []}
+        skipped = sorted(await asyncio.to_thread(_source_files, workdir) - read - set(unparsed))
+        note = "; ".join(f"{len(names)} file(s) {what}: {', '.join(names[:5])}" for names, what in (
+            (unparsed, "could not be fully read"), (skipped, "were not scanned")) if names)
+        return ScanResult(status="ok", findings=parse_semgrep(out), unparsed=unparsed, skipped=skipped, note=note)
     except Exception:
         return ScanResult(status="failed", note="Unreadable scanner output")

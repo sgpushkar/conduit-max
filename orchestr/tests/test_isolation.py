@@ -103,7 +103,7 @@ async def test_disposable_snapshot_and_identity(tmp_path, monkeypatch, clean_sca
         assert (path / "app.js").read_bytes() == (tmp_path / "app.js").read_bytes()
         if tamper:
             (tmp_path / "app.js").write_text("void 2;\n")
-        return 0, "fixture"
+        return 0, "1 passing"
 
     monkeypatch.setattr(tester, "run_cmd", fake)
     report = await tester.run_tests(tmp_path, diff)

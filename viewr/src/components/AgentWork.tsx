@@ -49,7 +49,8 @@ export function agentWork(run: Run): Step[] {
     const found = run.scan.findings;
     steps.push({ key: "scanner", agent: "Scanner", status: run.scan.status === "ok" ? "done" : "problem",
       title: run.scan.status !== "ok" ? run.scan.note || "The scan did not finish"
-        : found.length ? `Found ${count(found.length, "problem")}` : "Found no problems",
+        : (found.length ? `Found ${count(found.length, "problem")}` : run.scan.note ? "Found no problems in what it read" : "Found no problems")
+          + (run.scan.note ? `. ${run.scan.note}` : ""),
       evidence: found.length ? { kind: "findings", label: "What it found", items: listed(found) } : undefined });
   } else if (!reading && at === "scanning") {
     steps.push({ key: "scanner", agent: "Scanner", status: now, title: "Searching the code for security problems", ...scanTime });

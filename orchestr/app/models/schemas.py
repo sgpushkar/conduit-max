@@ -51,6 +51,7 @@ class ScanResult(BaseModel):
     tool: str = "semgrep"
     findings: list[Finding] = []
     unparsed: list[str] = []  # files Semgrep could not fully read
+    skipped: list[str] = Field(default=[], exclude=True)  # source files Semgrep left out; may be long, so not stored
     note: str = ""
 
 

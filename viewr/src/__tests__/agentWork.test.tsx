@@ -64,4 +64,10 @@ describe("agents at work", () => {
       expect(steps[steps.length - 1].agent).toBe("Result");
     }
   });
+
+  it("never calls a partly scanned repository clean", () => {
+    const note = "1 file(s) were not scanned: app.js";
+    const steps = agentWork(run({ state: "completed", scan: { status: "ok", findings: [], note } }));
+    expect(steps.find(s => s.key === "scanner")!.title).toBe(`Found no problems in what it read. ${note}`);
+  });
 });

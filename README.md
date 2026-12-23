@@ -27,11 +27,11 @@ The Scanner must finish before the Coder starts, because the Coder needs the fin
 | Stage | Responsibility |
 |---|---|
 | `repo_analyzer` | Inventories tracked repository files without executing project code. |
-| `scanner` | Clones the repo, runs Semgrep, returns structured findings. Reports `unavailable` if Semgrep is missing. |
+| `scanner` | Clones the repo, runs Semgrep, returns structured findings. Lists source files Semgrep skipped, so a partial scan is never shown as clean. Reports `unavailable` if Semgrep is missing. |
 | `inspector` / `infra_analyzer` | Optional stage that evaluates operator-provisioned target recordings (`CONDUIT_TARGET_RECORDS`); skipped for code-only runs. |
 | `coder` | Asks the configured LLM for a minimal unified diff and checks it with `git apply --check`. |
 | `reviewer` | Separate LLM call with findings + diff only. Can reject. |
-| `tester` | Applies the diff and runs pytest or `npm test` in a Docker container with no network. If Docker or the sandbox image is unavailable, nothing is executed and the check is `unavailable`. |
+| `tester` | Applies the diff and runs pytest or `npm test` in a Docker container with no network. If Docker or the sandbox image is unavailable, nothing is executed and the check is `unavailable`. The output must show that at least one test passed; a successful exit alone is not enough. |
 
 The bounded LangGraph workflow requires an approved review, patch integrity, a clean security rescan and a passing supported test suite for verification. Skipped, failed or unavailable checks prevent verification.
 

@@ -17,6 +17,22 @@ SANDBOX = ["--rm", "--network", "none", "--cap-drop", "ALL", "--security-opt", "
            "--tmpfs", "/tmp:rw,nosuid,nodev,size=64m,mode=1777", "-e", "HOME=/tmp"]
 
 
+# What each runner prints when at least one test really passed. Exit code 0 alone also covers `echo ok` and skipped suites.
+# shortcut: a repository can still print a false count. Only a person reading its tests can rule that out.
+PASSED = {
+    "pytest": r"\b[1-9]\d* passed\b",
+    # Jest, Vitest, Mocha, Playwright, AVA; then node:test, tap and tape. Suite and file counts are not tests.
+    "npm test": r"^(?!\s*Test (?:Suites|Files)\b).*\b[1-9]\d* (?:tests? )?(?:passed|passing)\b|^\W*pass +[1-9]",
+    "go test": r"^--- PASS: ",
+    "cargo test": r"^test result: ok\. [1-9]",
+    "mvn test": r"Tests run: (\d+), Failures: 0, Errors: 0, Skipped: (?!\1\b)\d+",
+}
+
+
+def ran_a_test(suite: str, output: str) -> bool:
+    return bool(re.search(PASSED[suite], re.sub(r"\x1b\[[\d;]*m", "", output), re.M))
+
+
 def detect(workdir: Path):
     npm = "npm test", "node:20-slim", "npm test --silent"
     pytest = "pytest", "conduit-python:3.12", "python -m pytest -q"  # sandbox/python.Dockerfile
@@ -36,11 +52,11 @@ def detect(workdir: Path):
     if (workdir / "pyproject.toml").exists():
         return pytest
     if (workdir / "go.mod").exists():
-        return "go test", "golang:1.22-alpine", "go test ./..."
+        return "go test", "golang:1.22-alpine", "go test -v ./..."
     if (workdir / "Cargo.toml").exists():
         return "cargo test", "rust:1.78-slim", "cargo test --quiet"
     if (workdir / "pom.xml").exists():
-        return "mvn test", "maven:3.9-eclipse-temurin-21", "mvn -q test"
+        return "mvn test", "maven:3.9-eclipse-temurin-21", "mvn -B test"
     return None
 
 
@@ -157,6 +173,9 @@ async def _tested(snapshot, suite, javascript, patch_diff):
             elif suite[0] != "pytest":
                 check.status = "unavailable"
                 check.output = f"Tests already failed before the patch, so they prove nothing.\n{check.output}"
+    if check.status == "passed" and not ran_a_test(suite[0], check.output):
+        check.status = "unavailable"
+        check.output = f"The test command succeeded but did not show that any test passed.\n{check.output}"
     check.output = check.output[-config.MAX_OUTPUT_CHARS:]  # summaries are at the end
     return check
 
@@ -229,14 +248,18 @@ async def _verify_snapshot(snapshot, baseline_findings, modified, javascript, ch
     rescan = await scanner.scan(snapshot)
     remaining_findings: list[Finding] = []
     partial = False
-    unread = sorted(set(modified) & set(rescan.unparsed))
+    # A new test may sit in a folder Semgrep skips. A file that had findings must be read again.
+    had_findings = {f.file for f in baseline_findings or []}
+    unread = sorted(set(modified) & (set(rescan.unparsed) | set(rescan.skipped) & had_findings))
     if rescan.status == "ok" and unread:
         checks.append(CheckResult(name="security rescan", command="semgrep scan", status="failed", exit_code=1,
-                                  output=f"Semgrep could not fully read the patched file(s): {', '.join(unread[:5])}"))
+                                  output=f"Semgrep did not fully read the patched file(s): {', '.join(unread[:5])}"))
     elif rescan.status == "ok":
         remaining_findings = rescan.findings
         partial = is_partial(baseline_findings or [], rescan.findings)
         ok_rescan, rescan_msg = verify_rescan(baseline_findings or [], rescan.findings, modified)
+        if rescan.note:
+            rescan_msg += f" Not covered: {rescan.note}"
         checks.append(
             CheckResult(
                 name="security rescan",
