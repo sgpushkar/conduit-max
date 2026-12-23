@@ -102,7 +102,7 @@ export default function PipelineStatus({
           <span
             data-testid="stream-health-badge"
             style={{
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: 600,
               padding: "4px 10px",
               borderRadius: 999,
@@ -235,7 +235,7 @@ export default function PipelineStatus({
                 data-testid={`agent-status-${agentId}`}
                 style={{
                   alignSelf: "flex-start",
-                  fontSize: 11,
+                  fontSize: 12,
                   padding: "2px 8px",
                   borderRadius: 999,
                   background: style.bg,
@@ -244,7 +244,7 @@ export default function PipelineStatus({
               >
                 {style.label}
               </span>
-              <span hidden={!showDetails} style={{ fontSize: 11, color: "var(--fg-muted, #bfa3a1)" }}>
+              <span hidden={!showDetails} style={{ fontSize: 12, color: "var(--fg-muted, #bfa3a1)" }}>
                 {entry.last_summary}
                 {entry.attempt !== null ? ` (attempt #${entry.attempt})` : ""}
               </span>
@@ -287,7 +287,7 @@ export default function PipelineStatus({
         </div>
       )}
 
-      <details onToggle={e => setShowDetails(e.currentTarget.open)} style={{ fontSize: 11, color: "var(--fg-muted, #bfa3a1)" }}>
+      <details onToggle={e => setShowDetails(e.currentTarget.open)} style={{ fontSize: 12, color: "var(--fg-muted, #bfa3a1)" }}>
         <summary style={{ cursor: "pointer" }}>Agent details</summary>
         <div style={{ display: "flex", gap: 16, flexWrap: "wrap", marginTop: 8 }}>
           <span>Run <code>{stream.run_id}</code></span>

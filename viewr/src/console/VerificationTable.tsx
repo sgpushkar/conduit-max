@@ -138,7 +138,7 @@ export default function VerificationTable({
                 key={status}
                 data-testid={`check-count-${status}`}
                 style={{
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: 600,
                   padding: "3px 8px",
                   borderRadius: 999,
@@ -190,7 +190,7 @@ export default function VerificationTable({
             ) : null}
           </div>
           {candidateDigest && (
-            <div style={{ fontSize: 11, color: "var(--amber, #f5c04a)" }}>
+            <div style={{ fontSize: 12, color: "var(--amber, #f5c04a)" }}>
               Candidate <code>{candidateDigest}</code> remains unresolved despite review approval when required proof is incomplete.
             </div>
           )}
@@ -241,8 +241,8 @@ export default function VerificationTable({
                       <div>
                         <code>{findingId}</code>
                       </div>
-                      <div style={{ color: "var(--fg-muted, #bfa3a1)", fontSize: 11 }}>{findingTitle}</div>
-                      <div style={{ color: "var(--fg-muted, #bfa3a1)", fontSize: 11 }}>
+                      <div style={{ color: "var(--fg-muted, #bfa3a1)", fontSize: 12 }}>{findingTitle}</div>
+                      <div style={{ color: "var(--fg-muted, #bfa3a1)", fontSize: 12 }}>
                         status: <strong>{findingStatus}</strong>
                       </div>
                     </td>
@@ -254,7 +254,7 @@ export default function VerificationTable({
                     </td>
                     <td style={{ padding: "8px 10px" }}>
                       <div>{check.required ? "required" : "optional"}</div>
-                      <div style={{ color: "var(--fg-muted, #bfa3a1)", fontSize: 11 }}>
+                      <div style={{ color: "var(--fg-muted, #bfa3a1)", fontSize: 12 }}>
                         {check.applicable ? "applicable" : "not applicable"}
                       </div>
                     </td>
@@ -266,7 +266,7 @@ export default function VerificationTable({
                           padding: "2px 8px",
                           borderRadius: 999,
                           fontWeight: 600,
-                          fontSize: 11,
+                          fontSize: 12,
                           background: st.bg,
                           color: st.color,
                           border: `1px solid ${st.border}`,
@@ -284,7 +284,7 @@ export default function VerificationTable({
                       ) : (
                         <ul style={{ margin: 0, paddingLeft: 16, display: "flex", flexDirection: "column", gap: 4 }}>
                           {check.evidence_refs.map((ev) => (
-                            <li key={ev.id} style={{ fontSize: 11 }}>
+                            <li key={ev.id} style={{ fontSize: 12 }}>
                               <code>{ev.id}</code> ({ev.ref_id})
                             </li>
                           ))}

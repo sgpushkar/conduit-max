@@ -79,5 +79,13 @@ async def ready():
     return {"status": "ok", "mode": "postgres+redis"}
 
 
+class UiFiles(StaticFiles):
+    """Make browsers ask for a newer page, or they keep showing the old UI after a rebuild."""
+    def file_response(self, *args, **kwargs):
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
 if config.UI_DIR.is_dir():  # last, so every API route wins
-    app.mount("/", StaticFiles(directory=config.UI_DIR, html=True))
+    app.mount("/", UiFiles(directory=config.UI_DIR, html=True))

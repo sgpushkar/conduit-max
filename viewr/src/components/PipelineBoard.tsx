@@ -100,14 +100,14 @@ export default function PipelineBoard({ run, liveMode = "idle", onRunUpdate, onN
             {formatRepoName(run.repo_url)}
           </span>
           {run.base_sha && (
-            <span style={{ fontFamily: "var(--font-mono)", fontSize: "11px", color: "var(--fg-dim)", background: "var(--accent-soft)", padding: "1px 8px", borderRadius: 999 }}>
+            <span style={{ fontFamily: "var(--font-mono)", fontSize: "12px", color: "var(--fg-dim)", background: "var(--accent-soft)", padding: "1px 8px", borderRadius: 999 }}>
               {run.base_sha.slice(0, 7)}
             </span>
           )}
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
           {(liveMode === "poll" || (scene && liveMode === "sse")) && isActive && (
-            <span style={{ fontFamily: "var(--font-mono)", fontSize: "10px", color: "var(--emerald)", border: "1px solid var(--emerald-border)", background: "var(--emerald-soft)", padding: "2px 8px", borderRadius: 999 }}>
+            <span style={{ fontFamily: "var(--font-mono)", fontSize: "12px", color: "var(--emerald)", border: "1px solid var(--emerald-border)", background: "var(--emerald-soft)", padding: "2px 8px", borderRadius: 999 }}>
               {liveMode === "sse" ? "LIVE SSE" : "POLLING"}
             </span>
           )}
@@ -119,7 +119,7 @@ export default function PipelineBoard({ run, liveMode = "idle", onRunUpdate, onN
               type="button"
               onClick={handleCancel} disabled={pending}
               className="btn-secondary"
-              style={{ padding: "3px 8px", fontSize: "11px", gap: 4, color: "var(--crimson)" }}
+              style={{ padding: "3px 8px", fontSize: "12px", gap: 4, color: "var(--crimson)" }}
             >
               <Square size={10} />
               <span>{pending ? "Cancelling…" : "Cancel"}</span>

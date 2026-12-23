@@ -169,7 +169,7 @@ export default function TokenModal({
                   </span>
                   <span
                     style={{
-                      fontSize: "10px",
+                      fontSize: "12px",
                       fontWeight: 600,
                       color: "var(--emerald)",
                       background: "var(--emerald-soft)",
@@ -231,7 +231,7 @@ export default function TokenModal({
                   display: "flex",
                   alignItems: "center",
                   justifyContent: "space-between",
-                  fontSize: "11px",
+                  fontSize: "12px",
                   color: "var(--fg-dim)",
                   padding: "0 4px",
                 }}
@@ -281,7 +281,7 @@ export default function TokenModal({
                         padding: "3px 6px",
                         borderRadius: 6,
                         color: "var(--accent)",
-                        fontSize: "11px",
+                        fontSize: "12px",
                         margin: "4px 0",
                       }}
                     >
@@ -328,7 +328,7 @@ export default function TokenModal({
                     rel="noreferrer"
                     style={{
                       color: "var(--accent)",
-                      fontSize: "11px",
+                      fontSize: "12px",
                       display: "inline-flex",
                       alignItems: "center",
                       gap: 3,

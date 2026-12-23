@@ -68,7 +68,7 @@ function MetricCard({ testId, label, metric, displayValue, formula }: MetricCard
       >
         {displayValue}
       </div>
-      <div style={{ fontSize: 11, color: "var(--fg-dim, #957775)" }}>
+      <div style={{ fontSize: 12, color: "var(--fg-dim, #957775)" }}>
         {metric.status === "unavailable" ? metric.reason : formula}
       </div>
     </div>
@@ -189,7 +189,7 @@ export default function EvaluationDashboard({
               padding: 10,
             }}
           >
-            <div style={{ fontSize: 11, color: "var(--fg-muted, #bfa3a1)" }}>True Positives (TP)</div>
+            <div style={{ fontSize: 12, color: "var(--fg-muted, #bfa3a1)" }}>True Positives (TP)</div>
             <div data-testid="eval-tp" style={{ fontSize: 18, fontWeight: 700 }}>
               {metrics.tp}
             </div>
@@ -204,7 +204,7 @@ export default function EvaluationDashboard({
               padding: 10,
             }}
           >
-            <div style={{ fontSize: 11, color: "var(--fg-muted, #bfa3a1)" }}>False Positives (FP)</div>
+            <div style={{ fontSize: 12, color: "var(--fg-muted, #bfa3a1)" }}>False Positives (FP)</div>
             <div data-testid="eval-fp" style={{ fontSize: 18, fontWeight: 700 }}>
               {metrics.fp}
             </div>
@@ -219,7 +219,7 @@ export default function EvaluationDashboard({
               padding: 10,
             }}
           >
-            <div style={{ fontSize: 11, color: "var(--fg-muted, #bfa3a1)" }}>True Negatives (TN)</div>
+            <div style={{ fontSize: 12, color: "var(--fg-muted, #bfa3a1)" }}>True Negatives (TN)</div>
             <div data-testid="eval-tn" style={{ fontSize: 18, fontWeight: 700 }}>
               {metrics.tn}
             </div>
@@ -234,7 +234,7 @@ export default function EvaluationDashboard({
               padding: 10,
             }}
           >
-            <div style={{ fontSize: 11, color: "var(--fg-muted, #bfa3a1)" }}>False Negatives (FN)</div>
+            <div style={{ fontSize: 12, color: "var(--fg-muted, #bfa3a1)" }}>False Negatives (FN)</div>
             <div data-testid="eval-fn" style={{ fontSize: 18, fontWeight: 700 }}>
               {metrics.fn}
             </div>

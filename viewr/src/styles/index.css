@@ -19,8 +19,8 @@
 
   /* Typography */
   --fg-main: #f5e9e6;
-  --fg-muted: #bfa3a1;
-  --fg-dim: #957775;
+  --fg-muted: #dcc7c4;
+  --fg-dim: #c6aca9;
   --fg-faint: #4a3132;
 
   /* Restrained Semantic Accents */
@@ -138,7 +138,7 @@ input, select, textarea {
 
 .brand-badge {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 500;
   padding: 2px 8px;
   border-radius: 999px;
@@ -201,7 +201,7 @@ input, select, textarea {
 }
 
 .run-history-state {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--fg-dim);
 }
 
@@ -402,7 +402,7 @@ input, select, textarea {
 }
 
 .presets-label {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--fg-dim);
   margin-right: 4px;
 }
@@ -483,7 +483,7 @@ input, select, textarea {
 }
 
 .auto-pr-warning {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--amber);
   text-decoration: underline;
 }
@@ -497,7 +497,7 @@ input, select, textarea {
   display: flex;
   align-items: baseline;
   gap: 8px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--fg-dim);
 }
 
@@ -609,7 +609,7 @@ input, select, textarea {
 
 .checkbox-text small {
   display: block;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--fg-dim);
   margin-top: 2px;
   line-height: 1.4;
@@ -761,7 +761,7 @@ input, select, textarea {
 
 .agent-state-badge {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 500;
   padding: 2px 8px;
   border-radius: 999px;
@@ -901,7 +901,7 @@ input, select, textarea {
 
 .tab-count {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 12px;
   padding: 0 6px;
   border-radius: 999px;
   background: var(--accent-soft);
@@ -927,7 +927,7 @@ input, select, textarea {
 
 .sev-badge {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   padding: 2px 8px;
   border-radius: 999px;
@@ -965,7 +965,7 @@ input, select, textarea {
 }
 
 .finding-rule {
-  font-size: 11px;
+  font-size: 12px;
   color: var(--fg-dim);
   font-family: var(--font-mono);
 }
@@ -995,7 +995,7 @@ input, select, textarea {
   padding: 7px 12px;
   background: var(--bg-card);
   border-bottom: 1px solid var(--border-subtle);
-  font-size: 11px;
+  font-size: 12px;
   color: var(--fg-muted);
 }
 
@@ -1049,7 +1049,7 @@ input, select, textarea {
 
 .before-after-label {
   padding: 5px 12px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--fg-dim);
   background: var(--bg-subtle);
   border-bottom: 1px solid var(--border-subtle);

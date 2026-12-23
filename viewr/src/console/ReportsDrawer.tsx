@@ -79,7 +79,7 @@ function badgeBase(): React.CSSProperties {
   return {
     display: "inline-block",
     padding: "2px 8px",
-    fontSize: "11px",
+    fontSize: "12px",
     fontWeight: 600,
     borderRadius: "9999px",
     borderWidth: "1px",
@@ -321,37 +321,37 @@ export default function ReportsDrawer({
         }}
       >
         <div style={cardStyle()}>
-          <div style={{ fontSize: "11px", color: "var(--fg-muted, #bfa3a1)" }}>Total Findings</div>
+          <div style={{ fontSize: "12px", color: "var(--fg-muted, #bfa3a1)" }}>Total Findings</div>
           <div data-testid="count-total-findings" style={{ fontSize: "20px", fontWeight: 700 }}>
             {counts.total_findings}
           </div>
         </div>
         <div style={cardStyle()}>
-          <div style={{ fontSize: "11px", color: "var(--fg-muted, #bfa3a1)" }}>Unresolved Outcomes</div>
+          <div style={{ fontSize: "12px", color: "var(--fg-muted, #bfa3a1)" }}>Unresolved Outcomes</div>
           <div data-testid="count-outcome-unresolved" style={{ fontSize: "20px", fontWeight: 700, color: "var(--crimson, #ff6b4a)" }}>
             {counts.counts_by_outcome.unresolved}
           </div>
         </div>
         <div style={cardStyle()}>
-          <div style={{ fontSize: "11px", color: "var(--fg-muted, #bfa3a1)" }}>Req. Checks Passed</div>
+          <div style={{ fontSize: "12px", color: "var(--fg-muted, #bfa3a1)" }}>Req. Checks Passed</div>
           <div data-testid="count-req-checks-passed" style={{ fontSize: "20px", fontWeight: 700, color: "var(--emerald, #4ade9b)" }}>
             {counts.required_checks_passed}
           </div>
         </div>
         <div style={cardStyle()}>
-          <div style={{ fontSize: "11px", color: "var(--fg-muted, #bfa3a1)" }}>Req. Checks Missing</div>
+          <div style={{ fontSize: "12px", color: "var(--fg-muted, #bfa3a1)" }}>Req. Checks Missing</div>
           <div data-testid="count-req-checks-missing" style={{ fontSize: "20px", fontWeight: 700, color: "var(--amber, #f5c04a)" }}>
             {counts.required_checks_missing}
           </div>
         </div>
         <div style={cardStyle()}>
-          <div style={{ fontSize: "11px", color: "var(--fg-muted, #bfa3a1)" }}>Coverage Gaps</div>
+          <div style={{ fontSize: "12px", color: "var(--fg-muted, #bfa3a1)" }}>Coverage Gaps</div>
           <div data-testid="count-coverage-gaps" style={{ fontSize: "20px", fontWeight: 700 }}>
             {counts.coverage_gaps_count}
           </div>
         </div>
         <div style={cardStyle()}>
-          <div style={{ fontSize: "11px", color: "var(--fg-muted, #bfa3a1)" }}>Evidence Warnings</div>
+          <div style={{ fontSize: "12px", color: "var(--fg-muted, #bfa3a1)" }}>Evidence Warnings</div>
           <div data-testid="count-evidence-warnings" style={{ fontSize: "20px", fontWeight: 700, color: "var(--amber, #f5c04a)" }}>
             {counts.missing_evidence_warnings_count}
           </div>
@@ -522,7 +522,7 @@ export default function ReportsDrawer({
                 </div>
               </div>
               <p style={{ margin: "6px 0", fontSize: "12px", color: "var(--fg-muted, #bfa3a1)" }}>{f.description}</p>
-              <p style={{ margin: 0, fontSize: "11px", color: "var(--fg-dim, #957775)" }}>
+              <p style={{ margin: 0, fontSize: "12px", color: "var(--fg-dim, #957775)" }}>
                 {f.affected_resource.locator}
                 {f.affected_resource.line ? `:${f.affected_resource.line}` : ""} &middot; Rule: {f.rule}
               </p>
@@ -577,7 +577,7 @@ export default function ReportsDrawer({
                 </div>
               </div>
               <p style={{ margin: "6px 0", fontSize: "12px", color: "var(--fg-muted, #bfa3a1)" }}>{f.description}</p>
-              <p style={{ margin: 0, fontSize: "11px", color: "var(--fg-dim, #957775)" }}>
+              <p style={{ margin: 0, fontSize: "12px", color: "var(--fg-dim, #957775)" }}>
                 Resource: {f.affected_resource.locator}
               </p>
             </div>

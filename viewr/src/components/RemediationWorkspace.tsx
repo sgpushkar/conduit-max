@@ -442,7 +442,7 @@ export default function RemediationWorkspace({ run, onRunUpdate, onReset, onOpen
                   <span style={{ fontSize: "13px", color: "var(--fg-dim)" }}>Verdict:</span>
                   <span
                     style={{
-                      fontSize: "11px",
+                      fontSize: "12px",
                       fontWeight: 700,
                       padding: "2px 10px",
                       borderRadius: 999,
@@ -512,7 +512,7 @@ export default function RemediationWorkspace({ run, onRunUpdate, onReset, onOpen
                   <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
                     <span
                       style={{
-                        fontSize: "10px",
+                        fontSize: "12px",
                         fontWeight: 700,
                         padding: "2px 8px",
                         borderRadius: 999,
@@ -535,7 +535,7 @@ export default function RemediationWorkspace({ run, onRunUpdate, onReset, onOpen
                     <b>{chk.name}</b>
                   </div>
                   {chk.exit_code !== null && (
-                    <span style={{ fontSize: "11px", color: "var(--fg-dim)", fontFamily: "var(--font-mono)" }}>
+                    <span style={{ fontSize: "12px", color: "var(--fg-dim)", fontFamily: "var(--font-mono)" }}>
                       code {chk.exit_code}
                     </span>
                   )}

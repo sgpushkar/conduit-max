@@ -218,7 +218,7 @@ export default function RepoExplorerModal({
                     onClose();
                     onOpenAuth();
                   }}
-                  style={{ fontSize: "11px", padding: "4px 10px", gap: 5, flexShrink: 0 }}
+                  style={{ fontSize: "12px", padding: "4px 10px", gap: 5, flexShrink: 0 }}
                 >
                   <Github size={12} />
                   <span>Continue with GitHub</span>
@@ -289,18 +289,18 @@ export default function RepoExplorerModal({
                     </span>
 
                     {r.private ? (
-                      <span className="brand-badge" style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: "10px" }}>
+                      <span className="brand-badge" style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: "12px" }}>
                         <Lock size={9} /> Private
                       </span>
                     ) : (
-                      <span className="brand-badge" style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: "10px" }}>
+                      <span className="brand-badge" style={{ display: "inline-flex", alignItems: "center", gap: 3, fontSize: "12px" }}>
                         <Globe size={9} /> Public
                       </span>
                     )}
 
                     <span
                       style={{
-                        fontSize: "10px",
+                        fontSize: "12px",
                         fontWeight: 600,
                         textTransform: "uppercase",
                         padding: "1px 6px",
@@ -329,7 +329,7 @@ export default function RepoExplorerModal({
                     </p>
                   )}
 
-                  <div style={{ display: "flex", alignItems: "center", gap: 12, fontSize: "11px", color: "var(--fg-dim)", marginTop: 2 }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 12, fontSize: "12px", color: "var(--fg-dim)", marginTop: 2 }}>
                     {r.language && (
                       <span style={{ display: "inline-flex", alignItems: "center", gap: 5 }}>
                         <span style={{ width: 7, height: 7, borderRadius: "50%", background: langColor }} />

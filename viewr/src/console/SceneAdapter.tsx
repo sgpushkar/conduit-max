@@ -156,7 +156,7 @@ export default function SceneAdapter({
         <span
           data-testid="scene-mode-badge"
           style={{
-            fontSize: 11,
+            fontSize: 12,
             fontWeight: 600,
             padding: "4px 10px",
             borderRadius: 999,
@@ -246,7 +246,7 @@ export default function SceneAdapter({
               <span
                 data-testid={`scene-node-status-${node.agent_id}`}
                 style={{
-                  fontSize: 11,
+                  fontSize: 12,
                   padding: "2px 8px",
                   borderRadius: 999,
                   background: node.badgeBg,
@@ -256,12 +256,12 @@ export default function SceneAdapter({
                 {node.status}
               </span>
             </div>
-            <span style={{ fontSize: 11, color: "var(--fg-muted, #bfa3a1)", overflowWrap: "anywhere" }}>
+            <span style={{ fontSize: 12, color: "var(--fg-muted, #bfa3a1)", overflowWrap: "anywhere" }}>
               {node.summary}
               {node.attempt !== null ? ` (attempt #${node.attempt})` : ""}
             </span>
             {!use2DFallback && (
-              <span style={{ fontSize: 10, color: "var(--fg-dim, #957775)" }}>
+              <span style={{ fontSize: 12, color: "var(--fg-dim, #957775)" }}>
                 coords: [{node.position.join(", ")}] · pulse: {node.pulse ? "active" : "static"}
               </span>
             )}
@@ -271,7 +271,7 @@ export default function SceneAdapter({
 
       <footer
         style={{
-          fontSize: 11,
+          fontSize: 12,
           color: "var(--fg-muted, #bfa3a1)",
           display: "flex",
           flexWrap: "wrap",

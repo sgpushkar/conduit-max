@@ -49,7 +49,7 @@ function EvidenceRefList({ refs }: { refs: EvidenceRef[] }) {
               background: "var(--bg-input, #0f0708)",
               border: "1px solid var(--border-subtle, #341416)",
               color: "var(--fg-main, #f5e9e6)",
-              fontSize: 11,
+              fontSize: 12,
               whiteSpace: "pre-wrap",
               wordBreak: "break-word",
             }}
@@ -57,7 +57,7 @@ function EvidenceRefList({ refs }: { refs: EvidenceRef[] }) {
             {ev.excerpt_redacted}
           </pre>
           {ev.limitations.length > 0 && (
-            <div style={{ fontSize: 11, color: "var(--amber, #f5c04a)" }}>
+            <div style={{ fontSize: 12, color: "var(--amber, #f5c04a)" }}>
               Limitations: {ev.limitations.join(" | ")}
             </div>
           )}
@@ -105,7 +105,7 @@ export default function InspectionFeed({
         {scenarioLabel && (
           <span
             style={{
-              fontSize: 11,
+              fontSize: 12,
               fontWeight: 600,
               padding: "4px 10px",
               borderRadius: 999,
@@ -155,7 +155,7 @@ export default function InspectionFeed({
             <strong style={{ fontSize: 13 }}>
               Disconnect Follow-Up Gap — Target: {disconnectGap.target_id}
             </strong>
-            <span style={{ fontSize: 11, fontWeight: 600 }}>
+            <span style={{ fontSize: 12, fontWeight: 600 }}>
               no host action
             </span>
           </div>
@@ -165,7 +165,7 @@ export default function InspectionFeed({
             <strong>{disconnectGap.affected_domains.join(", ") || "unspecified"}</strong>
             {disconnectGap.disconnected_at ? ` · Disconnected at ${disconnectGap.disconnected_at}` : ""}
           </div>
-          <div style={{ fontSize: 11, color: "var(--amber, #f5c04a)" }}>
+          <div style={{ fontSize: 12, color: "var(--amber, #f5c04a)" }}>
             Follow-up required: {disconnectGap.follow_up_required ? "yes" : "no"} · Read-only gap recorded; reconnect must be performed outside this console. No host action available.
           </div>
         </div>
@@ -209,7 +209,7 @@ export default function InspectionFeed({
                   </div>
                   <span
                     style={{
-                      fontSize: 11,
+                      fontSize: 12,
                       padding: "2px 8px",
                       borderRadius: 999,
                       background: "var(--bg-card-hover, #1e0c0d)",
@@ -238,7 +238,7 @@ export default function InspectionFeed({
                   >
                     {factEntries.map(([key, value]) => (
                       <div key={key}>
-                        <dt style={{ fontSize: 11, color: "var(--fg-muted, #bfa3a1)" }}>{key}</dt>
+                        <dt style={{ fontSize: 12, color: "var(--fg-muted, #bfa3a1)" }}>{key}</dt>
                         <dd style={{ margin: "2px 0 0", fontSize: 12, color: "var(--fg-main, #f5e9e6)", wordBreak: "break-word" }}>
                           <code>{formatFactValue(value)}</code>
                         </dd>

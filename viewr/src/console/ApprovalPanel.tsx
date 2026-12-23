@@ -420,7 +420,7 @@ export default function ApprovalPanel({
           </strong>
           {statusMessage.text}
           {statusMessage.requestId && (
-            <span style={{ display: "block", fontSize: 11, marginTop: 4, opacity: 0.85 }}>
+            <span style={{ display: "block", fontSize: 12, marginTop: 4, opacity: 0.85 }}>
               Request ID: <code>{statusMessage.requestId}</code>
             </span>
           )}

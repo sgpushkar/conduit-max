@@ -362,5 +362,5 @@ const smallBtn: React.CSSProperties = {
   background: "var(--bg-card-hover, #1e0c0d)",
   color: "var(--fg-main, #f5e9e6)",
   cursor: "pointer",
-  fontSize: 11,
+  fontSize: 12,
 };

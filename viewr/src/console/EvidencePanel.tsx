@@ -72,7 +72,7 @@ export function buildAttemptExportPayload(params: {
 
 function EvidenceChips({ refs }: { refs: EvidenceRef[] }) {
   if (refs.length === 0) {
-    return <span style={{ fontSize: 11, color: "var(--fg-muted, #bfa3a1)" }}>No evidence refs</span>;
+    return <span style={{ fontSize: 12, color: "var(--fg-muted, #bfa3a1)" }}>No evidence refs</span>;
   }
   return (
     <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
@@ -81,7 +81,7 @@ function EvidenceChips({ refs }: { refs: EvidenceRef[] }) {
           key={ev.id}
           title={ev.excerpt_redacted}
           style={{
-            fontSize: 11,
+            fontSize: 12,
             padding: "2px 8px",
             borderRadius: 999,
             background: "var(--bg-card-hover, #1e0c0d)",
@@ -278,35 +278,35 @@ export default function EvidencePanel({
           }}
         >
           <div>
-            <dt style={{ color: "var(--fg-muted, #bfa3a1)", fontSize: 11 }}>Languages</dt>
+            <dt style={{ color: "var(--fg-muted, #bfa3a1)", fontSize: 12 }}>Languages</dt>
             <dd style={{ margin: "2px 0 0" }}>{repoContext.languages.join(", ") || "not reported"}</dd>
           </div>
           <div>
-            <dt style={{ color: "var(--fg-muted, #bfa3a1)", fontSize: 11 }}>Frameworks</dt>
+            <dt style={{ color: "var(--fg-muted, #bfa3a1)", fontSize: 12 }}>Frameworks</dt>
             <dd style={{ margin: "2px 0 0" }}>{repoContext.frameworks.join(", ") || "not reported"}</dd>
           </div>
           <div>
-            <dt style={{ color: "var(--fg-muted, #bfa3a1)", fontSize: 11 }}>Manifests</dt>
+            <dt style={{ color: "var(--fg-muted, #bfa3a1)", fontSize: 12 }}>Manifests</dt>
             <dd style={{ margin: "2px 0 0" }}><code>{repoContext.manifests.join(", ") || "not reported"}</code></dd>
           </div>
           <div>
-            <dt style={{ color: "var(--fg-muted, #bfa3a1)", fontSize: 11 }}>Entry Points</dt>
+            <dt style={{ color: "var(--fg-muted, #bfa3a1)", fontSize: 12 }}>Entry Points</dt>
             <dd style={{ margin: "2px 0 0" }}><code>{repoContext.entry_points.join(", ") || "not reported"}</code></dd>
           </div>
           <div>
-            <dt style={{ color: "var(--fg-muted, #bfa3a1)", fontSize: 11 }}>Routes</dt>
+            <dt style={{ color: "var(--fg-muted, #bfa3a1)", fontSize: 12 }}>Routes</dt>
             <dd style={{ margin: "2px 0 0" }}><code>{repoContext.routes.join(", ") || "not reported"}</code></dd>
           </div>
           <div>
-            <dt style={{ color: "var(--fg-muted, #bfa3a1)", fontSize: 11 }}>Declared Ports</dt>
+            <dt style={{ color: "var(--fg-muted, #bfa3a1)", fontSize: 12 }}>Declared Ports</dt>
             <dd style={{ margin: "2px 0 0" }}><code>{repoContext.declared_ports.join(", ") || "not reported"}</code></dd>
           </div>
           <div>
-            <dt style={{ color: "var(--fg-muted, #bfa3a1)", fontSize: 11 }}>Configs</dt>
+            <dt style={{ color: "var(--fg-muted, #bfa3a1)", fontSize: 12 }}>Configs</dt>
             <dd style={{ margin: "2px 0 0" }}><code>{repoContext.configs.join(", ") || "not reported"}</code></dd>
           </div>
           <div>
-            <dt style={{ color: "var(--fg-muted, #bfa3a1)", fontSize: 11 }}>Test Roots</dt>
+            <dt style={{ color: "var(--fg-muted, #bfa3a1)", fontSize: 12 }}>Test Roots</dt>
             <dd style={{ margin: "2px 0 0" }}><code>{repoContext.test_roots.join(", ") || "not reported"}</code></dd>
           </div>
         </dl>
@@ -389,7 +389,7 @@ export default function EvidencePanel({
                     <strong>{finding.title}</strong> · <code>{finding.id}</code> · layer:{" "}
                     <strong>{finding.layer}</strong>
                   </div>
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6, fontSize: 11 }}>
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 6, fontSize: 12 }}>
                     <span
                       data-testid={`finding-severity-${finding.id}`}
                       style={{
@@ -506,7 +506,7 @@ export default function EvidencePanel({
               <span
                 data-testid="displayed-review-verdict"
                 style={{
-                  fontSize: 11,
+                  fontSize: 12,
                   fontWeight: 600,
                   padding: "2px 8px",
                   borderRadius: 999,
@@ -517,7 +517,7 @@ export default function EvidencePanel({
               >
                 {displayedReview.verdict}
               </span>
-              <span style={{ fontSize: 11, color: "var(--fg-muted, #bfa3a1)" }}>
+              <span style={{ fontSize: 12, color: "var(--fg-muted, #bfa3a1)" }}>
                 digest: <code>{displayedReview.artifact_digest}</code>
               </span>
             </div>
@@ -626,7 +626,7 @@ export default function EvidencePanel({
               <h5 style={{ margin: 0, fontSize: 13 }}>
                 Inert Host Instructions (`host_instruction`) — Export-Only
               </h5>
-              <p style={{ margin: "2px 0 0", fontSize: 11, color: "var(--amber, #f5c04a)" }}>
+              <p style={{ margin: "2px 0 0", fontSize: 12, color: "var(--amber, #f5c04a)" }}>
                 Inert operator instructions only. No host application or execution is supported in this console.
               </p>
             </div>
@@ -687,7 +687,7 @@ export default function EvidencePanel({
                     background: "var(--bg-card, #170a0b)",
                     border: "1px solid var(--border-subtle, #341416)",
                     color: "var(--fg-main, #f5e9e6)",
-                    fontSize: 11,
+                    fontSize: 12,
                     whiteSpace: "pre-wrap",
                   }}
                 >

@@ -182,7 +182,7 @@ export default function ScannerHero({ user, onLaunch, busy, onOpenAuth, serverTo
             <button
               type="button"
               onClick={() => setIsExplorerOpen(true)}
-              style={{ fontSize: "11px", color: "var(--accent)", textDecoration: "underline" }}
+              style={{ fontSize: "12px", color: "var(--accent)", textDecoration: "underline" }}
             >
               Change
             </button>
@@ -323,7 +323,7 @@ export default function ScannerHero({ user, onLaunch, busy, onOpenAuth, serverTo
                         <button
                           type="button"
                           onClick={onOpenAuth}
-                          style={{ color: "var(--accent)", fontSize: "11px", display: "inline-flex", alignItems: "center", gap: 4 }}
+                          style={{ color: "var(--accent)", fontSize: "12px", display: "inline-flex", alignItems: "center", gap: 4 }}
                         >
                           <Github size={11} />
                           <span>Continue with GitHub</span>
