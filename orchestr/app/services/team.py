@@ -92,6 +92,16 @@ class ServerCheck:
             config_path=self.check.config_path,
             clock=FixedClock(self.check.taken_at))))
 
+    def deployment(self, run: Run) -> dict:
+        """Is the scanned repository on this server? Only as true as the file the server's owner made."""
+        if not self.check.deployed:
+            return dict(status="unknown")
+        repo, commit = self.check.deployed
+        scanned = run.repo_url.rstrip("/").removesuffix(".git").lower()
+        status = ("other_repo" if scanned != f"https://github.com/{repo}".lower()
+                  else "same" if commit == run.base_sha else "other_version")
+        return dict(status=status, repo=repo, commit=commit)
+
 
 def server_checks(owner: str) -> dict[str, ServerCheck | str]:
     """Server name to its check, or to the reason it cannot be used."""
@@ -332,6 +342,8 @@ async def execute(run: Run, work, pipeline, store, *, clone, patch, review, test
             raise ValueError("repository context unavailable")
         row = selected(run)
         result = correlate(run, row.bind(run) if isinstance(row, ServerCheck) else row, context)
+        if isinstance(row, ServerCheck):
+            result["deployment"] = row.deployment(run)
         await guard()
         run.infrastructure = result
         return "patch" if run.scan.findings else END

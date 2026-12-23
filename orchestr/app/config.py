@@ -52,5 +52,6 @@ REDIS_URL = os.getenv("REDIS_URL", "")
 TOKEN_ENCRYPTION_KEY = os.getenv("TOKEN_ENCRYPTION_KEY", "")
 WORKER_CONCURRENCY = 1  # one run, and so one agent, at a time
 USE_QUEUE = bool(DATABASE_URL and REDIS_URL)
+RUNS_DIR = os.getenv("RUNS_DIR", "")  # without Postgres: save signed-in users' runs in this folder
 WORKSPACE_DIR = Path(os.getenv("WORKSPACE_DIR", str(Path(__file__).resolve().parents[2] / "workspaces")))
 WORKSPACE_DIR.mkdir(parents=True, exist_ok=True)

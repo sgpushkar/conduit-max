@@ -46,6 +46,7 @@ async def targets(s: Session = Depends(current)):
     rows = _records(s)
     listed = [dict(sample, target_id=name, repo_url=None,
                    **(dict(label=name, last_heartbeat_at=check.check.taken_at, gaps=check.check.gaps,
+                           installed=check.check.deployed and check.check.deployed[0],
                            allowed_domains=sample["allowed_domains"] + ["reverse_proxy"] * bool(check.check.proxies))
                       if isinstance(check, team.ServerCheck) else dict(label=f"{name}: {check}", status="offline")))
               for name, check in checks.items() if not isinstance(rows.get(name), team.Recording)]
@@ -56,6 +57,12 @@ async def targets(s: Session = Depends(current)):
                 for r in rows.values() if isinstance(r, team.Recording)]
 
 
+def _own_past_run(run, s):
+    """The owner may still read a finished run after its server check expires or is replaced. Actions may not use it."""
+    return (run.policy.get("server_check") is True and run.user_id == s.user_id == config.OWNER_ID
+            and run.state in TERMINAL | {RunState.awaiting_approval})
+
+
 def _check_target(run, s):
     if run.target_id and not team.is_sample(run):
         row = _records(s).get(run.target_id)
@@ -63,11 +70,12 @@ def _check_target(run, s):
             raise HTTPException(403, "Target access expired or revoked")
 
 
-async def _get(run_id: str, s: Session) -> Run:
+async def _get(run_id: str, s: Session, *, read=False) -> Run:
     r = await orch.load(run_id)
     if not r or r.user_id != s.user_id:
         raise HTTPException(404, "Run not found")
-    _check_target(r, s)
+    if not (read and _own_past_run(r, s)):
+        _check_target(r, s)
     return r
 
 
@@ -75,7 +83,7 @@ async def _get(run_id: str, s: Session) -> Run:
 async def list_runs(limit: int = 30, s: Session = Depends(current)):
     rows = await orch.list_runs(s.user_id, limit=max(1, min(limit, 100)))
     allowed = _records(s) if any(r.target_id and not team.is_sample(r) for r in rows) else {}
-    return [r for r in rows if not r.target_id or team.is_sample(r) or
+    return [r for r in rows if not r.target_id or team.is_sample(r) or _own_past_run(r, s) or
             (r.target_id in allowed and allowed[r.target_id].pin() == r.target_pin)]
 
 
@@ -119,6 +127,7 @@ async def create_run(req: RunCreate, s: Session = Depends(csrf)):
         run.policy["repository_id"] = info["id"]
     if record:
         run.target_pin = record.pin()
+        run.policy["server_check"] = isinstance(record, team.ServerCheck)
     run.policy["guest"] = guest
     try:
         await orch.start(run, effective_token)
@@ -129,7 +138,7 @@ async def create_run(req: RunCreate, s: Session = Depends(csrf)):
 
 @router.get("/{run_id}", response_model=Run)
 async def get_run(run_id: str, s: Session = Depends(current)):
-    return await _get(run_id, s)
+    return await _get(run_id, s, read=True)
 
 
 @router.get("/{run_id}/events")
@@ -169,7 +178,7 @@ async def stream_run_events(run_id: str, request: Request, s: Session = Depends(
 
 @router.get("/{run_id}/report")
 async def report(run_id: str, version: Literal["legacy", "1.0.0"] = "legacy", s: Session = Depends(current)):
-    r = await _get(run_id, s)
+    r = await _get(run_id, s, read=True)
     if r.state not in TERMINAL | {RunState.awaiting_approval}:
         raise HTTPException(409, "Run not finished")
     if version == "1.0.0":
@@ -182,7 +191,7 @@ async def report(run_id: str, version: Literal["legacy", "1.0.0"] = "legacy", s:
 
 @router.get("/{run_id}/diff")
 async def diff(run_id: str, download: bool = False, s: Session = Depends(current)):
-    r = await _get(run_id, s)
+    r = await _get(run_id, s, read=True)
     if not r.patch or not r.patch.diff:
         raise HTTPException(404, "No patch")
     if download:
@@ -249,7 +258,7 @@ async def cancel(run_id: str, s: Session = Depends(csrf)):
 
 @router.get("/{run_id}/pull-request")
 async def pull_request(run_id: str, s: Session = Depends(current)):
-    r = await _get(run_id, s)
+    r = await _get(run_id, s, read=True)
     if not r.pr_url:
         raise HTTPException(404, "No pull request was created")
     return {"pr_url": r.pr_url}

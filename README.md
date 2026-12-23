@@ -51,7 +51,7 @@ The bounded LangGraph workflow requires an approved review, patch integrity, a c
 Create an OAuth App, callback `http://localhost:8000/auth/github/callback`, and put the id/secret in `orchestr/.env`. Scopes requested: `repo` (clone private repos, push a branch, open PRs) and `read:user`. `repo` is broader than ideal; a GitHub App with per-repo contents + pull-requests write is the better production choice and is not implemented.
 
 ## Postgres + Redis + queue mode (v3)
-Optional. Set both `DATABASE_URL` and `REDIS_URL` in `orchestr/.env` and runs persist in Postgres 16 (via PgBouncer, transaction mode) while the pipeline runs in an `arq` worker on Redis 7. Leave them unset and everything stays in memory as before.
+Optional. Set both `DATABASE_URL` and `REDIS_URL` in `orchestr/.env` and runs persist in Postgres 16 (via PgBouncer, transaction mode) while the pipeline runs in an `arq` worker on Redis 7. Leave them unset and runs stay in memory, or set `RUNS_DIR` to a folder to save the runs of signed-in GitHub users there. The sandbox does this, so runs survive a restart or rebuild.
 
 Host ports in `docker-compose.yml` are configurable with `POSTGRES_PORT` (default `5432`), `PGBOUNCER_PORT` (default `6432`) and `REDIS_PORT` (default `6379`).
 
@@ -120,7 +120,7 @@ docker exec -i conduit-sandbox bash -s < orchestr/scripts/check_code_layer.sh
 ### Infrastructure facts
 
 - Demo: tick "Also inspect the sample server" on the bundled fixture. Its data is made up and labelled so.
-- Your own server: copy `orchestr/inspection/server_check.sh` there and run `sudo bash server_check.sh --expected-port 8000 nginx.service > my-server.txt`. It needs no Python, only reads, and reports every open port, the firewall and the web proxy. Name each port you meant to open with `--expected-port`; 80 and 443 are never flagged. Without `sudo`, firewall rules, port owners and the proxy configuration are usually unavailable.
+- Your own server: copy `orchestr/inspection/server_check.sh` there and run `sudo bash server_check.sh --expected-port 8000 nginx.service > my-server.txt`. It needs no Python, only reads, and reports every open port, the firewall and the web proxy. Name each port you meant to open with `--expected-port`; 80 and 443 are never flagged. Add `--app /srv/my-app`, the folder your app was cloned into, and each run says if that server has the repository and commit you scanned. It reads only the GitHub name and commit. Without `sudo`, firewall rules, port owners and the proxy configuration are usually unavailable.
 - Put that file in `server-checks/`, set `CONDUIT_OWNER_ID` in `orchestr/.env` to your numeric GitHub user id, and choose the server under "Server to check". It works for any of your repositories for 24 hours. Replacing or deleting the file also hides the runs that used it, so give a new check a new name to keep them.
 - `python -m inspection.collect --help` is the older way: it writes a file for one exact commit, which `CONDUIT_TARGET_RECORDS` points to.
 

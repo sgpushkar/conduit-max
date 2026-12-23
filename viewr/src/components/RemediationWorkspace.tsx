@@ -22,6 +22,22 @@ interface RemediationWorkspaceProps {
   onOpenAuth?: () => void;
 }
 
+function DeploymentNote({ run }: { run: Run }) {
+  const found = run.infrastructure?.deployment;
+  if (!found) return null;
+  const server = run.target_id, installed = found.commit?.slice(0, 7), scanned = run.base_sha.slice(0, 7);
+  const [title, text] = {
+    same: [`Installed on ${server}`, `The server has the same commit you scanned (${scanned}).`],
+    other_version: [`${server} has a different version`,
+      `It has commit ${installed} and you scanned ${scanned}, so the code findings may not match what is installed.`],
+    other_repo: [`This repository is not what ${server} has installed`,
+      `It has ${found.repo}, so the server findings are about a different app.`],
+    unknown: [`Can't tell if this repository is on ${server}`,
+      "Run the server check again with --app and the folder your app was cloned into."],
+  }[found.status];
+  return <p role="status" className={`deployment-note ${found.status}`}><b>{title}</b> {text}</p>;
+}
+
 export default function RemediationWorkspace({ run, onRunUpdate, onReset, onOpenAuth }: RemediationWorkspaceProps) {
   const [activeTab, setActiveTab] = useState<"findings" | "diff" | "review" | "tests">("findings");
   const [copiedDiff, setCopiedDiff] = useState<"idle" | "copied" | "failed">("idle");
@@ -185,6 +201,8 @@ export default function RemediationWorkspace({ run, onRunUpdate, onReset, onOpen
           )}
         </div>
       </div>
+
+      <DeploymentNote run={run} />
 
       {/* DELIVERY: next to the verdict, so nobody has to scroll past the results to find it */}
       {canDecide && !deliverable && <p role="alert">Delivery unavailable. Check the current artifact and any pending delivery before retrying.</p>}

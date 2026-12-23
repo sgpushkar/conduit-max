@@ -1,5 +1,6 @@
-import { Clock, ShieldCheck, ShieldAlert, XCircle, GitPullRequest } from "lucide-react";
+import { Clock } from "lucide-react";
 import { Run } from "../lib/api";
+import { outcome, OutcomeIcon, shortRepo } from "./PastRuns";
 
 interface RunHistoryPanelProps {
   runs: Run[];
@@ -10,8 +11,6 @@ interface RunHistoryPanelProps {
 export default function RunHistoryPanel({ runs, activeRunId, onSelectRun }: RunHistoryPanelProps) {
   if (runs.length === 0) return null;
 
-  const shortRepo = (url: string) => url.replace(/^https?:\/\/github\.com\//, "");
-
   return (
     <section aria-label="Recent Runs" className="run-history">
       <h2 className="run-history-title">
@@ -20,7 +19,7 @@ export default function RunHistoryPanel({ runs, activeRunId, onSelectRun }: RunH
       </h2>
 
       <div className="run-history-list">
-        {runs.map((r) => (
+        {runs.slice(0, 8).map((r) => (
           <button
             key={r.id}
             type="button"
@@ -29,17 +28,9 @@ export default function RunHistoryPanel({ runs, activeRunId, onSelectRun }: RunH
             title={shortRepo(r.repo_url)}
             onClick={() => onSelectRun(r)}
           >
-            {r.pr_url ? (
-              <GitPullRequest size={13} color="var(--emerald)" />
-            ) : r.verified ? (
-              <ShieldCheck size={13} color="var(--emerald)" />
-            ) : r.state === "failed" || r.state === "rejected" ? (
-              <XCircle size={13} color="var(--crimson)" />
-            ) : (
-              <ShieldAlert size={13} color="var(--amber)" />
-            )}
+            <OutcomeIcon run={r} />
             <span className="run-history-repo">{shortRepo(r.repo_url)}</span>
-            <span className="run-history-state">{r.state}</span>
+            <span className="run-history-state">{outcome(r).label}</span>
           </button>
         ))}
       </div>

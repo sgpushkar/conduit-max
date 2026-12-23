@@ -9,7 +9,7 @@ services:
     init: true
     env_file: ["${CONDUIT_ENV_FILE:-orchestr/.env}"]
     environment:
-      DATABASE_URL: ""   # runs stay in memory
+      DATABASE_URL: ""   # runs are saved in the workspaces volume
       REDIS_URL: ""
       FRONTEND_URL: "http://localhost:${SANDBOX_PORT:-8000}"   # this container serves the UI too
     ports: ["127.0.0.1:${SANDBOX_PORT:-8000}:8000"]

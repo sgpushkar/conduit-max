@@ -9,6 +9,7 @@ import ScannerHero from "./components/ScannerHero";
 import PipelineBoard from "./components/PipelineBoard";
 import RemediationWorkspace from "./components/RemediationWorkspace";
 import ArchitecturePrinciples from "./components/ArchitecturePrinciples";
+import PastRuns from "./components/PastRuns";
 import RunHistoryPanel from "./components/RunHistoryPanel";
 import RunReports from "./components/RunReports";
 import {
@@ -93,7 +94,7 @@ export default function App() {
   const refreshHistory = async () => {
     const guard = session.beginRequest(null);
     try {
-      const rows = await listRuns(15);
+      const rows = await listRuns(50);
       session.applyIfCurrent(guard, () => setRecentRuns(rows));
     } catch {
       // ignore if not signed in yet
@@ -107,7 +108,7 @@ export default function App() {
         run.local_path == null && existing?.local_path
           ? { ...run, local_path: existing.local_path }
           : run;
-      return [merged, ...prev.filter((r) => r.id !== run.id)].slice(0, 15);
+      return [merged, ...prev.filter((r) => r.id !== run.id)].slice(0, 50);
     });
   };
 
@@ -317,6 +318,7 @@ export default function App() {
             onOpenAuth={() => setIsAuthModalOpen(true)}
             serverTokenConfigured={config.server_token_configured}
           />
+          {user?.has_token && <PastRuns runs={recentRuns} onSelectRun={(r) => { setActiveRun(r); window.scrollTo(0, 0); }} />}
         </div>
 
         {globalError && (

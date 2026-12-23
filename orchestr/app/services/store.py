@@ -1,6 +1,10 @@
+import logging
+import os
+from datetime import datetime, timezone
+from pathlib import Path
 from threading import Lock
 
-from app.models.schemas import Run, RunState, TERMINAL
+from app.models.schemas import Run, RunState, StageEvent, TERMINAL
 
 
 class MemoryStore:
@@ -62,3 +66,48 @@ class MemoryStore:
 
     async def protected_run_ids(self) -> list[str]:
         return [r.id for r in self.runs.values() if r.state not in TERMINAL]
+
+
+class DiskStore(MemoryStore):
+    """Also writes the runs of GitHub users to a folder, so a restart keeps them. One process only."""
+
+    def __init__(self, folder: Path):
+        self.runs, self._cancel, self.folder = {}, set(), folder
+        folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+        for path in folder.glob("*.json"):
+            try:
+                run = Run.model_validate_json(path.read_bytes())
+            except (OSError, ValueError):
+                logging.getLogger(__name__).warning("Skipped an unreadable saved run: %s", path.name)
+                continue
+            self.runs[run.id] = run
+            if run.state not in TERMINAL and run.state != RunState.awaiting_approval:
+                run.state, run.verified, run.partial = RunState.failed, False, False
+                run.error = "CONDUIT restarted before this run finished"
+                run.history.append(StageEvent(state=run.state, at=datetime.now(timezone.utc), note=run.error))
+                self._write(run)
+
+    def _write(self, run: Run):
+        if not run.user_id.isdigit():  # guest and demo ids are random: nobody can sign in to them again
+            return
+        path = self.folder / f"{run.id}.json"
+        new = path.with_suffix(".new")  # a crash while writing must not damage the saved run
+        with open(os.open(new, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as file:
+            file.write(run.model_dump_json())
+        os.replace(new, path)
+
+    async def save(self, run):
+        await super().save(run)
+        self._write(run)
+
+    async def reserve(self, run, limit):
+        reserved = await super().reserve(run, limit)
+        if reserved:
+            self._write(run)
+        return reserved
+
+    async def claim_delivery(self, run, action, branch, automatic):
+        claimed = await super().claim_delivery(run, action, branch, automatic)
+        if claimed:
+            self._write(run)
+        return claimed

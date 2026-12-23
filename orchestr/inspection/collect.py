@@ -105,7 +105,7 @@ class ReplayRunner:
             if line.startswith("| ") and body is not None:
                 body.append(line[2:])
                 continue
-            header = re.fullmatch(r"\[(os_info|listening_ports|firewall_summary|proxies|nginx_config|service_metadata [\w@.:-]+)\] "
+            header = re.fullmatch(r"\[(os_info|listening_ports|firewall_summary|proxies|nginx_config|deployed_app|service_metadata [\w@.:-]+)\] "
                                   r"(missing|exit=\d{1,3})", line, re.ASCII)
             if not header or header[1] in self.sections:
                 raise ValueError("unexpected line in the server check file")
@@ -117,8 +117,17 @@ class ReplayRunner:
         self.proxies = names
         # A label for the finding. The script printed the config, so nothing is opened here.
         self.config_path = f"/etc/{names[0]}" if names else None
+        self.deployed = None  # (GitHub "owner/name", commit) of the app folder, when the script was given one
+        status, body = self.sections.get("deployed_app", ("", []))
+        if status == "exit=0":
+            app = re.fullmatch(r"([A-Za-z0-9-]{1,39}/[\w.-]{1,100}) ([0-9a-f]{40})", "\n".join(body), re.ASCII)
+            if not app:
+                raise ValueError("unexpected app version in the server check file")
+            self.deployed = app.groups()
         self.units = [name.split()[1] for name in self.sections if " " in name]
         labels = {"os_info": "system version", "listening_ports": "open ports", "firewall_summary": "firewall rules"}
+        if "deployed_app" in self.sections:
+            labels["deployed_app"] = "installed app version"
         if names:
             labels["nginx_config"] = "proxy configuration"
         self.gaps = [labels.get(name) or name.replace("service_metadata", "service")

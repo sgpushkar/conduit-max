@@ -12,3 +12,27 @@
 @media(max-width:620px){.console-switch button {font-size:12px;padding:9px}.console-stack {gap:16px}.console-stack section {overflow-x:auto}}
 .link-button {font:inherit;font-size:12px;padding:0;border:0;background:none;color:var(--fg-muted,#bfa3a1);text-decoration:underline;cursor:pointer}
 .link-button:hover {color:var(--fg-main,#f5e9e6)}
+.deployment-note {margin:0;padding:12px 16px;font-size:13px;color:var(--fg-muted);background:var(--bg-input);border:1px solid var(--border-subtle);border-radius:12px}
+.deployment-note b {display:block;color:var(--fg-main)}
+.deployment-note.same {border-color:var(--emerald-border)}
+.deployment-note.same b {color:var(--emerald)}
+.deployment-note.other_version,.deployment-note.other_repo {border-color:var(--amber-border)}
+.deployment-note.other_version b,.deployment-note.other_repo b {color:var(--amber)}
+.past-runs {margin-top:32px}
+.past-runs header {margin-bottom:12px}
+.past-runs h2 {font-size:20px;font-weight:600}
+.past-runs header p {font-size:14px;color:var(--fg-muted)}
+.past-runs ul {list-style:none;border-top:1px solid var(--border-subtle)}
+.past-runs li {border-bottom:1px solid var(--border-subtle)}
+.past-runs li button {display:flex;align-items:center;gap:14px;width:100%;padding:12px 8px;font-size:13px;text-align:left;color:var(--fg-main)}
+.past-runs li button:hover {background:var(--bg-card-hover)}
+.past-runs li svg {flex-shrink:0}
+.past-run-main {flex:1;min-width:0;overflow-wrap:anywhere}
+.past-run-main b,.past-run-main span {display:block}
+.past-run-main span,.past-runs time {color:var(--fg-muted)}
+.past-runs time {width:120px;text-align:right}
+.past-run-result {font-weight:600;white-space:nowrap}
+.past-run-result.good {color:var(--emerald)}
+.past-run-result.warn {color:var(--amber)}
+.past-run-result.bad {color:var(--crimson)}
+@media(max-width:620px){.past-runs time {display:none}}

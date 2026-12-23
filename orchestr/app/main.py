@@ -1,4 +1,5 @@
 from contextlib import asynccontextmanager
+from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
@@ -25,6 +26,9 @@ async def lifespan(_):
         runs.run_limiter.set_redis(pool)
         orchestrator.store, orchestrator.queue = PgStore(make_sessionmaker(engine), pool), pool
         app.state.ping = lambda: _ping(engine, pool, text)
+    elif config.RUNS_DIR:
+        from app.services.store import DiskStore
+        orchestrator.store = DiskStore(Path(config.RUNS_DIR))
     try:
         yield
     finally:
@@ -57,7 +61,7 @@ async def health():
 @app.get("/api/runtime")
 async def runtime():
     if not config.USE_QUEUE:
-        return {"worker": "in process", "queue": "local", "database": "memory",
+        return {"worker": "in process", "queue": "local", "database": "saved on disk" if config.RUNS_DIR else "memory",
                 "sandbox": "two layers" if coderun.ENABLED else "unprobed" if config.ALLOW_DOCKER_TESTS else "disabled"}
     observations = await capabilities(orchestrator.queue)
     try:

@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import PipelineBoard from "../components/PipelineBoard";
 import RemediationWorkspace from "../components/RemediationWorkspace";
+import PastRuns from "../components/PastRuns";
 import RunHistoryPanel from "../components/RunHistoryPanel";
 import ScannerHero from "../components/ScannerHero";
 import * as api from "../lib/api";
@@ -216,6 +217,49 @@ it("shows the server choice in the form and keeps it when the repository changes
   fireEvent.click(screen.getByRole("button", { name: /Launch Remediation/ }));
   expect(launch.mock.calls[0][0]).toBe("https://github.com/a/b");
   expect(launch.mock.calls[0][5]).toBe("lab");
+});
+
+it("says if the scanned repository is what the server has installed", () => {
+  const show = (deployment?: NonNullable<Run["infrastructure"]>["deployment"]) => {
+    cleanup();
+    render(<RemediationWorkspace run={makeRun({ target_id: "lab", infrastructure: { deployment } })} onRunUpdate={vi.fn()} onReset={vi.fn()} />);
+  };
+  show({ status: "same", repo: "a/b", commit: "abc1234" });
+  expect(screen.getByRole("status")).toHaveTextContent("Installed on lab");
+  show({ status: "other_version", repo: "a/b", commit: "fff1234567" });
+  expect(screen.getByRole("status")).toHaveTextContent("commit fff1234 and you scanned abc1234");
+  show({ status: "other_repo", repo: "x/other", commit: "f" });
+  expect(screen.getByRole("status")).toHaveTextContent("It has x/other");
+  show({ status: "unknown" });
+  expect(screen.getByRole("status")).toHaveTextContent("Can't tell");
+  show(undefined);
+  expect(screen.queryByRole("status")).toBeNull();
+});
+
+it("warns before the scan when the server has another app", async () => {
+  const server = { target_id: "lab", label: "lab", repo_url: null, mode: "read_only", status: "active", last_heartbeat_at: null, installed: "Me/Shop" };
+  vi.spyOn(api, "listTargets").mockResolvedValue([server] as unknown as Awaited<ReturnType<typeof api.listTargets>>);
+  render(<ScannerHero user={{ login: "a", user_id: "1", demo: false, has_token: true, csrf: "c" } as api.Me}
+    onLaunch={vi.fn()} busy={false} onOpenAuth={vi.fn()} />);
+  await screen.findByRole("option", { name: "lab" });
+  fireEvent.change(screen.getByLabelText("Server to check"), { target: { value: "lab" } });
+  expect(screen.getByText(/lab has Me\/Shop installed, not the repository above/)).toBeInTheDocument();
+  fireEvent.change(screen.getByLabelText("Repository URL"), { target: { value: "https://github.com/me/shop.git" } });
+  expect(screen.getByText("This repository is installed on lab.")).toBeInTheDocument();
+});
+
+it("lists all past work with honest totals, failures included", () => {
+  const onSelect = vi.fn();
+  const failed = makeRun({ id: "f", repo_url: "https://github.com/a/broken", state: "failed", verified: false, error: "Tests failed" });
+  const clean = makeRun({ id: "c", repo_url: "https://github.com/a/clean", state: "completed", verified: false, scan: { status: "ok", note: "", findings: [] } });
+  const one = makeRun();
+  render(<PastRuns runs={[one, failed, clean]} onSelectRun={onSelect} />);
+  const found = 2 * one.scan!.findings.length;
+  expect(screen.getByText(new RegExp(`^3 scans, ${found} problems? found, 1 verified fix, 0 pull requests, 1 failed scan$`))).toBeInTheDocument();
+  expect(screen.getByText("Verified")).toBeInTheDocument();
+  expect(screen.getByText("No problems")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: /a\/broken Tests failed Failed/ }));
+  expect(onSelect).toHaveBeenCalledWith(failed);
 });
 
 it("never calls a partial fix verified", () => {

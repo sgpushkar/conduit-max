@@ -293,6 +293,27 @@ def test_starting_a_run_with_a_server_check(checks, monkeypatch, user, target, s
         assert client(user).get(f"/api/runs/{response.json()['id']}").status_code == 403
 
 
+async def test_the_owner_can_still_read_past_server_runs(checks, monkeypatch):
+    from app.api import runs
+    from app.models.schemas import Run
+    pin = team.servers("123")["vps"].pin()
+    old = Run(repo_url=URL, user_id="123", target_id="vps", target_pin=pin, state=RunState.awaiting_approval, policy={"server_check": True})
+    running = old.model_copy(update=dict(id="1" * 32, state=RunState.scanning))
+    recorded = old.model_copy(update=dict(id="2" * 32, policy={"server_check": False}))
+    foreign = old.model_copy(update=dict(id="3" * 32, user_id="456"))
+    monkeypatch.setattr(runs.orch, "store", store := type(runs.orch.store)())
+    monkeypatch.setattr(store, "runs", {r.id: r for r in (old, running, recorded, foreign)})
+    (checks / "vps.txt").unlink()
+    me = client("123")
+    assert [r["id"] for r in me.get("/api/runs").json()] == [old.id]
+    assert me.get(f"/api/runs/{old.id}").status_code == 200
+    assert [me.get(f"/api/runs/{r.id}").status_code for r in (running, recorded, foreign)] == [403, 403, 404]
+    assert me.post(f"/api/runs/{old.id}/reject").status_code == 403  # acting on it still needs a valid check
+    assert client("456").get("/api/runs").json() == []
+    monkeypatch.setattr(config, "OWNER_ID", "999")
+    assert me.get("/api/runs").json() == []
+
+
 @pytest.mark.parametrize("old,new,rule,present", [
     ("6379;", "3000;", "PROXY-BYPASS-001", False),  # forwards to a port that is not open
     ("0.0.0.0:6379", "127.0.0.1:6379", "PROXY-BYPASS-001", False),  # only the proxy can reach it
@@ -312,3 +333,28 @@ async def test_report_names_the_port(checks):
     from app.services.reports import bundle
     titles = [f["title"] for f in bundle(await infra_run())["infrastructure_security"]["findings"]]
     assert any("port 6379" in title for title in titles), titles
+
+
+APP = "[deployed_app] exit=0\n| Example/Example " + "a" * 40 + "\n[service_metadata"
+
+
+@pytest.mark.parametrize("section,sha,expected", [
+    (APP, "a" * 40, dict(status="same", repo="Example/Example", commit="a" * 40)),
+    (APP, "b" * 40, dict(status="other_version", repo="Example/Example", commit="a" * 40)),
+    (APP.replace("Example/Example", "someone/else"), "a" * 40, dict(status="other_repo", repo="someone/else", commit="a" * 40)),
+    ("[deployed_app] exit=1\n| nothing\n[service_metadata", "a" * 40, dict(status="unknown")),
+    ("[service_metadata", "a" * 40, dict(status="unknown")),
+])
+async def test_a_run_says_if_its_repository_is_on_the_server(checks, section, sha, expected):
+    (checks / "vps.txt").write_text(CHECK.replace("[service_metadata", section))
+    run = await infra_run(sha=sha)
+    assert run.state == RunState.completed and run.infrastructure["deployment"] == expected
+    listed = {t["target_id"]: t for t in client("123").get("/api/runs/targets").json()}["vps"]
+    assert listed["installed"] == expected.get("repo")
+    assert ("installed app version" in listed["gaps"]) == ("exit=1" in section)
+
+
+@pytest.mark.parametrize("line", ["a/b", "a/b " + "A" * 40, "a/b/c " + "a" * 40, "<b>/x " + "a" * 40, "a/b " + "a" * 40 + "\n| more"])
+def test_a_forged_app_version_is_refused(line):
+    with pytest.raises(ValueError):
+        collector.ReplayRunner(CHECK.replace("[service_metadata", f"[deployed_app] exit=0\n| {line}\n[service_metadata"))

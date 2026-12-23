@@ -14,6 +14,7 @@ export interface DeploymentTarget {
   policy_revision: number;
   token_generation: number;
   gaps?: string[];
+  installed?: string | null;
 }
 
 export interface RunLaunchPayload {
@@ -98,6 +99,8 @@ export default function TargetSelector({
   const selectedTarget = selectedTargetId
     ? targets.find((t) => t.target_id === selectedTargetId) ?? null
     : null;
+  const installedHere = repoUrl.trim().replace(/\/$/, "").replace(/\.git$/, "").toLowerCase() ===
+    `https://github.com/${selectedTarget?.installed}`.toLowerCase();
   const selectionInvalidated = Boolean(
     selectedTargetId && (!selectedTarget || !isTargetSelectable(selectedTarget))
   );
@@ -176,6 +179,11 @@ export default function TargetSelector({
               : " Every check worked."}
           </p>
         )}
+        {selectedTarget?.installed && (installedHere
+          ? <p style={{ margin: 0, fontSize: 12, color: "var(--emerald, #4ade9b)" }}>This repository is installed on {selectedTarget.label}.</p>
+          : <p role="status" style={{ margin: 0, fontSize: 12, color: "var(--amber, #f5c04a)" }}>
+              {selectedTarget.label} has {selectedTarget.installed} installed, not the repository above. Its results will be about a different app.
+            </p>)}
         {!blockedUser && !selectedTarget && (
           <p style={{ margin: 0, fontSize: 12, color: "var(--fg-muted, #bfa3a1)" }}>
             {selectableTargets.length
