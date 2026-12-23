@@ -372,10 +372,10 @@ async def patch(
                 # Roll back only this file while keeping prior valid edits
                 if not await patches.restore(workdir, pre_batch_diff):
                     return Patch(status="failed", note="Batch recovery rejected")
-    except llm.LLMUnavailable:
+    except llm.LLMUnavailable as error:
         if not await patches.restore(workdir, initial_diff):
             return Patch(status="failed", note="Recovery rejected")
-        return Patch(status="unavailable", note="Model unavailable")
+        return Patch(status="unavailable", note=str(error))
     except Exception:
         await patches.restore(workdir, initial_diff)
         return Patch(status="failed", note="Generation failed")

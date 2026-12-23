@@ -3,6 +3,7 @@ import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
+import httpx
 import pytest
 
 from app.agents import coder, reviewer, scanner, tester
@@ -230,3 +231,21 @@ async def test_a_fix_without_the_file_label_goes_to_the_one_file_asked_about(tmp
     result = await coder.patch(work, ScanResult(status="ok", findings=[finding("a.py")]))
     assert result.status == "ok" and (work / "a.py").read_bytes() == b"x = 2\n"
     assert (work / "b.py").read_bytes() == b"x = 1\n"
+
+
+@pytest.mark.parametrize("quota,shown", [("GenerateRequestsPerDayPerProjectPerModel-FreeTier", "Daily AI limit reached"),
+                                         ("GenerateRequestsPerMinutePerProjectPerModel-FreeTier", "AI limit reached")])
+async def test_a_used_up_ai_limit_is_named_without_quoting_the_provider(tmp_path, monkeypatch, quota, shown):
+    monkeypatch.setattr(llm.config, "LLM_API_KEY", "test-key")
+    monkeypatch.setattr(llm.config, "LLM_MODEL", "gemini-test")
+    monkeypatch.setattr(llm.config, "LLM_API_URL", "")
+    monkeypatch.setattr(llm.asyncio, "sleep", AsyncMock())
+    real = httpx.AsyncClient
+
+    def answer(request):  # the backup models fail for another reason: the chosen model's reason must win
+        code = 429 if "gemini-test" in request.url.path else 404
+        return httpx.Response(code, json={"quotaId": quota, "message": "PROVIDER TEXT"})
+    monkeypatch.setattr(llm.httpx, "AsyncClient", lambda **options: real(transport=httpx.MockTransport(answer)))
+    work = repo(tmp_path, {"a.py": "x = 1\n"})
+    result = await coder.patch(work, ScanResult(status="ok", findings=[finding("a.py")]))
+    assert result.status == "unavailable" and result.note.startswith(shown) and "PROVIDER" not in result.note

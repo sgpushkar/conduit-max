@@ -27,6 +27,10 @@ async def complete(system: str, user: str) -> str:
         result = await _request(system, user)
         if isinstance(result, str) and result and config.LLM_API_KEY not in result:
             return secrets.restore(result, values)
+    except httpx.HTTPStatusError as error:
+        if error.response.status_code == 429:  # say which limit, but never quote the provider
+            limit = "Daily AI limit reached" if "PerDay" in error.response.text else "AI limit reached"
+            raise LLMUnavailable(f"{limit}. Try again after it resets, or use another API key") from None
     except Exception:
         # Provider errors may include prompts, URLs and response bodies.
         pass
@@ -94,7 +98,7 @@ async def _request(system: str, user: str) -> str:
                         last_model = model_id
                         return "".join(p.get("text", "") for p in candidates[0]["content"].get("parts", []))
                     except Exception as ex:
-                        last_err = ex
+                        last_err = last_err or ex  # the chosen model's reason, not a backup's
                         if attempt < 2 and "503" in str(ex):
                             await asyncio.sleep(1.5 * (attempt + 1))
                             continue
