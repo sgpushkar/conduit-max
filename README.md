@@ -44,7 +44,7 @@ The bounded LangGraph workflow requires an approved review, patch integrity, a c
 - Manual approval binds the current attempt, base SHA and reviewed artifact digest. Remote delivery checks the branch and candidate before pushing.
 - Automated publication remains paused even for existing jobs. The API rejects new automatic delivery requests.
 - The fixture uses a local repository and no GitHub credentials. Existing eligible runs retain manual approval.
-- Frontend: sign-in, repo and branch selection, live monitor, findings, diff, review, tests, approval panel, PR result
+- Frontend: landing page, login page, repo and branch selection, live monitor, findings, diff, review, tests, approval panel, PR result
 - Account-scoped report tabs, JSON export and optional selection of authorized target recordings
 
 ## GitHub setup and permissions

@@ -3,6 +3,9 @@ import EvaluationDashboard from "./console/EvaluationDashboard";
 import type { EvaluationDataset } from "./console/metrics";
 import outcomes from "./fixtures/outcomes.json";
 import "./console.css";
+import "./entry.css";
+import LandingPage from "./components/LandingPage";
+import LoginPage from "./components/LoginPage";
 import Navbar from "./components/Navbar";
 import TokenModal from "./components/TokenModal";
 import ScannerHero from "./components/ScannerHero";
@@ -16,7 +19,6 @@ import {
   Me,
   Run,
   me,
-  guestLogin,
   tokenLogin,
   authConfig,
   createRun,
@@ -36,6 +38,8 @@ export default function App() {
   const [user, setUser] = useState<Me | null | undefined>(undefined);
   const [config, setConfig] = useState({ github_configured: false, pat_supported: true, server_token_configured: false, direct_scan: false, auto_publish: false });
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const [configLoaded, setConfigLoaded] = useState(false);
+  const [signInOpen, setSignInOpen] = useState(window.location.hash === "#sign-in");
   const [activeRun, setActiveRun] = useState<Run | null>(null);
   const [recentRuns, setRecentRuns] = useState<Run[]>([]);
   const [liveMode, setLiveMode] = useState<"sse" | "poll" | "idle">("idle");
@@ -61,6 +65,20 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    const onHash = () => setSignInOpen(window.location.hash === "#sign-in");
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+
+  useEffect(() => {
+    // Signing out later should land on the landing page, not back on the form.
+    if (user && signInOpen) {
+      window.history.replaceState({}, document.title, window.location.pathname);
+      setSignInOpen(false);
+    }
+  }, [user, signInOpen]);
+
+  useEffect(() => {
     if (!user) return;
     let closed = false;
     const checkOwner = async () => {
@@ -78,7 +96,10 @@ export default function App() {
       setActiveRun(null);
       setRecentRuns([]);
       setUser(null);
-      setGlobalError("Session or run access changed. Reload to reconnect.");
+      setIsAuthModalOpen(false);
+      setSignInOpen(true);
+      window.location.hash = "sign-in";
+      setGlobalError("Session or run access changed. Reload to reconnect, or sign in again.");
     };
     window.addEventListener("focus", checkOwner);
     const timer = window.setInterval(checkOwner, 10000);
@@ -128,31 +149,31 @@ export default function App() {
       const u = await me();
       setUser(u);
       await refreshHistory();
-    } catch {
-      // Auto-initialize guest analyst session for instant public repo scanning
-      try {
-        const guest = await guestLogin();
-        setUser(guest);
-        await refreshHistory();
-      } catch (err) {
-        setUser(null);
+    } catch (err) {
+      setUser(null);
+      // fetch rejects with a TypeError only when the server cannot be reached; a 401 just means signed out.
+      if (err instanceof TypeError)
         setGlobalError(`Unable to reach CONDUIT backend at ${API || window.location.origin}. Ensure orchestr server is running.`);
-      }
     } finally {
       initializing.current = false;
     }
   };
 
+  const onSignedIn = () => {
+    setGlobalError("");
+    void initUser();
+  };
+
   useEffect(() => {
     initUser();
     authConfig()
-      .then((cfg) => setConfig({
+      .then((cfg) => { setConfigLoaded(true); setConfig({
         github_configured: cfg.github_configured,
         pat_supported: cfg.pat_supported,
         direct_scan: cfg.direct_scan === true,
         auto_publish: cfg.auto_publish === true,
         server_token_configured: Boolean(cfg.server_token_configured),
-      }))
+      }); })
       .catch(() => {});
 
     // Check for auth callback error query param
@@ -161,13 +182,13 @@ export default function App() {
     if (authErr) {
       if (authErr === "oauth_not_configured") {
         setGlobalError("GitHub OAuth is not configured in orchestr/.env. Please connect using a Personal Access Token or configure OAuth credentials.");
-        setIsAuthModalOpen(true);
       } else if (authErr === "access_denied") {
         setGlobalError("GitHub OAuth sign-in was cancelled.");
       } else {
         setGlobalError(`GitHub sign-in error: ${authErr}`);
       }
-      window.history.replaceState({}, document.title, window.location.pathname);
+      window.history.replaceState({}, document.title, window.location.pathname + "#sign-in");
+      setSignInOpen(true);
     }
   }, []);
 
@@ -279,6 +300,12 @@ export default function App() {
       upsertRecentRun(updated);
     });
   };
+  if (user === undefined) return <div className="entry-loading" role="status">Opening CONDUIT…</div>;
+  if (!user) return signInOpen
+    ? <LoginPage oauthConfigured={config.github_configured} sampleOnly={configLoaded && !config.direct_scan}
+        error={globalError} onSuccess={onSignedIn} />
+    : <LandingPage onSuccess={onSignedIn} />;
+
   return (
     <div className="app-root">
       <Navbar
@@ -357,7 +384,7 @@ export default function App() {
       <TokenModal
         isOpen={isAuthModalOpen}
         onClose={() => setIsAuthModalOpen(false)}
-        onSuccess={initUser}
+        onSuccess={onSignedIn}
         oauthConfigured={config.github_configured}
         user={user}
       />

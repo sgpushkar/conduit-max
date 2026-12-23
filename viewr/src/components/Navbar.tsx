@@ -80,6 +80,7 @@ export default function Navbar({ user, onOpenAuth, onUserUpdate, children, runti
               </button>
             </div>
           ) : (
+            <>
             <button
               className="btn-secondary btn-github"
               onClick={onOpenAuth}
@@ -89,6 +90,8 @@ export default function Navbar({ user, onOpenAuth, onUserUpdate, children, runti
               <Github size={14} />
               <span>Continue with GitHub</span>
             </button>
+            {user && <button className="link-button" onClick={handleLogout} disabled={busy}>Leave guest session</button>}
+            </>
           )}
         </div>
       </div>
