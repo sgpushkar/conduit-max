@@ -1,12 +1,18 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
-import { CONTRACT_SCHEMA_VERSION, PipelineEvent } from "../../console/contracts";
-import { ALL_AGENTS, applyPipelineEvent, createInitialStreamState } from "../../console/events";
-import SceneAdapter, { mapStreamToSceneNodes, SCENE_DEFERRAL_RECORD } from "../../console/SceneAdapter";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { AgentId, CONTRACT_SCHEMA_VERSION, PipelineEvent } from "../../console/contracts";
+import { AgentDisplayStatus, ALL_AGENTS, applyPipelineEvent, createInitialStreamState } from "../../console/events";
+import SceneAdapter, { mapStreamToSceneNodes, sceneEdges } from "../../console/SceneAdapter";
+import { createPipelineScene } from "../../console/pipelineScene";
+
+// jsdom has no WebGL, so the drawing itself is checked in a real browser.
+vi.mock("../../console/pipelineScene", () => ({ createPipelineScene: vi.fn() }));
+const drawn = { update: vi.fn(), dispose: vi.fn() };
 
 afterEach(() => {
   cleanup();
+  vi.clearAllMocks();
 });
 
 function makeEvent(overrides: Partial<PipelineEvent> & { seq: number }): PipelineEvent {
@@ -22,7 +28,7 @@ function makeEvent(overrides: Partial<PipelineEvent> & { seq: number }): Pipelin
   };
 }
 
-describe("U07 accessible console and optional 3D scene adapter", () => {
+describe("U07 pipeline map", () => {
   it("maps RunStreamState 1-to-1 to scene nodes across all 7 agents and statuses", () => {
     let stream = createInitialStreamState("run-u07");
     stream = applyPipelineEvent(
@@ -70,7 +76,7 @@ describe("U07 accessible console and optional 3D scene adapter", () => {
     render(<SceneAdapter stream={stream} webglSupported={false} prefersReducedMotion={false} />);
 
     expect(screen.getByTestId("scene-2d-fallback")).toBeInTheDocument();
-    expect(screen.getByTestId("scene-deferral-notice")).toHaveTextContent(/deferred\/disabled/i);
+    expect(screen.getByTestId("scene-deferral-notice")).toHaveTextContent(/3D view is off/i);
     expect(screen.getByTestId("scene-deferral-notice")).toHaveTextContent(/WebGL is unavailable/i);
     expect(screen.getByTestId("scene-deferral-notice")).toHaveTextContent(/all pipeline details and operator actions remain available/i);
 
@@ -93,21 +99,59 @@ describe("U07 accessible console and optional 3D scene adapter", () => {
     expect(screen.getByTestId("scene-node-status-scanner")).toHaveTextContent("running");
   });
 
-  it("renders adapter-ready view without crashing when WebGL is supported and motion is allowed", () => {
+  it("draws the 3D scene, keeps it up to date and cleans it up", async () => {
+    vi.mocked(createPipelineScene).mockReturnValue(drawn);
     const stream = createInitialStreamState("run-u07");
-    render(<SceneAdapter stream={stream} webglSupported={true} prefersReducedMotion={false} />);
+    const view = render(<SceneAdapter stream={stream} webglSupported prefersReducedMotion={false} />);
 
     expect(screen.getByTestId("scene-adapter-active")).toBeInTheDocument();
-    expect(screen.getByTestId("scene-mode-badge")).toHaveTextContent(/Adapter Active/i);
     expect(screen.getByTestId("scene-node-status-repo_analyzer")).toHaveTextContent("unvisited");
+    await waitFor(() => expect(drawn.update).toHaveBeenCalled());
+
+    const next = applyPipelineEvent(stream, makeEvent({ seq: 1, agent_id: "scanner", agent_status: "running" }));
+    view.rerender(<SceneAdapter stream={next} webglSupported prefersReducedMotion={false} />);
+    expect(drawn.update.mock.lastCall![0].nodes[1].status).toBe("running");
+    expect(createPipelineScene).toHaveBeenCalledTimes(1);
+
+    view.unmount();
+    expect(drawn.dispose).toHaveBeenCalledTimes(1);
   });
 
-  it("exports an explicit SCENE_DEFERRAL_RECORD documenting optional 3D deferral", () => {
-    expect(SCENE_DEFERRAL_RECORD).toBeDefined();
-    expect(SCENE_DEFERRAL_RECORD.status).toBe("deferred");
-    expect(SCENE_DEFERRAL_RECORD.renderer).toBe("adapter_only");
-    expect(SCENE_DEFERRAL_RECORD.actions_affected).toBe(false);
-    expect(SCENE_DEFERRAL_RECORD.reasons.length).toBeGreaterThan(0);
-    expect(SCENE_DEFERRAL_RECORD.fallback.length).toBeGreaterThan(0);
+  it("falls back to the 2D list when the 3D view cannot start or is lost", async () => {
+    const stream = createInitialStreamState("run-u07");
+    vi.mocked(createPipelineScene).mockImplementationOnce(() => { throw new Error("no context"); });
+    render(<SceneAdapter stream={stream} webglSupported prefersReducedMotion={false} />);
+    expect(await screen.findByTestId("scene-deferral-notice")).toHaveTextContent(/could not start/i);
+    cleanup();
+
+    vi.mocked(createPipelineScene).mockReturnValue(drawn);
+    render(<SceneAdapter stream={stream} webglSupported prefersReducedMotion={false} />);
+    await waitFor(() => expect(drawn.update).toHaveBeenCalled());
+    act(() => vi.mocked(createPipelineScene).mock.lastCall![3]());
+    expect(screen.getByTestId("scene-2d-fallback")).toBeInTheDocument();
+    expect(drawn.dispose).toHaveBeenCalled();
+  });
+
+  it("routes code-only runs past the server agents, and server runs through them", () => {
+    const edges = (statuses: Partial<Record<AgentId, AgentDisplayStatus>>, retrying = false) => {
+      const stream = createInitialStreamState("run-u07");
+      for (const id of ALL_AGENTS) stream.agents[id].status = statuses[id] ?? "unvisited";
+      return Object.fromEntries(sceneEdges(stream, retrying).map(e => [`${e.from}>${e.to}`, e.state]));
+    };
+    const codeOnly = { repo_analyzer: "completed", scanner: "completed", inspector: "skipped", infra_analyzer: "skipped", coder: "running" } as const;
+    expect(edges(codeOnly)).toMatchObject({
+      "repo_analyzer>scanner": "done", "scanner>coder": "active", "scanner>inspector": "idle",
+      "infra_analyzer>coder": "idle", "coder>reviewer": "idle",
+    });
+    expect(edges(codeOnly, true)["scanner>coder"]).toBe("done");
+    expect(edges({ ...codeOnly, inspector: "completed", infra_analyzer: "completed" })).toMatchObject({
+      "scanner>coder": "idle", "scanner>inspector": "done", "inspector>infra_analyzer": "done", "infra_analyzer>coder": "active",
+    });
+  });
+
+  it("says why work went back to the Coder", () => {
+    render(<SceneAdapter stream={createInitialStreamState("run-u07")} webglSupported={false} prefersReducedMotion={false}
+      retries={[{ attempt: 1, from: "tester" }]} maxAttempts={6} />);
+    expect(screen.getByTestId("retry-summary")).toHaveTextContent("Tester found problems, so the work went back to the Coder for attempt 2 of 6");
   });
 });

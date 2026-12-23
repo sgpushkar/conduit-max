@@ -10,7 +10,7 @@ This document tracks what is implemented in the codebase and what remains open. 
 - **Recorded infrastructure analysis (`orchestr/inspection/analyzer.py`, `orchestr/inspection/proposals.py`):** Analyzes operator-provisioned target recordings (`CONDUIT_TARGET_RECORDS`) and produces inert, export-only host proposals.
 - **Artifact-bound approval (`orchestr/coordination/delivery.py`, `orchestr/app/api/runs.py`):** Both `/approve` and `/approval` bind decisions to the current attempt, base SHA, and artifact digest.
 - **Account-scoped reports (`orchestr/app/services/reports.py`):** `GET /api/runs/{id}/report?version=1.0.0` produces the structured report bundle while preserving the legacy report route.
-- **Console UI (`viewr/src/`):** Seven-stage `PipelineBoard`, `EvidencePanel`, `InspectionFeed`, `VerificationTable`, `ReportsDrawer`, `EvaluationDashboard`, and optional `SceneAdapter` with reduced-motion fallback.
+- **Console UI (`viewr/src/`):** Seven-stage `PipelineBoard`, `EvidencePanel`, `InspectionFeed`, `VerificationTable`, `ReportsDrawer`, `EvaluationDashboard`, and the pipeline map (`SceneAdapter`, drawn in 3D by `pipelineScene.ts`) with a 2D list when WebGL is unavailable or reduced motion is on.
 - **Local agent preview (`orchestr/app/api/agent.py`):** Single-process fixture enrollment, heartbeat, and poll preview when `CONDUIT_AGENT_PREVIEW=true` in non-production memory mode.
 
 ## Open items

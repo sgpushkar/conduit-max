@@ -36,3 +36,12 @@
 .past-run-result.warn {color:var(--amber)}
 .past-run-result.bad {color:var(--crimson)}
 @media(max-width:620px){.past-runs time {display:none}}
+.map-scroll {overflow-x:auto;background:var(--bg-input);border-radius:12px}
+.map-canvas {position:relative;height:360px;min-width:860px;overflow:hidden;cursor:grab}
+.map-canvas:active {cursor:grabbing}
+.map-label {width:112px;font-size:12px;line-height:1.35;text-align:center;color:var(--fg-main)}
+.map-label b,.map-label span,.map-label small {display:block;font-size:12px}
+.map-label b {font-size:13px;font-weight:600}
+.map-label small {color:var(--fg-muted);overflow-wrap:anywhere}
+.map-retry {width:auto;font-weight:600;white-space:nowrap;color:var(--accent)}
+@media(pointer:coarse){.map-hint {display:none}}

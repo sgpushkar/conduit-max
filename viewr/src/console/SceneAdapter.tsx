@@ -1,6 +1,8 @@
-import React from "react";
+import { useEffect, useRef, useState } from "react";
 import { AgentId } from "./contracts";
 import { AgentDisplayStatus, ALL_AGENTS, RunStreamState } from "./events";
+import { Retry, RetrySummary } from "./PipelineStatus";
+import type { PipelineScene, SceneState } from "./pipelineScene";
 
 export interface SceneNodeDescriptor {
   agent_id: AgentId;
@@ -16,32 +18,19 @@ export interface SceneNodeDescriptor {
   pulse: boolean;
 }
 
-export interface SceneDeferralRecord {
-  readonly feature: string;
-  readonly status: "deferred";
-  readonly renderer: "adapter_only";
-  readonly reasons: readonly string[];
-  readonly fallback: string;
-  readonly actions_affected: false;
+export interface SceneEdge {
+  from: AgentId;
+  to: AgentId;
+  /** idle: work has not come this way. active: it is on its way in now. done: it went through. */
+  state: "idle" | "active" | "done";
 }
-
-export const SCENE_DEFERRAL_RECORD: SceneDeferralRecord = {
-  feature: "optional_3d_pipeline_scene",
-  status: "deferred",
-  renderer: "adapter_only",
-  reasons: [
-    "No direct three or @react-three/fiber dependency is bundled in the console core.",
-    "WebGL may be unavailable, disabled, or software-limited in operator browsers.",
-    "Users with prefers-reduced-motion must receive a static, accessible 2D status view.",
-  ],
-  fallback: "Complete accessible 2D agent status list synchronized 1-to-1 with RunStreamState.",
-  actions_affected: false,
-} as const;
 
 export interface SceneAdapterProps {
   stream: RunStreamState;
   webglSupported: boolean;
   prefersReducedMotion: boolean;
+  retries?: Retry[];
+  maxAttempts?: number;
 }
 
 const AGENT_LABELS: Record<AgentId, string> = {
@@ -54,15 +43,27 @@ const AGENT_LABELS: Record<AgentId, string> = {
   tester: "Tester",
 };
 
+// The Inspector and Infra Analyzer only work when a server is chosen, so they sit on a branch behind the main line.
 const NODE_POSITIONS: Record<AgentId, [number, number, number]> = {
-  repo_analyzer: [-6, 0, 0],
-  scanner: [-4, 1, 0],
-  inspector: [-2, -1, 0],
-  infra_analyzer: [0, 0, 0],
-  coder: [2, 0, 0],
-  reviewer: [4, 1, 0],
-  tester: [6, 0, 0],
+  repo_analyzer: [-6.6, 0, 0],
+  scanner: [-3.9, 0, 0],
+  inspector: [-2.7, 0, -3],
+  infra_analyzer: [-0.3, 0, -3],
+  coder: [1.8, 0, 0],
+  reviewer: [4.2, 0, 0],
+  tester: [6.6, 0, 0],
 };
+
+// Same routes as execute() in orchestr/app/services/team.py.
+const ROUTES: readonly [AgentId, AgentId][] = [
+  ["repo_analyzer", "scanner"],
+  ["scanner", "coder"],
+  ["scanner", "inspector"],
+  ["inspector", "infra_analyzer"],
+  ["infra_analyzer", "coder"],
+  ["coder", "reviewer"],
+  ["reviewer", "tester"],
+];
 
 const STATUS_VISUALS: Record<
   AgentDisplayStatus,
@@ -81,7 +82,7 @@ const STATUS_VISUALS: Record<
 
 /**
  * Pure event-driven adapter mapping RunStreamState 1-to-1 to scene node descriptors
- * for all 7 pipeline agents without importing any 3D runtime library.
+ * for all 7 pipeline agents. The drawing itself is in pipelineScene.ts.
  */
 export function mapStreamToSceneNodes(stream: RunStreamState): SceneNodeDescriptor[] {
   return ALL_AGENTS.map((agentId) => {
@@ -103,24 +104,70 @@ export function mapStreamToSceneNodes(stream: RunStreamState): SceneNodeDescript
   });
 }
 
+export function sceneEdges(stream: RunStreamState, retrying = false): SceneEdge[] {
+  const codeOnly = stream.agents.inspector.status === "skipped";
+  return ROUTES.map(([from, to]) => {
+    const { status } = stream.agents[to];
+    const wrongWay = to === "coder" && (from === "scanner") !== codeOnly;
+    const reached = !["unvisited", "queued", "skipped"].includes(status) && !wrongWay;
+    // On a retry the Coder's work comes back through the return pipe, not from the Scanner.
+    const arriving = status === "running" && !(to === "coder" && retrying);
+    return { from, to, state: !reached ? "idle" : arriving ? "active" : "done" };
+  });
+}
+
 export default function SceneAdapter({
   stream,
   webglSupported,
   prefersReducedMotion,
+  retries = [],
+  maxAttempts,
 }: SceneAdapterProps) {
+  const host = useRef<HTMLDivElement>(null);
+  const scene = useRef<PipelineScene>();
+  const [sceneFailed, setSceneFailed] = useState(false);
   const nodes = mapStreamToSceneNodes(stream);
-  const use2DFallback = !webglSupported || prefersReducedMotion;
+  const use2DFallback = !webglSupported || prefersReducedMotion || sceneFailed;
   const fallbackReason = !webglSupported && prefersReducedMotion
     ? "WebGL is unavailable and reduced motion is preferred"
     : !webglSupported
     ? "WebGL is unavailable"
-    : "Reduced motion is preferred";
+    : prefersReducedMotion
+    ? "Reduced motion is preferred"
+    : "The 3D view could not start";
+
+  const retry = retries[retries.length - 1];
+  const retrying = !!retry && stream.agents.coder.status === "running";
+  const state: SceneState = {
+    nodes, edges: sceneEdges(stream, retrying), retry, retrying,
+    retryLabel: retry ? `Back for attempt ${retry.attempt + 1}${maxAttempts ? ` of ${maxAttempts}` : ""}` : "",
+  };
+  const latest = useRef(state);
+  latest.current = state;
+
+  useEffect(() => {
+    if (use2DFallback) return;
+    let closed = false;
+    // Three.js is large, so it is only downloaded when the map is opened.
+    import("./pipelineScene").then(({ createPipelineScene }) => {
+      if (closed || !host.current) return;
+      scene.current = createPipelineScene(host.current, latest.current.nodes, latest.current.edges, () => setSceneFailed(true));
+      scene.current.update(latest.current);
+    }).catch(() => { if (!closed) setSceneFailed(true); });
+    return () => {
+      closed = true;
+      scene.current?.dispose();
+      scene.current = undefined;
+    };
+  }, [use2DFallback]);
+
+  useEffect(() => scene.current?.update(latest.current));
 
   return (
     <section
-      aria-label={use2DFallback ? "Accessible 2D Pipeline Scene Fallback" : "3D Pipeline Scene Adapter"}
+      aria-label={use2DFallback ? "Pipeline map, 2D view" : "Pipeline map, 3D view"}
       data-testid={use2DFallback ? "scene-2d-fallback" : "scene-adapter-active"}
-      data-mode={use2DFallback ? "2d-fallback" : "adapter-ready"}
+      data-mode={use2DFallback ? "2d-fallback" : "3d"}
       style={{
         border: "1px solid var(--border-subtle, #341416)",
         borderRadius: 18,
@@ -144,7 +191,7 @@ export default function SceneAdapter({
       >
         <div style={{ minWidth: 0 }}>
           <h3 style={{ margin: 0, fontSize: 16 }}>
-            {use2DFallback ? "2D Pipeline Status Fallback" : "Optional 3D Scene Adapter"}
+            Pipeline map
           </h3>
           <p style={{ margin: "4px 0 0", fontSize: 12, color: "var(--fg-muted, #bfa3a1)", overflowWrap: "anywhere" }}>
             Run <code>{stream.run_id}</code> · State:{" "}
@@ -165,7 +212,7 @@ export default function SceneAdapter({
             color: use2DFallback ? "var(--fg-muted, #bfa3a1)" : "var(--accent, #e8b4a0)",
           }}
         >
-          {use2DFallback ? "2D Fallback (3D Deferred)" : "Adapter Active (No WebGL Bundle)"}
+          {use2DFallback ? "2D view" : <>3D view<span className="map-hint">, drag to turn</span></>}
         </span>
       </header>
 
@@ -182,31 +229,21 @@ export default function SceneAdapter({
             fontSize: 12,
           }}
         >
-          <strong>Optional 3D scene deferred/disabled:</strong> {fallbackReason}. Showing complete
-          accessible 2D status list — all pipeline details and operator actions remain available.
+          <strong>3D view is off:</strong> {fallbackReason}. This list shows the same information, and
+          all pipeline details and operator actions remain available.
         </div>
       )}
 
       {!use2DFallback && (
-        <div
-          role="status"
-          data-testid="scene-adapter-notice"
-          style={{
-            padding: 10,
-            borderRadius: 12,
-            background: "var(--bg-input, #0f0708)",
-            border: "1px solid var(--border-subtle, #341416)",
-            color: "var(--fg-muted, #bfa3a1)",
-            fontSize: 12,
-          }}
-        >
-          Event-driven scene adapter synced 1-to-1 with board state (optional 3D renderer deferred;
-          all node statuses remain readable as text).
+        // Screen readers get the list below instead of the drawing.
+        <div className="map-scroll" aria-hidden="true">
+          <div ref={host} className="map-canvas" data-testid="scene-canvas" />
         </div>
       )}
 
       <ul
-        aria-label="Pipeline agent scene nodes"
+        aria-label="Pipeline agents"
+        className={use2DFallback ? undefined : "sr-only"}
         style={{
           listStyle: "none",
           margin: 0,
@@ -260,28 +297,11 @@ export default function SceneAdapter({
               {node.summary}
               {node.attempt !== null ? ` (attempt #${node.attempt})` : ""}
             </span>
-            {!use2DFallback && (
-              <span style={{ fontSize: 12, color: "var(--fg-dim, #957775)" }}>
-                coords: [{node.position.join(", ")}] · pulse: {node.pulse ? "active" : "static"}
-              </span>
-            )}
           </li>
         ))}
       </ul>
 
-      <footer
-        style={{
-          fontSize: 12,
-          color: "var(--fg-muted, #bfa3a1)",
-          display: "flex",
-          flexWrap: "wrap",
-          gap: 12,
-        }}
-      >
-        <span>Deferral status: {SCENE_DEFERRAL_RECORD.status}</span>
-        <span>Actions affected: {SCENE_DEFERRAL_RECORD.actions_affected ? "yes" : "no"}</span>
-        <span>Nodes mapped: {nodes.length} / {ALL_AGENTS.length}</span>
-      </footer>
+      <RetrySummary retries={retries} maxAttempts={maxAttempts} />
     </section>
   );
 }

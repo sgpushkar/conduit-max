@@ -69,6 +69,7 @@ export default function PipelineBoard({ run, liveMode = "idle", onRunUpdate, onN
   const [scene,setScene] = useState(false);
   const [webgl] = useState(() => typeof WebGLRenderingContext !== "undefined" && !!document.createElement("canvas").getContext("webgl"));
   const stream = pipelineSnapshot(run);
+  const loop = { retries: retryLoops(run), maxAttempts: run.max_attempts || 6 };
   if (liveMode !== "sse" || !isActive) stream.stream_health = "idle";
   stream.cancellation_pending = pending && isActive;
   const handleCancel = async () => {
@@ -137,10 +138,10 @@ export default function PipelineBoard({ run, liveMode = "idle", onRunUpdate, onN
         <button aria-pressed={!scene} onClick={() => setScene(false)}>Agent pipeline</button>
         <button aria-pressed={scene} onClick={() => setScene(true)}>Pipeline map</button>
       </div>
-      {scene ? <SceneAdapter stream={stream}
+      {scene ? <SceneAdapter stream={stream} {...loop}
         webglSupported={webgl}
         prefersReducedMotion={window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false} />
-        : <PipelineStatus stream={stream} retries={retryLoops(run)} maxAttempts={run.max_attempts || 6} running={isActive} />}
+        : <PipelineStatus stream={stream} {...loop} running={isActive} />}
     </div>
   );
 }
