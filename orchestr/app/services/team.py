@@ -3,6 +3,8 @@ import asyncio
 import hashlib
 import json
 import re
+import time
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Literal, TypedDict
@@ -296,6 +298,45 @@ async def resume_boundary(run, work, pipeline):
     return "scan", "patch" if run.scan.findings else END
 
 
+def say(run, who, text):
+    """One line for `docker logs`. File names and errors come from the repository: no secrets or control characters."""
+    line = "".join(c if " " <= c <= "~" else "?" for c in clean(text))
+    print(f"[run {run.id[:8]}] {who:<15} {line}", flush=True)
+
+
+AGENTS = dict(clone="Workspace", inventory="Repo Analyzer", scan="Scanner", inspect="Infra Analyzer",
+              patch="Coder", review="Reviewer", test="Tester")
+
+
+def _starting(run, name):
+    return dict(clone=f"copying {run.repo_url}", inventory="reading the project's languages and files",
+                scan="searching the code for problems",
+                inspect=f"checking what the Inspector read from server {run.target_id}",
+                patch=f"writing a fix, attempt {run.attempts + 1} of {run.max_attempts}",
+                review="checking the fix independently",
+                test="applying the fix, running tests without internet, then scanning again")[name]
+
+
+def _finished(run, name):
+    if name == "clone":
+        return f"copied commit {run.base_sha[:7]}"
+    if name == "inventory":
+        return f"{run.inventory.get('status')}: {', '.join(run.inventory.get('languages') or []) or 'no languages listed'}"
+    if name == "scan":
+        levels = Counter(f.severity for f in run.scan.findings)
+        return (f"{len(run.scan.findings)} problem(s) found" + "".join(f", {n} {level}" for level, n in levels.items())
+                if run.scan.status == "ok" else f"scan {run.scan.status}")
+    if name == "inspect":
+        return f"{len(run.infrastructure['findings'])} server problem(s) found"
+    if name == "patch":
+        return (f"changed {len(run.files)} file(s): {', '.join(run.files[:6])}" if run.patch.status == "ok"
+                else f"no usable fix ({run.patch.status})")
+    if name == "review":
+        return f"verdict: {run.review.verdict}" if run.review.status == "ok" else f"review {run.review.status}"
+    return (", ".join(f"{c.name} {c.status}" for c in run.tests.checks)
+            + f"; {len(run.tests.remaining_findings)} problem(s) left")
+
+
 async def execute(run: Run, work, pipeline, store, *, clone, patch, review, test, resume=False):
     """Keep credentials, raw observations and mutable workspaces out of graph channels."""
     context = None
@@ -359,7 +400,10 @@ async def execute(run: Run, work, pipeline, store, *, clone, patch, review, test
                 await guard()
             if name == "patch" and run.attempts >= run.max_attempts:
                 raise ValueError("attempt limit")
+            began = time.monotonic()
+            say(run, AGENTS[name], _starting(run, name))
             stage = await action()
+            say(run, AGENTS[name], f"done in {time.monotonic() - began:.0f}s, {_finished(run, name)}")
             await guard()
             return {"stage": stage or END, "attempt": run.attempts}
         return invoke

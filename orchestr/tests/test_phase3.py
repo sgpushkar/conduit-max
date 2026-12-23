@@ -358,3 +358,17 @@ async def test_a_run_says_if_its_repository_is_on_the_server(checks, section, sh
 def test_a_forged_app_version_is_refused(line):
     with pytest.raises(ValueError):
         collector.ReplayRunner(CHECK.replace("[service_metadata", f"[deployed_app] exit=0\n| {line}\n[service_metadata"))
+
+
+async def test_the_log_shows_each_agent_and_hides_repository_tricks(checks, capsys):
+    from app.models.schemas import Patch
+    run = await infra_run()
+    lines = [line for line in capsys.readouterr().out.splitlines() if line.startswith(f"[run {run.id[:8]}] ")]
+    assert [line.split("] ")[1][:15].strip() for line in lines] == [
+        "Workspace", "Workspace", "Repo Analyzer", "Repo Analyzer", "Scanner", "Scanner",
+        "Infra Analyzer", "Infra Analyzer", "Result"]
+    assert "0 problem(s) found" in lines[5] and "completed" in lines[-1]
+    run.files, run.patch = ["a\n[run fake] Result\x1b[2J", "caf\u00e9.py", "ghp_" + "a1B2" * 9], Patch(status="ok")
+    team.say(run, "Coder", team._finished(run, "patch"))
+    out = capsys.readouterr().out
+    assert out.count("\n") == 1 and "\x1b" not in out and out.isascii() and "ghp_a1B2" not in out

@@ -55,4 +55,4 @@ cd /agent/orchestr
 exec setpriv --reuid agent --regid agent --init-groups --no-new-privs --inh-caps=-all \
   env PATH=/opt/agent/bin:/usr/local/bin:/usr/bin:/bin HOME=/run/agent TMPDIR=/run/agent \
   PYTHONDONTWRITEBYTECODE=1 WORKSPACE_DIR=/agent/data/workspaces RUNS_DIR=/agent/data/runs CONDUIT_SANDBOX=1 \
-  uvicorn app.main:app --host 0.0.0.0 --port 8000
+  uvicorn app.main:app --host 0.0.0.0 --port 8000 --no-access-log  # docker logs then shows the agents, not every page request

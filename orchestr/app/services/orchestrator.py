@@ -311,6 +311,8 @@ class Orchestrator:
             run.state = previous
             run.history.pop()
             raise
+        if new in TERMINAL or new == RunState.awaiting_approval:
+            team.say(run, "Result", f"{new.value}. {note}")
         event_bus.publish(run)
 
     async def _fail(self, run: Run, msg: str, state=RunState.failed):
