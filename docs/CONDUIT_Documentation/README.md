@@ -78,7 +78,7 @@ conduit/
 | Layer | Technology |
 |---|---|
 | Frontend | React 18, TypeScript, Vite |
-| Visualization | Three.js, React Three Fiber, Drei, GSAP |
+| Visualization | Three.js (the 3D view of the agents at work, loaded when a run is opened) |
 | Backend | Python, FastAPI |
 | Static analysis | Semgrep |
 | Agent model integration | Gemini, Anthropic, OpenAI-compatible APIs |

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Square } from "lucide-react";
 import PipelineStatus, { Retry } from "../console/PipelineStatus";
 import SceneAdapter from "../console/SceneAdapter";
+import { agentWork } from "./AgentWork";
 import { createInitialStreamState, reconcileFromSnapshot, AgentDisplayStatus } from "../console/events";
 import { Run, TERMINAL, cancelRun, getRun } from "../lib/api";
 
@@ -44,7 +45,7 @@ export function pipelineSnapshot(run:Run) {
         run.target_id ? "Recorded coverage only" : "Code-only run"),
       infra_analyzer: agent(!run.target_id ? "skipped" : run.infrastructure ? "completed" : "unvisited",
         run.target_id ? "Recorded target analysis" : "Code-only run"),
-      coder: agent(phase("patching",result(run.state === "completed" && run.patch?.status === "failed" ? "skipped" : run.patch?.status)), run.patch ? run.files.length + " files" : "Patch generation"),
+      coder: agent(phase("patching",result(run.state === "completed" && run.patch?.status === "failed" ? "skipped" : run.patch?.status)), run.patch ? run.files.length + (run.files.length === 1 ? " file" : " files") : "Patch generation"),
       reviewer: agent(run.state === "patching" && run.attempts > 1 ? "queued" :
         phase("reviewing", changes ? "incomplete" : result(run.review?.status)),
         changes ? "Asked for changes" : run.review?.verdict ?? "Patch review"),
@@ -66,9 +67,10 @@ export default function PipelineBoard({ run, liveMode = "idle", onRunUpdate, onN
 
   const [pending,setPending] = useState(false);
   const [error,setError] = useState("");
-  const [scene,setScene] = useState(false);
+  const [showWork,setShowWork] = useState(true);
   const [webgl] = useState(() => typeof WebGLRenderingContext !== "undefined" && !!document.createElement("canvas").getContext("webgl"));
   const stream = pipelineSnapshot(run);
+  const loop = { retries: retryLoops(run), maxAttempts: run.max_attempts || 6 };
   if (liveMode !== "sse" || !isActive) stream.stream_health = "idle";
   stream.cancellation_pending = pending && isActive;
   const handleCancel = async () => {
@@ -106,7 +108,7 @@ export default function PipelineBoard({ run, liveMode = "idle", onRunUpdate, onN
           )}
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          {(liveMode === "poll" || (scene && liveMode === "sse")) && isActive && (
+          {(liveMode === "poll" || (showWork && liveMode === "sse")) && isActive && (
             <span style={{ fontFamily: "var(--font-mono)", fontSize: "12px", color: "var(--emerald)", border: "1px solid var(--emerald-border)", background: "var(--emerald-soft)", padding: "2px 8px", borderRadius: 999 }}>
               {liveMode === "sse" ? "LIVE SSE" : "POLLING"}
             </span>
@@ -134,13 +136,13 @@ export default function PipelineBoard({ run, liveMode = "idle", onRunUpdate, onN
 
       {error && <p role="alert">{error}</p>}
       <div className="console-switch">
-        <button aria-pressed={!scene} onClick={() => setScene(false)}>Agent pipeline</button>
-        <button aria-pressed={scene} onClick={() => setScene(true)}>Pipeline map</button>
+        <button aria-pressed={showWork} onClick={() => setShowWork(true)}>Agents at work</button>
+        <button aria-pressed={!showWork} onClick={() => setShowWork(false)}>Agent pipeline</button>
       </div>
-      {scene ? <SceneAdapter stream={stream}
+      {showWork ? <SceneAdapter key={run.id} stream={stream} steps={agentWork(run)} {...loop}
         webglSupported={webgl}
         prefersReducedMotion={window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false} />
-        : <PipelineStatus stream={stream} retries={retryLoops(run)} maxAttempts={run.max_attempts || 6} running={isActive} />}
+        : <PipelineStatus stream={stream} {...loop} running={isActive} />}
     </div>
   );
 }

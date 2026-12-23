@@ -102,6 +102,8 @@ describe("CONDUIT viewr components", () => {
     render(<PipelineBoard run={active} liveMode="sse" />);
     expect(screen.getByText("LIVE SSE")).toBeInTheDocument();
     expect(screen.getByText("Cancel")).toBeInTheDocument();
+    expect(screen.getByLabelText("Agents at work, 2D view")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Agent pipeline"));
     expect(screen.getByText("Scanner")).toBeInTheDocument();
     expect(screen.getByText("Tester")).toBeInTheDocument();
   });

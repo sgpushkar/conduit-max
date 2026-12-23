@@ -36,3 +36,61 @@
 .past-run-result.warn {color:var(--amber)}
 .past-run-result.bad {color:var(--crimson)}
 @media(max-width:620px){.past-runs time {display:none}}
+/* The agents at work in 3D. */
+.map-scroll {background:var(--bg-input);border-radius:12px;overflow:hidden;container-type:inline-size}
+.map-canvas {position:relative;height:clamp(340px,52vh,520px);overflow:hidden;cursor:grab}
+@media(max-width:620px){.map-canvas {height:350px}}
+.map-canvas:active {cursor:grabbing}
+.map-label {width:112px;font-size:12px;line-height:1.35;text-align:center;color:var(--fg-main)}
+.map-label b,.map-label span,.map-label small {display:block;font-size:12px}
+.map-label b {font-size:13px;font-weight:600}
+.map-label small {color:var(--fg-muted);overflow-wrap:anywhere}
+.map-retry {width:auto;font-weight:600;white-space:nowrap;color:var(--accent)}
+.close .map-label:not(.focused) {opacity:.35}
+.close .map-retry {opacity:0}
+.map-now {font-size:15px;color:var(--fg-muted);overflow-wrap:anywhere}
+.map-now b {margin-right:8px;font-weight:600;color:var(--fg-main)}
+.map-views {display:flex;flex-wrap:wrap;gap:6px}
+.map-views button {padding:6px 12px;border:1px solid var(--border-subtle);border-radius:999px;background:transparent;color:var(--fg-muted);font:inherit;font-size:13px;cursor:pointer}
+.map-views button:hover {color:var(--fg-main);border-color:var(--border-hover)}
+.map-views button[aria-pressed=true] {background:var(--accent-soft);border-color:var(--accent-border);color:var(--accent)}
+@container(max-width:760px){.map-label:not(.focused) {display:none}}
+@media(pointer:coarse){.map-hint {display:none}}
+/* The agents' work, step by step. The line is solid where work is finished. */
+.work {padding:24px 24px 8px;border:1px solid var(--border-subtle);border-radius:18px;background:var(--bg-card)}
+.work ol {list-style:none}
+.work ol>li {position:relative;padding:0 0 22px 32px}
+.work ol>li::before {content:"";position:absolute;left:6px;top:12px;bottom:-12px;width:2px;background:var(--border-subtle)}
+.work ol>li:last-child::before {display:none}
+.work ol>li::after {content:"";position:absolute;left:0;top:5px;width:14px;height:14px;border-radius:50%;box-sizing:border-box;background:var(--bg-card);border:2px solid var(--accent-border)}
+.work ol>.done::before,.work ol>.problem::before {background:var(--accent)}
+.work ol>.done::after {background:var(--emerald);border-color:var(--emerald)}
+.work ol>.problem::after,.work ol>.stopped::after {background:var(--amber);border-color:var(--amber)}
+.work ol>.running::after {background:var(--accent);border-color:var(--accent);animation:work-pulse 1.4s ease-in-out infinite}
+.work-line {display:flex;align-items:baseline;flex-wrap:wrap;gap:2px 14px}
+.work h3 {min-width:148px;font-size:15px;font-weight:600}
+.work-line p {flex:1 1 260px;min-width:0;font-size:15px;color:var(--fg-muted);overflow-wrap:anywhere}
+.work .running .work-line p {color:var(--accent)}
+.work .waiting,.work .skipped {opacity:.72}
+.work time {font:13px var(--font-mono);color:var(--fg-dim)}
+.work details {margin-top:8px}
+.work summary {width:fit-content;padding:4px 0;font-size:13px;color:var(--fg-dim);cursor:pointer}
+.work summary:hover {color:var(--fg-main)}
+.work-evidence {position:relative;overflow:hidden;margin-top:4px;padding:14px 16px;border-radius:12px;background:var(--bg-input);font-size:14px;color:var(--fg-muted)}
+.work-evidence p,.work-evidence li {overflow-wrap:anywhere}
+.work-evidence>p {white-space:pre-line;max-height:240px;overflow:auto}
+.work-evidence ul {display:grid;gap:8px;list-style:none}
+.work-evidence b {margin-right:6px;font-weight:600;color:var(--amber)}
+.work-evidence .passed {color:var(--emerald)}
+.work-evidence .failed,.work-evidence .high,.work-evidence .critical {color:var(--crimson)}
+.work-evidence code,.work-evidence pre {font:13px/1.65 var(--font-mono);color:var(--fg-main)}
+.work-evidence pre {max-height:240px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}
+.work-evidence li pre {margin-top:6px;max-height:140px;color:var(--fg-muted)}
+.work-evidence pre span {display:block}
+.work-evidence .added {color:var(--emerald)}
+.work-evidence .removed {color:var(--crimson)}
+.work .running .work-evidence::after {content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(transparent,rgba(232,180,160,.13),transparent);transform:translateY(-100%);animation:work-read 2.6s linear infinite}
+@keyframes work-pulse {50% {box-shadow:0 0 0 6px var(--accent-soft)}}
+@keyframes work-read {to {transform:translateY(100%)}}
+@media(prefers-reduced-motion:reduce){.work .running .work-evidence::after {display:none}.work ol>.running::after {animation:none}}
+@media(max-width:620px){.work {padding:18px 14px 4px}}

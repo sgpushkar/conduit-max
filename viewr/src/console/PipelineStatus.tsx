@@ -59,6 +59,23 @@ const HEALTH_LABEL: Record<RunStreamState["stream_health"], string> = {
   idle: "IDLE",
 };
 
+/** Why the work went back to the Coder, in words. */
+export function RetrySummary({ retries, maxAttempts }: { retries: Retry[]; maxAttempts?: number }) {
+  const latest = retries[retries.length - 1];
+  if (!latest) return null;
+  return (
+    <div role="status" data-testid="retry-summary" style={{ fontSize: 12, color: "var(--fg-main, #f5e9e6)" }}>
+      {LOOP_REASON[latest.from]}, so the work went back to the Coder for attempt {latest.attempt + 1}
+      {maxAttempts ? ` of ${maxAttempts}` : ""}.
+      {retries.length > 1 && (
+        <ol style={{ margin: "6px 0 0", paddingLeft: 18, color: "var(--fg-muted, #bfa3a1)" }}>
+          {retries.map(retry => <li key={retry.attempt}>{LOOP_REASON[retry.from]}</li>)}
+        </ol>
+      )}
+    </div>
+  );
+}
+
 export default function PipelineStatus({
   stream,
   onRequestCancel,
@@ -275,17 +292,7 @@ export default function PipelineStatus({
         </div>
       )}
       </div>
-      {latest && (
-        <div role="status" data-testid="retry-summary" style={{ fontSize: 12, color: "var(--fg-main, #f5e9e6)" }}>
-          {LOOP_REASON[latest.from]}, so the work went back to the Coder for attempt {latest.attempt + 1}
-          {maxAttempts ? ` of ${maxAttempts}` : ""}.
-          {retries.length > 1 && (
-            <ol style={{ margin: "6px 0 0", paddingLeft: 18, color: "var(--fg-muted, #bfa3a1)" }}>
-              {retries.map(retry => <li key={retry.attempt}>{LOOP_REASON[retry.from]}</li>)}
-            </ol>
-          )}
-        </div>
-      )}
+      <RetrySummary retries={retries} maxAttempts={maxAttempts} />
 
       <details onToggle={e => setShowDetails(e.currentTarget.open)} style={{ fontSize: 12, color: "var(--fg-muted, #bfa3a1)" }}>
         <summary style={{ cursor: "pointer" }}>Agent details</summary>

@@ -76,8 +76,7 @@ def check(folder):
                 page.get_by_role("button", name="Close", exact=True).click()
                 page.get_by_text("a/b", exact=True).click()
                 page.get_by_label("Bound Delivery Approval").wait_for()
-                page.get_by_text("Pipeline map", exact=True).click()
-                page.get_by_test_id("scene-run-state").wait_for()
+                page.get_by_role("region", name="Agents at work").wait_for()
                 page.get_by_text("Agent pipeline", exact=True).click()
                 page.get_by_test_id("pipeline-state").wait_for()
                 for button, label in [("Evidence", "Evidence and Proposals Panel"),

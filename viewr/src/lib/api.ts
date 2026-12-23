@@ -55,7 +55,7 @@ export interface Run {
   artifact_digest?: string | null;
   target_id?: string | null;
   ref?: string | null;
-  infrastructure?: { coverage?: {status:string}[];
+  infrastructure?: { coverage?: {status:string}[]; findings?: {title:string; severity:string}[];
     deployment?: { status: "same" | "other_version" | "other_repo" | "unknown"; repo?: string; commit?: string } } | null;
   inventory?: { status: string; languages?: string[]; manifest_count?: number };
   id: string;
