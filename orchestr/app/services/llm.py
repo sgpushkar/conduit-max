@@ -31,6 +31,10 @@ async def complete(system: str, user: str) -> str:
         if error.response.status_code == 429:  # say which limit, but never quote the provider
             limit = "Daily AI limit reached" if "PerDay" in error.response.text else "AI limit reached"
             raise LLMUnavailable(f"{limit}. Try again after it resets, or use another API key") from None
+        if error.response.status_code == 401:
+            raise LLMUnavailable("The AI provider rejected the API key") from None
+        if "credit balance is too low" in error.response.text:
+            raise LLMUnavailable("The AI account has no credits left") from None
     except Exception:
         # Provider errors may include prompts, URLs and response bodies.
         pass
@@ -52,7 +56,7 @@ async def _request(system: str, user: str) -> str:
     is_gemini = "generativelanguage.googleapis.com" in url or model_lower.startswith("gemini") or config.LLM_API_KEY.startswith("AQ.")
     is_anthropic = "anthropic.com" in url or model_lower.startswith("claude")
 
-    async with httpx.AsyncClient(timeout=120, trust_env=False, follow_redirects=False) as c:
+    async with httpx.AsyncClient(timeout=300 if is_anthropic else 120, trust_env=False, follow_redirects=False) as c:
         if is_gemini:
             if "/chat/completions" in url:
                 r = await c.post(
@@ -105,14 +109,22 @@ async def _request(system: str, user: str) -> str:
                         break
             raise last_err or RuntimeError("Gemini completion failed")
         elif is_anthropic:
-            r = await c.post(
-                url or "https://api.anthropic.com/v1/messages",
-                headers={"x-api-key": config.LLM_API_KEY, "anthropic-version": "2023-06-01"},
-                json={"model": config.LLM_MODEL, "max_tokens": MAX_REPLY_TOKENS, "system": system,
-                      "messages": [{"role": "user", "content": user}]}
-            )
+            headers = {"x-api-key": config.LLM_API_KEY, "anthropic-version": "2023-06-01"}
+            payload = {"model": config.LLM_MODEL, "max_tokens": MAX_REPLY_TOKENS, "system": system,
+                       "messages": [{"role": "user", "content": user}]}
+            # Security code can trip these models' safety checks; Anthropic then answers with another Claude model.
+            if re.match(r"claude-(opus-5|fable-5|sonnet-5-[56])", model_lower):
+                headers["anthropic-beta"] = "server-side-fallback-2026-07-01"
+                payload["fallbacks"] = "default"
+            for attempt in range(3):
+                r = await c.post(url or "https://api.anthropic.com/v1/messages", headers=headers, json=payload)
+                if r.status_code not in (429, 500, 503, 529) or attempt == 2:
+                    break
+                await asyncio.sleep(2 * (attempt + 1))
             r.raise_for_status()
-            return "".join(b.get("text", "") for b in r.json()["content"])
+            data = r.json()
+            last_model = data.get("model") or config.LLM_MODEL
+            return "".join(b.get("text", "") for b in data["content"])
         else:
             r = await c.post(
                 url,

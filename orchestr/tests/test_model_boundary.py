@@ -1,5 +1,6 @@
 import json
 from contextlib import aclosing
+from unittest.mock import AsyncMock
 
 import httpx
 import pytest
@@ -43,6 +44,35 @@ async def test_model_canaries(model, url, header, monkeypatch, caplog):
     assert b"permitted" in req.content
     for canary in (KEY, SECRET):
         assert canary not in req.content.decode() and canary not in caplog.text
+
+
+async def test_claude_retries_when_busy_and_can_fall_back(monkeypatch):
+    monkeypatch.setattr(config, "LLM_MODEL", "claude-opus-5-6")
+    monkeypatch.setattr(config, "LLM_API_URL", "https://api.anthropic.com/v1/messages")
+    monkeypatch.setattr(llm.asyncio, "sleep", AsyncMock())
+    requests = []
+
+    async def send(client, request, **kw):
+        requests.append(request)
+        return httpx.Response(529 if len(requests) == 1 else 200, request=request, json={
+            "model": "claude-opus-4-8", "content": [{"type": "thinking", "thinking": ""}, {"type": "text", "text": "ok"}]})
+    monkeypatch.setattr(httpx.AsyncClient, "send", send)
+    assert await llm.complete("system", "prompt") == "ok" and len(requests) == 2
+    assert json.loads(requests[1].content)["fallbacks"] == "default" and llm.last_model == "claude-opus-4-8"
+
+
+@pytest.mark.parametrize("status,body,reason", [
+    (401, SECRET, "rejected the API key"), (400, "Your credit balance is too low " + SECRET, "no credits")])
+async def test_account_problems_are_named(monkeypatch, status, body, reason):
+    monkeypatch.setattr(config, "LLM_MODEL", "claude-opus-5-6")
+    monkeypatch.setattr(config, "LLM_API_URL", "https://api.anthropic.com/v1/messages")
+
+    async def send(client, request, **kw):
+        return httpx.Response(status, request=request, text=body)
+    monkeypatch.setattr(httpx.AsyncClient, "send", send)
+    with pytest.raises(llm.LLMUnavailable, match=reason) as exc:
+        await llm.complete("system", "prompt")
+    assert SECRET not in str(exc.value)
 
 
 async def test_failure_does_not_echo_response(monkeypatch):
