@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Maximize, ZoomIn, ZoomOut } from "lucide-react";
 import AgentWork, { Step } from "../components/AgentWork";
 import { AgentId } from "./contracts";
 import { AgentDisplayStatus, ALL_AGENTS, RunStreamState } from "./events";
@@ -131,6 +132,7 @@ export default function SceneAdapter({
   const scene = useRef<PipelineScene>();
   const [sceneFailed, setSceneFailed] = useState(false);
   const [picked, setPicked] = useState<SceneState["picked"]>(null);
+  const look = (at: SceneState["picked"]) => { scene.current?.resetZoom(); setPicked(at); };
   const nodes = mapStreamToSceneNodes(stream);
   const use2DFallback = !webglSupported || prefersReducedMotion || sceneFailed;
   const fallbackReason = !webglSupported && prefersReducedMotion
@@ -218,7 +220,7 @@ export default function SceneAdapter({
             color: use2DFallback ? "var(--fg-muted, #bfa3a1)" : "var(--accent, #e8b4a0)",
           }}
         >
-          {use2DFallback ? "2D view" : <>3D view<span className="map-hint">, drag to turn</span></>}
+          {use2DFallback ? "2D view" : <>3D view<span className="map-hint">, drag to turn, Ctrl + scroll to zoom</span></>}
         </span>
       </header>
 
@@ -241,9 +243,16 @@ export default function SceneAdapter({
       )}
 
       {!use2DFallback && (
-        // Screen readers get the list below instead of the drawing.
-        <div className="map-scroll" aria-hidden="true">
-          <div ref={host} className="map-canvas" data-testid="scene-canvas" />
+        <div className="map-frame">
+          {/* Screen readers get the list below instead of the drawing. */}
+          <div className="map-scroll" aria-hidden="true">
+            <div ref={host} className="map-canvas" data-testid="scene-canvas" />
+          </div>
+          <div className="map-zoom" role="group" aria-label="Zoom">
+            <button type="button" aria-label="Zoom in" title="Zoom in" onClick={() => scene.current?.zoom(1.4)}><ZoomIn size={18} /></button>
+            <button type="button" aria-label="Zoom out" title="Zoom out" onClick={() => scene.current?.zoom(1 / 1.4)}><ZoomOut size={18} /></button>
+            <button type="button" aria-label="Reset zoom" title="Reset zoom" onClick={() => scene.current?.resetZoom()}><Maximize size={18} /></button>
+          </div>
         </div>
       )}
       {!use2DFallback && current && (
@@ -251,10 +260,10 @@ export default function SceneAdapter({
       )}
       {!use2DFallback && (
         <div className="map-views" role="group" aria-label="Choose which agent to look at">
-          <button type="button" aria-pressed={picked === null} onClick={() => setPicked(null)}>Follow the work</button>
-          <button type="button" aria-pressed={picked === "all"} onClick={() => setPicked("all")}>Everyone</button>
+          <button type="button" aria-pressed={picked === null} onClick={() => look(null)}>Follow the work</button>
+          <button type="button" aria-pressed={picked === "all"} onClick={() => look("all")}>Everyone</button>
           {nodes.map(node => (
-            <button type="button" key={node.agent_id} aria-pressed={picked === node.agent_id} onClick={() => setPicked(node.agent_id)}>{node.label}</button>
+            <button type="button" key={node.agent_id} aria-pressed={picked === node.agent_id} onClick={() => look(node.agent_id)}>{node.label}</button>
           ))}
         </div>
       )}

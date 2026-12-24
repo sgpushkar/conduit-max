@@ -41,6 +41,10 @@
 .map-canvas {position:relative;height:clamp(340px,52vh,520px);overflow:hidden;cursor:grab}
 @media(max-width:620px){.map-canvas {height:350px}}
 .map-canvas:active {cursor:grabbing}
+.map-frame {position:relative}
+.map-zoom {position:absolute;top:10px;right:10px;display:flex;gap:6px}
+.map-zoom button {display:grid;place-items:center;width:36px;height:36px;border:1px solid var(--border-subtle);border-radius:10px;background:var(--bg-card);color:var(--fg-muted);cursor:pointer}
+.map-zoom button:hover {color:var(--fg-main);border-color:var(--border-hover)}
 .map-label {width:112px;font-size:12px;line-height:1.35;text-align:center;color:var(--fg-main)}
 .map-label b,.map-label span,.map-label small {display:block;font-size:12px}
 .map-label b {font-size:13px;font-weight:600}

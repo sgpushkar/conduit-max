@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AgentId, CONTRACT_SCHEMA_VERSION, PipelineEvent } from "../../console/contracts";
 import { AgentDisplayStatus, ALL_AGENTS, applyPipelineEvent, createInitialStreamState } from "../../console/events";
@@ -8,7 +8,7 @@ import { createPipelineScene } from "../../console/pipelineScene";
 
 // jsdom has no WebGL, so the drawing itself is checked in a real browser.
 vi.mock("../../console/pipelineScene", () => ({ createPipelineScene: vi.fn() }));
-const drawn = { update: vi.fn(), dispose: vi.fn() };
+const drawn = { update: vi.fn(), dispose: vi.fn(), zoom: vi.fn(), resetZoom: vi.fn() };
 
 afterEach(() => {
   cleanup();
@@ -115,6 +115,19 @@ describe("U07 pipeline map", () => {
 
     view.unmount();
     expect(drawn.dispose).toHaveBeenCalledTimes(1);
+  });
+
+  it("zooms with buttons, and choosing a view starts unzoomed", async () => {
+    vi.mocked(createPipelineScene).mockReturnValue(drawn);
+    render(<SceneAdapter stream={createInitialStreamState("run-u07")} webglSupported prefersReducedMotion={false} />);
+    await waitFor(() => expect(drawn.update).toHaveBeenCalled());
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    expect(drawn.zoom.mock.lastCall![0]).toBeGreaterThan(1);
+    fireEvent.click(screen.getByRole("button", { name: "Zoom out" }));
+    expect(drawn.zoom.mock.lastCall![0]).toBeLessThan(1);
+    fireEvent.click(screen.getByRole("button", { name: "Reset zoom" }));
+    fireEvent.click(screen.getByRole("button", { name: "Coder" }));
+    expect(drawn.resetZoom).toHaveBeenCalledTimes(2);
   });
 
   it("falls back to the 2D list when the 3D view cannot start or is lost", async () => {

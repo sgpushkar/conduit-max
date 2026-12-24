@@ -21,6 +21,9 @@ export interface SceneState {
 
 export interface PipelineScene {
   update(state: SceneState): void;
+  /** Moves closer (above 1) or further away (below 1). */
+  zoom(factor: number): void;
+  resetZoom(): void;
   dispose(): void;
 }
 
@@ -49,7 +52,7 @@ function returnCurve(from: Retry["from"], at: Record<AgentId, THREE.Vector3>) {
 
 /** Draws the agents at work into `host`. Throws when the browser cannot create a WebGL context. */
 export function createPipelineScene(host: HTMLElement, nodes: SceneNodeDescriptor[], edges: SceneEdge[],
-  onLost: () => void, onPick: (agent: AgentId) => void): PipelineScene {
+  onLost: () => void, onPick: (agent: AgentId | "all") => void): PipelineScene {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   const labels = new CSS2DRenderer();
@@ -303,7 +306,7 @@ export function createPipelineScene(host: HTMLElement, nodes: SceneNodeDescripto
 
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.target.copy(CENTER);
-  controls.enableZoom = controls.enablePan = false; // the wheel and touch keep scrolling the page
+  controls.enableZoom = controls.enablePan = false; // plain scrolling still moves the page; see zoomBy
   controls.minAzimuthAngle = -0.6;
   controls.maxAzimuthAngle = 0.6;
   controls.minPolarAngle = 0.6;
@@ -316,12 +319,18 @@ export function createPipelineScene(host: HTMLElement, nodes: SceneNodeDescripto
   let looping = false;
   let last = 0;
 
-  const aim = () => {
-    const halfHeight = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-    return focus
-      ? { target: at[focus].clone().add(new THREE.Vector3(0.05, 0.72, 0)), distance: Math.max(1.35 / (halfHeight * camera.aspect), 1 / halfHeight) }
-      : { target: CENTER, distance: Math.max(8.7 / (halfHeight * camera.aspect), 3.3 / halfHeight) };
-  };
+  let zoom = 1; // 1 fits what the camera looks at
+  const shift = new THREE.Vector3(); // how far zooming at the pointer moved the view off its centre
+
+  const halfHeight = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  /** How far away the camera must be to fit one agent, or everyone. */
+  const fit = (one: boolean) => one
+    ? Math.max(1.35 / (halfHeight * camera.aspect), 1 / halfHeight)
+    : Math.max(8.7 / (halfHeight * camera.aspect), 3.3 / halfHeight);
+  const aim = () => ({
+    target: (focus ? at[focus].clone().add(new THREE.Vector3(0.05, 0.72, 0)) : CENTER.clone()).add(shift),
+    distance: fit(!!focus) / zoom,
+  });
   /** Moves the camera towards what it should look at, keeping the angle the user chose. True until it is there. */
   const glide = (share: number) => {
     const { target, distance } = aim();
@@ -333,7 +342,9 @@ export function createPipelineScene(host: HTMLElement, nodes: SceneNodeDescripto
     controls.update();
     return step < 1;
   };
+  const resetZoom = () => { zoom = 1; shift.set(0, 0, 0); };
   const markFocus = () => {
+    resetZoom();
     for (const { id, text } of stations) text.element.classList.toggle("focused", id === focus);
     host.classList.toggle("close", !!focus);
   };
@@ -368,6 +379,42 @@ export function createPipelineScene(host: HTMLElement, nodes: SceneNodeDescripto
   };
   controls.addEventListener("change", () => { if (!looping) render(); });
 
+  /** Zooms towards a point on the page, or the middle of the view. The view then stays there instead of following the work. */
+  const zoomBy = (factor: number, x?: number, y?: number) => {
+    const { target, distance } = aim();
+    const base = fit(!!focus);
+    const to = THREE.MathUtils.clamp(zoom * factor, 0.7, base / fit(true) * 1.8);
+    if (x !== undefined && y !== undefined) {
+      const box = renderer.domElement.getBoundingClientRect();
+      const up = halfHeight * distance;
+      const under = new THREE.Vector3((x - box.left) / box.width * 2 - 1, 1 - (y - box.top) / box.height * 2, 0)
+        .multiply(new THREE.Vector3(up * camera.aspect, up, 0)).applyQuaternion(camera.quaternion);
+      shift.add(under.multiplyScalar(1 - zoom / to)); // keeps that point where it is on the page
+    }
+    zoom = to;
+    shift.clampLength(0, Math.max(0, 1 - 1 / zoom) * base * halfHeight * Math.max(1, camera.aspect));
+    onPick(focus ?? "all");
+    wake();
+  };
+  const wheel = (event: WheelEvent) => { // browsers report a trackpad pinch as Ctrl + scroll
+    if (!event.ctrlKey && !event.metaKey) return;
+    event.preventDefault();
+    const pixels = event.deltaY * (event.deltaMode ? 33 : 1);
+    zoomBy(Math.exp(-THREE.MathUtils.clamp(pixels, -25, 25) * 0.01), event.clientX, event.clientY);
+  };
+  let gap = 0; // between two fingers
+  const pinch = (event: TouchEvent) => {
+    if (event.touches.length !== 2) { gap = 0; return; }
+    event.preventDefault();
+    const [a, b] = event.touches;
+    const now = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+    if (gap && now) zoomBy(now / gap, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2);
+    gap = now;
+  };
+  renderer.domElement.addEventListener("wheel", wheel, { passive: false });
+  const touches = ["touchstart", "touchmove", "touchend", "touchcancel"] as const;
+  for (const type of touches) renderer.domElement.addEventListener(type, pinch, { passive: false });
+
   // A click on a station looks at it. A drag turns the view instead.
   const down = new THREE.Vector2();
   const press = (event: PointerEvent) => { down.set(event.clientX, event.clientY); };
@@ -378,7 +425,7 @@ export function createPipelineScene(host: HTMLElement, nodes: SceneNodeDescripto
     ray.setFromCamera(new THREE.Vector2((event.clientX - box.left) / box.width * 2 - 1, 1 - (event.clientY - box.top) / box.height * 2), camera);
     let hit: THREE.Object3D | null = ray.intersectObjects(stations.map(s => s.group))[0]?.object ?? null;
     while (hit && !hit.userData.agent) hit = hit.parent;
-    if (hit) onPick(hit.userData.agent);
+    if (hit) { resetZoom(); onPick(hit.userData.agent); }
   };
   renderer.domElement.addEventListener("pointerdown", press);
   renderer.domElement.addEventListener("click", pick);
@@ -400,6 +447,8 @@ export function createPipelineScene(host: HTMLElement, nodes: SceneNodeDescripto
 
   let started = false;
   return {
+    zoom: zoomBy,
+    resetZoom() { resetZoom(); wake(); },
     update(state) {
       const now = performance.now() / 1000;
       state.nodes.forEach((node, i) => {
@@ -447,6 +496,8 @@ export function createPipelineScene(host: HTMLElement, nodes: SceneNodeDescripto
     dispose() {
       renderer.setAnimationLoop(null);
       renderer.domElement.removeEventListener("webglcontextlost", lost);
+      renderer.domElement.removeEventListener("wheel", wheel);
+      for (const type of touches) renderer.domElement.removeEventListener(type, pinch);
       renderer.domElement.removeEventListener("pointerdown", press);
       renderer.domElement.removeEventListener("click", pick);
       resize.disconnect();
