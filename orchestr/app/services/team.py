@@ -190,6 +190,7 @@ def correlate(run, row, context):
     # Store only minimal result fields. Never persist raw facts or follow-up arguments.
     owner = Scope(owner_id=run.user_id, run_id=run.id)
     findings = [dict(id=owner.opaque_id("infra", item.id), rule=clean(item.rule), title=clean(item.title),
+                               impact=clean(item.impact), remediation_direction=clean(item.remediation_direction),
                                severity=item.severity, confidence=item.confidence, status=item.status,
                                evidence_refs=[dict(id=owner.opaque_id("evidence", r.id),
                                    source_agent="inspector", source_type="recorded",

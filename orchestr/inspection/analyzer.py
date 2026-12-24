@@ -49,6 +49,41 @@ _DANGEROUS_CAPS = frozenset({"ALL", "SYS_ADMIN", "NET_ADMIN", "SYS_PTRACE", "DAC
 _SENSITIVE_MOUNTS = frozenset({"/var/run/docker.sock", "/etc", "/", "/proc", "/sys"})
 
 
+# What an attacker could do through a port that is open to outside connections.
+# Reports mask any line where the word for a login secret is followed by a space, so keep a comma after it here.
+_SSH_RISK = (
+    "Attackers constantly scan for SSH and try to log in. If they guess a weak password, or steal a key, "
+    "they could control the whole server."
+)
+_DATABASE_RISK = "With a weak or missing login, attackers could read, change or delete your data."
+_REMOTE_RISK = "Attackers could guess the login and take control of the machine."
+_PORT_RISKS: dict[int, tuple[str, str]] = {
+    21: ("FTP", "FTP sends logins and files unencrypted, so attackers could read or replace them."),
+    23: ("Telnet", "Telnet sends everything unencrypted, so attackers could capture a login and control the server."),
+    25: ("mail (SMTP)", "If it relays mail for anyone, attackers could send spam from your server."),
+    445: ("Windows file sharing (SMB)", "Attackers could read shared files, and ransomware often spreads this way."),
+    2375: ("the Docker API", "It has no login by default, so attackers could start containers and control the whole server."),
+    3306: ("MySQL", _DATABASE_RISK),
+    3389: ("Remote Desktop", _REMOTE_RISK),
+    5432: ("PostgreSQL", _DATABASE_RISK),
+    5900: ("VNC remote desktop", _REMOTE_RISK),
+    6379: ("Redis", "Redis often has no login, so attackers could read or delete its data and sometimes take over the server."),
+    9200: ("Elasticsearch", _DATABASE_RISK),
+    11211: ("Memcached", "It has no login by default, so attackers could read cached data or use it to flood other sites."),
+    27017: ("MongoDB", _DATABASE_RISK),
+}
+
+
+def _port_risk(port: int, is_ssh: bool) -> str:
+    if is_ssh:
+        return _SSH_RISK
+    if port in _PORT_RISKS:
+        service, risk = _PORT_RISKS[port]
+        return f"Port {port} is normally {service}. {risk}"
+    return ("Attackers could reach this service directly and use any missing login or unpatched flaw in it "
+            "to read data or break in.")
+
+
 class AffectedResource(BaseModel):
     """Contract 1.0.0 resource locator for a finding."""
 
@@ -281,6 +316,8 @@ def analyze_infrastructure(
             continue
         locator = f"{target_id}:{bind_addr}:{port}"
         is_ssh = port == 22 and owner_name in (None, "sshd")  # normal on a server: review, not alarm
+        name = "SSH (port 22)" if is_ssh else f"Port {port}" + (f" ({owner_name})" if owner_name else "")
+        risk = _port_risk(port, is_ssh)
         is_open = bind_class in ("wildcard", "public")
         fw_allows = fw_obs is not None and (
             fw_policy == "accept" or _firewall_allows_port(fw_rules, str(obs.facts.get("protocol")), port)
@@ -330,21 +367,21 @@ def analyze_infrastructure(
                         id=f"find-{target_id}-net-exp-{idx}",
                         category="unexpected_wildcard_listener",
                         rule="NET-WILDCARD-EXPOSED-001",
-                        title=f"Undeclared {bind_class} listener on port {port} permitted by host firewall",
+                        title=f"{name} is open to outside connections" + (", which is risky" if is_ssh else ""),
                         description=(
                             f"Port {port} binds on {bind_addr} outside declared ports and host firewall "
                             f"policy ({fw_policy or 'rule match'}) permits inbound traffic."
                         ),
-                        severity="low" if is_ssh else "high",
+                        severity="medium" if is_ssh else "high",
                         confidence="high",
                         affected_resource=AffectedResource(kind="socket", locator=locator),
                         evidence_refs=refs,
                         status="suspected" if is_ssh else "confirmed",
-                        impact="Service may accept unintended external or adjacent-network connections.",
+                        impact=risk,
                         remediation_direction=(
-                            "Confirm SSH should be public; prefer key-only login and a limited source range."
+                            "Allow only key-based login, turn off root login, and let only trusted addresses connect."
                             if is_ssh
-                            else "Bind internal services to loopback/private interface and restrict inbound firewall rules."
+                            else "If only this server needs it, bind it to 127.0.0.1. Otherwise let the firewall admit only trusted addresses."
                         ),
                     )
                 )
@@ -356,14 +393,14 @@ def analyze_infrastructure(
                         id=f"find-{target_id}-net-fwdrop-{idx}",
                         category="network_binding",
                         rule="NET-WILDCARD-FW-DROP-001",
-                        title=f"Undeclared {bind_class} listener on port {port} behind host drop policy",
+                        title=f"{name} is listening, but the firewall blocks it",
                         description=f"Port binds {bind_addr} but observed host nft input policy drops unmatched traffic.",
                         severity="low",
                         confidence="medium",
                         affected_resource=AffectedResource(kind="socket", locator=locator),
                         evidence_refs=refs,
                         status="observed",
-                        impact="Host firewall mitigates direct ingress; defense-in-depth bind restriction still recommended.",
+                        impact=f"Safe while the firewall stays as it is. If that changes: {risk}",
                         remediation_direction="Consider binding explicitly to loopback if external access is unnecessary.",
                     )
                 )
@@ -375,7 +412,7 @@ def analyze_infrastructure(
                         id=f"find-{target_id}-net-susp-{idx}",
                         category="unexpected_wildcard_listener",
                         rule="NET-WILDCARD-UNKNOWN-FW-002",
-                        title=f"Undeclared {bind_class} listener on port {port} (firewall posture unknown)",
+                        title=f"{name} may be open to outside connections" + (", which is risky" if is_ssh else ""),
                         description=(
                             f"Port {port} binds on {bind_addr} ({owner_note}) but host firewall state "
                             "is unavailable, incomplete or does not cover this listener."
@@ -385,8 +422,8 @@ def analyze_infrastructure(
                         affected_resource=AffectedResource(kind="socket", locator=locator),
                         evidence_refs=obs.evidence_refs,
                         status="suspected",
-                        impact="Potential unintended network exposure; cannot be confirmed without firewall evidence.",
-                        remediation_direction="Collect authorized firewall posture or verify intended bind address manually.",
+                        impact=f"The firewall could not be confirmed. If the port is reachable: {risk}",
+                        remediation_direction="Run the check again with sudo to read the firewall. If only this server needs the port, bind it to 127.0.0.1.",
                     )
                 )
                 limitations.append("host_evidence_only_cloud_firewall_unknown")

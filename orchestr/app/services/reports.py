@@ -33,9 +33,9 @@ def bundle(run: Run):
     infra = run.infrastructure or {}
     host = [dict(**item, layer="infrastructure", category="infrastructure", title=title,
                  source_agent="infra_analyzer", description="Recorded observation",
-                 affected_resource=dict(kind="target", locator=run.target_id),
-                 impact="See evidence", remediation_direction="Manual review only")
-            for item, title in (({k: v for k, v in f.items() if k != "title"}, f.get("title", f["rule"]))
+                 affected_resource=dict(kind="target", locator=run.target_id))
+            for item, title in (({"impact": "See evidence", "remediation_direction": "Manual review only",  # older runs
+                                  **{k: v for k, v in f.items() if k != "title"}}, f.get("title", f["rule"]))
                                 for f in infra.get("findings", []))]
     host_refs = {r["id"]: r for finding in host for r in finding["evidence_refs"]}
     ids = [f["id"] for f in findings]

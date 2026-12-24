@@ -66,7 +66,8 @@ export function agentWork(run: Run): Step[] {
     steps.push({ key: "infra", agent: "Infra Analyzer", status: "done",
       title: findings.length ? `Reported ${count(findings.length, "server finding")}` : "Nothing to report on the server",
       evidence: findings.length ? { kind: "findings", label: "What it found",
-        items: findings.map(f => ({ where: run.target_id!, severity: f.severity, message: f.title })) } : undefined });
+        items: findings.map(f => ({ where: run.target_id!, severity: f.severity,
+          message: f.impact ? `${f.title}. ${f.impact}` : f.title })) } : undefined });
   } else {
     later("inspector", "Inspector", "Will read the server's recorded facts");
     later("infra", "Infra Analyzer", "Will look for problems on the server");

@@ -43,7 +43,7 @@ export default function RunReports({ run, owner }: { run: Run; owner: string }) 
   const observations = bundle?.infrastructure_security.extra?.observations ??
     (bundle?.infrastructure_security.findings ?? []).filter(f => f.evidence_refs.length).map(f => ({
       id: f.id, target_id: bundle?.scope.target_id ?? "", domain: f.category,
-      summary: f.title, evidence_refs: f.evidence_refs, facts: {},
+      summary: `${f.title}. ${f.impact}`, evidence_refs: f.evidence_refs, facts: {},
       limitations: ["Finding summary from recorded evidence. Raw host facts are withheld."],
     }));
   return <section aria-label="Run reports" className="console-stack">

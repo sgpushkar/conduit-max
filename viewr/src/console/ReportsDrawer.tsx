@@ -577,6 +577,8 @@ export default function ReportsDrawer({
                 </div>
               </div>
               <p style={{ margin: "6px 0", fontSize: "12px", color: "var(--fg-muted, #bfa3a1)" }}>{f.description}</p>
+              <p style={{ margin: "6px 0", fontSize: "12px" }}><strong>What could happen:</strong> {f.impact}</p>
+              <p style={{ margin: "6px 0", fontSize: "12px" }}><strong>What to do:</strong> {f.remediation_direction}</p>
               <p style={{ margin: 0, fontSize: "12px", color: "var(--fg-dim, #957775)" }}>
                 Resource: {f.affected_resource.locator}
               </p>

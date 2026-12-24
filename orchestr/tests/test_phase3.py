@@ -10,7 +10,7 @@ from app import config
 from app.models.schemas import Run, RunCreate, RunState, ScanResult
 from app.services import team
 from app.services.orchestrator import DEMO_URL, Orchestrator
-from inspection import collect as collector
+from inspection import analyzer, collect as collector
 from inspection.executor import COMMAND_SPECS, RawRunnerResult
 from inspection.policy import (
     ActorContext, AgentInput, Cancellation, Operation, Policy, PolicyScope, RepoContext, TargetRecord,
@@ -91,12 +91,16 @@ class Ports(collector.SampleRunner):
         return RawRunnerResult(stdout=output.encode()) if output else super().run(request)
 
 
-def findings(runner, **options):
+def reported(runner, **options):
     """What a run reports for this server: collect, load, correlate."""
     row = team.Recording.model_validate_json(json.dumps(collector.collect(**ARGS, runner=runner, **options)))
     run = Run(id="r", repo_url=URL, user_id="123", base_sha="a" * 40)
     context = RepoContext(repo_id="r", ref="HEAD", base_sha="a" * 40)
-    return {(f["rule"], f["severity"], f["status"]) for f in team.correlate(run, row, context)["findings"]}
+    return team.correlate(run, row, context)["findings"]
+
+
+def findings(runner, **options):
+    return {(f["rule"], f["severity"], f["status"]) for f in reported(runner, **options)}
 
 
 EXPOSED = ("NET-WILDCARD-EXPOSED-001", "high", "confirmed")
@@ -108,7 +112,7 @@ UNKNOWN = ("NET-WILDCARD-UNKNOWN-FW-002", "medium", "suspected")
     (("0.0.0.0:6379", "redis"), dict(policy="accept"), {EXPOSED}),
     (("8.8.4.4:6379", "redis"), dict(policy="accept"), {EXPOSED}),  # bound straight to a public address
     (("127.0.0.1:6379", "redis"), dict(policy="accept"), set()),
-    (("0.0.0.0:22", "sshd"), dict(policy="accept"), {("NET-WILDCARD-EXPOSED-001", "low", "suspected")}),
+    (("0.0.0.0:22", "sshd"), dict(policy="accept"), {("NET-WILDCARD-EXPOSED-001", "medium", "suspected")}),
     (("0.0.0.0:22", "nc"), dict(policy="accept"), {EXPOSED}),
     (("0.0.0.0:6379", "redis"), {}, {DROPPED}),
     (("0.0.0.0:6379", "docker-proxy"), {}, {UNKNOWN}),
@@ -118,6 +122,22 @@ UNKNOWN = ("NET-WILDCARD-UNKNOWN-FW-002", "medium", "suspected")
 ])
 def test_unlisted_ports_reach_the_report(listener, firewall, expected):
     assert findings(Ports(listener, **firewall)) == expected
+
+
+@pytest.mark.parametrize("port,owner,title,risk", [
+    (22, "sshd", "SSH (port 22) is open to outside connections, which is risky", "control the whole server"),
+    (22, "nc", "Port 22 (nc) is open to outside connections", "Attackers could reach this service directly"),
+    (4321, "app", "Port 4321 (app) is open to outside connections", "Attackers could reach this service directly"),
+    *((port, "x", f"Port {port} (x) is open to outside connections", f"Port {port} is normally")
+      for port in analyzer._PORT_RISKS),
+])
+@pytest.mark.parametrize("firewall", [dict(policy="accept"), {}, dict(rules=[*range(1000, 1025), 9])])
+def test_port_findings_say_what_could_happen(port, owner, title, risk, firewall):
+    [finding] = reported(Ports((f"0.0.0.0:{port}", owner), **firewall))
+    if firewall.get("policy") == "accept":
+        assert finding["title"] == title
+    assert risk in finding["impact"] and finding["impact"].endswith(".")  # not cut short
+    assert not any("REDACTED" in finding[key] for key in ("title", "impact", "remediation_direction"))
 
 
 def test_expected_ports_are_remembered_inside_the_run():
@@ -331,8 +351,13 @@ async def test_proxy_findings(checks, old, new, rule, present):
 
 async def test_report_names_the_port(checks):
     from app.services.reports import bundle
-    titles = [f["title"] for f in bundle(await infra_run())["infrastructure_security"]["findings"]]
-    assert any("port 6379" in title for title in titles), titles
+    run = await infra_run()
+    [port] = [f for f in bundle(run)["infrastructure_security"]["findings"]
+              if f["title"] == "Port 6379 may be open to outside connections"]
+    assert "Redis often has no login" in port["impact"] and "127.0.0.1" in port["remediation_direction"]
+    for finding in run.infrastructure["findings"]:  # runs saved before these fields existed
+        del finding["impact"], finding["remediation_direction"]
+    assert bundle(run)["infrastructure_security"]["findings"][0]["impact"] == "See evidence"
 
 
 APP = "[deployed_app] exit=0\n| Example/Example " + "a" * 40 + "\n[service_metadata"
