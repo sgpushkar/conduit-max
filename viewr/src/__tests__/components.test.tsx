@@ -1,9 +1,10 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import Navbar from "../components/Navbar";
 import PipelineBoard from "../components/PipelineBoard";
 import RemediationWorkspace from "../components/RemediationWorkspace";
-import PastRuns, { outcome } from "../components/PastRuns";
+import { outcome } from "../components/runOutcome";
 import RunHistoryPanel from "../components/RunHistoryPanel";
 import ScannerHero from "../components/ScannerHero";
 import * as api from "../lib/api";
@@ -162,6 +163,22 @@ describe("CONDUIT viewr components", () => {
     expect(onSelect).toHaveBeenCalledWith(r2);
   });
 
+  it("hides the sidebar, and remembers it", () => {
+    const bar = () => render(<Navbar user={null} onOpenAuth={vi.fn()} onUserUpdate={vi.fn()} />).container.firstChild;
+    expect(bar()).not.toHaveClass("collapsed");
+    fireEvent.click(screen.getByRole("button", { name: "Hide sidebar" }));
+    cleanup();
+    expect(bar()).toHaveClass("collapsed");
+    fireEvent.click(screen.getByRole("button", { name: "Show sidebar" }));
+    expect(localStorage.getItem("sidebar")).toBe("shown");
+  });
+
+  it("lists every run in the sidebar, the only place to open old ones", () => {
+    const runs = Array.from({ length: 12 }, (_, i) => makeRun({ id: `r${i}` }));
+    render(<RunHistoryPanel runs={runs} onSelectRun={vi.fn()} />);
+    expect(screen.getAllByRole("button")).toHaveLength(12);
+  });
+
   it("submits generateRegressionTest option from ScannerHero", () => {
     const onLaunch = vi.fn().mockResolvedValue(undefined);
     render(
@@ -260,20 +277,6 @@ it("warns before the scan when the server has another app", async () => {
   expect(screen.getByText(/lab has Me\/Shop installed, not the repository above/)).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("Repository URL"), { target: { value: "https://github.com/me/shop.git" } });
   expect(screen.getByText("This repository is installed on lab.")).toBeInTheDocument();
-});
-
-it("lists all past work with honest totals, failures included", () => {
-  const onSelect = vi.fn();
-  const failed = makeRun({ id: "f", repo_url: "https://github.com/a/broken", state: "failed", verified: false, error: "Tests failed" });
-  const clean = makeRun({ id: "c", repo_url: "https://github.com/a/clean", state: "completed", verified: false, scan: { status: "ok", note: "", findings: [] } });
-  const one = makeRun();
-  render(<PastRuns runs={[one, failed, clean]} onSelectRun={onSelect} />);
-  const found = 2 * one.scan!.findings.length;
-  expect(screen.getByText(new RegExp(`^3 scans, ${found} problems? found, 1 verified fix, 0 pull requests, 1 failed scan$`))).toBeInTheDocument();
-  expect(screen.getByText("Verified")).toBeInTheDocument();
-  expect(screen.getByText("No problems")).toBeInTheDocument();
-  fireEvent.click(screen.getByRole("button", { name: /a\/broken Tests failed Failed/ }));
-  expect(onSelect).toHaveBeenCalledWith(failed);
 });
 
 it("never calls a partial fix verified", () => {

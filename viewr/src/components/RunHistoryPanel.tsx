@@ -1,6 +1,6 @@
 import { Clock } from "lucide-react";
 import { Run } from "../lib/api";
-import { outcome, OutcomeIcon, shortRepo } from "./PastRuns";
+import { outcome, OutcomeIcon, shortRepo } from "./runOutcome";
 
 interface RunHistoryPanelProps {
   runs: Run[];
@@ -19,7 +19,7 @@ export default function RunHistoryPanel({ runs, activeRunId, onSelectRun }: RunH
       </h2>
 
       <div className="run-history-list">
-        {runs.slice(0, 8).map((r) => (
+        {runs.map((r) => (
           <button
             key={r.id}
             type="button"

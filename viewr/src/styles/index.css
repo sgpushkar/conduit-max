@@ -146,6 +146,37 @@ input, select, textarea {
   border: 1px solid var(--border-subtle);
 }
 
+.nav-toggle {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-left: auto;
+  border-radius: 10px;
+  color: var(--fg-muted);
+}
+
+.nav-toggle:hover {
+  background: var(--bg-card-hover);
+  color: var(--fg-main);
+}
+
+.navbar.collapsed > :not(.nav-brand) {
+  display: none;
+}
+
+/* On a phone the bar is already short, so it keeps its name. */
+@media (min-width: 900px) {
+  .navbar.collapsed {
+    width: 60px;
+    padding: 20px 11px;
+  }
+
+  .navbar.collapsed .nav-brand > :not(.nav-toggle) {
+    display: none;
+  }
+}
+
 .nav-switch-slot {
   width: 100%;
   min-height: 0;

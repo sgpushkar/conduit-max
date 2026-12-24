@@ -12,7 +12,6 @@ import ScannerHero from "./components/ScannerHero";
 import PipelineBoard from "./components/PipelineBoard";
 import RemediationWorkspace from "./components/RemediationWorkspace";
 import ArchitecturePrinciples from "./components/ArchitecturePrinciples";
-import PastRuns from "./components/PastRuns";
 import RunHistoryPanel from "./components/RunHistoryPanel";
 import RunReports from "./components/RunReports";
 import {
@@ -345,7 +344,6 @@ export default function App() {
             onOpenAuth={() => setIsAuthModalOpen(true)}
             serverTokenConfigured={config.server_token_configured}
           />
-          {user?.has_token && <PastRuns runs={recentRuns} onSelectRun={(r) => { setActiveRun(r); window.scrollTo(0, 0); }} />}
         </div>
 
         {globalError && (

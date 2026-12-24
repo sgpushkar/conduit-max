@@ -1,5 +1,5 @@
 import { ReactNode, useState } from "react";
-import { Shield, Github, LogOut } from "lucide-react";
+import { Shield, Github, LogOut, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { Me, logout } from "../lib/api";
 
 interface NavbarProps {
@@ -13,6 +13,11 @@ interface NavbarProps {
 export default function Navbar({ user, onOpenAuth, onUserUpdate, children, runtime }: NavbarProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [hidden, setHidden] = useState(() => localStorage.getItem("sidebar") === "hidden");
+  const toggle = () => {
+    localStorage.setItem("sidebar", hidden ? "shown" : "hidden");
+    setHidden(!hidden);
+  };
 
   const handleLogout = async () => {
     setBusy(true);
@@ -28,12 +33,16 @@ export default function Navbar({ user, onOpenAuth, onUserUpdate, children, runti
   };
 
   return (
-    <aside className="navbar" id="top-nav">
+    <aside className={hidden ? "navbar collapsed" : "navbar"} id="top-nav">
       <div className="nav-brand">
         <div className="brand-icon">
           <Shield size={14} />
         </div>
         <div className="brand-title">CONDUIT</div>
+        <button type="button" className="nav-toggle" onClick={toggle} aria-expanded={!hidden} aria-controls="top-nav"
+          aria-label={hidden ? "Show sidebar" : "Hide sidebar"} title={hidden ? "Show sidebar" : "Hide sidebar"}>
+          {hidden ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+        </button>
         <span className="brand-badge">Security console</span>
       </div>
 
