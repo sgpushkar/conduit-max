@@ -69,6 +69,17 @@ async def test_sample_server_runs_the_infra_agents_on_the_fixture():
     assert run.infrastructure["findings"] and "made-up" in run.infrastructure["limitations"][0]
 
 
+async def test_each_server_agent_gets_its_own_turn(monkeypatch):
+    seen = []
+    monkeypatch.setattr(team.event_bus, "publish", lambda run: seen.append(
+        (run.state.value, bool(run.scan), None if run.infrastructure is None else "findings" in run.infrastructure)))
+    controller = Orchestrator(Local(APPROVE, chk("passed"), scan=ScanResult(status="ok")))
+    run = controller.create(RunCreate(repo_url=DEMO_URL, target_id=team.SAMPLE), "demo:1", demo=True)
+    await controller._execute(run)
+    turns = [("scanning", True, None), ("scanning", True, False), ("completed", True, True)]
+    assert [s for s in seen if s in turns] == turns  # Inspector working, Infra Analyzer working, done
+
+
 @pytest.mark.parametrize("url,target,status", [(DEMO_URL, "sample-server", 202), (URL, "sample-server", 403),
                                                (DEMO_URL, "other", 403)])
 def test_sample_server_belongs_to_the_fixture_only(monkeypatch, url, target, status):

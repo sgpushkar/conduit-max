@@ -32,6 +32,8 @@ export function pipelineSnapshot(run:Run) {
   const analyzer:AgentDisplayStatus = !analyzing ? result(run.inventory?.status) :
     run.state === "cloning" || run.state === "scanning" ? "running" :
     run.state === "queued" ? "queued" : run.state === "failed" ? "failed" : "unvisited";
+  // The server agents work after the scan, while the run is still in the scanning state.
+  const inspecting = run.state === "scanning" && run.scan?.status === "ok";
   const checked = !run.tests ? "unvisited" : checks.some(c => c.status === "failed") ? "failed" :
     run.verified ? "completed" : "incomplete";
   return reconcileFromSnapshot(createInitialStreamState(run.id), {
@@ -39,11 +41,12 @@ export function pipelineSnapshot(run:Run) {
     last_seq:run.history.length,
     agents:{
       repo_analyzer: agent(analyzer, run.inventory?.languages?.join(", ") || "Repository inventory"),
-      scanner: agent(analyzing && run.state === "scanning" ? "queued" : phase("scanning", result(run.scan?.status)), run.scan ? run.scan.findings.length + " findings" : "Application scan"),
-      inspector: agent(!run.target_id ? "skipped" : !run.infrastructure ? "unvisited" :
+      scanner: agent(analyzing && run.state === "scanning" ? "queued" : run.scan ? result(run.scan.status) : phase("scanning", "unvisited"), run.scan ? run.scan.findings.length + " findings" : "Application scan"),
+      inspector: agent(!run.target_id ? "skipped" : !run.infrastructure ? (inspecting ? "running" : "unvisited") :
         coverage.length && coverage.every(c=>c.status==="completed") ? "completed" : "incomplete",
         run.target_id ? "Recorded coverage only" : "Code-only run"),
-      infra_analyzer: agent(!run.target_id ? "skipped" : run.infrastructure ? "completed" : "unvisited",
+      infra_analyzer: agent(!run.target_id ? "skipped" : !run.infrastructure ? "unvisited" :
+        inspecting && !run.infrastructure.findings ? "running" : "completed",
         run.target_id ? "Recorded target analysis" : "Code-only run"),
       coder: agent(phase("patching",result(run.state === "completed" && run.patch?.status === "failed" ? "skipped" : run.patch?.status)), run.patch ? run.files.length + (run.files.length === 1 ? " file" : " files") : "Patch generation"),
       reviewer: agent(run.state === "patching" && run.attempts > 1 ? "queued" :

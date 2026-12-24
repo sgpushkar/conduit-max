@@ -222,6 +222,10 @@ def correlate(run, row, context):
                             (["Additional evidence required"] if result.needs_more_evidence or result.gaps else []))
 
 
+# Reading a recorded server takes milliseconds. Each server agent waits this long so people can see its turn.
+SERVER_AGENT_PAUSE = 1.0
+
+
 class Workflow(TypedDict):
     stage: str
     attempt: int
@@ -379,14 +383,22 @@ async def execute(run: Run, work, pipeline, store, *, clone, patch, review, test
             await store.save(run)
         return "patch" if run.scan.findings else END
 
+    async def show():
+        await store.save(run)
+        event_bus.publish(run)
+        await asyncio.sleep(SERVER_AGENT_PAUSE)
+        await guard()
+
     async def inspect():
         if context is None:
             raise ValueError("repository context unavailable")
         row = selected(run)
+        await show()  # the scan is done and the Inspector has started
         result = correlate(run, row.bind(run) if isinstance(row, ServerCheck) else row, context)
         if isinstance(row, ServerCheck):
             result["deployment"] = row.deployment(run)
-        await guard()
+        run.infrastructure = {"coverage": result["coverage"]}  # no findings yet: the Infra Analyzer is working
+        await show()
         run.infrastructure = result
         return "patch" if run.scan.findings else END
 

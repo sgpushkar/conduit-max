@@ -2,6 +2,8 @@ import os
 import sys
 import tempfile
 
+import pytest
+
 if "app.config" not in sys.modules:
     # realpath: Windows hands out 8.3 short paths, which the checkout guard rejects
     os.environ["WORKSPACE_DIR"] = os.path.realpath(tempfile.mkdtemp(prefix="conduit-test-"))
@@ -17,3 +19,10 @@ if "app.config" not in sys.modules:
     ):
         os.environ[_key] = ""
     os.environ["CONDUIT_ALLOW_REMOTE_RUNS"] = "0"  # a developer's .env must not lift the hold in tests
+
+
+@pytest.fixture(autouse=True)
+def no_pause(monkeypatch):
+    """Tests need not wait for people to see each server agent's turn."""
+    from app.services import team
+    monkeypatch.setattr(team, "SERVER_AGENT_PAUSE", 0)

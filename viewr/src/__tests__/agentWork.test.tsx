@@ -2,6 +2,7 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import AgentWork, { agentWork } from "../components/AgentWork";
+import { pipelineSnapshot } from "../components/PipelineBoard";
 import { screenLines, stepOf } from "../console/agentScreens";
 import { Run } from "../lib/api";
 
@@ -30,6 +31,17 @@ describe("agents at work", () => {
   it("starts with the Repo Analyzer, before anything is known", () => {
     const steps = agentWork(run({ state: "cloning", inventory: { status: "pending" }, history: history("cloning") }));
     expect(steps.filter(s => s.status === "running").map(s => s.agent)).toEqual(["Repo Analyzer"]);
+  });
+
+  it("shows the Inspector and then the Infra Analyzer at work", () => {
+    const base = { state: "scanning", target_id: "lab", scan, history: history("cloning", "scanning") };
+    const working = (r: Run) => agentWork(r).filter(s => s.status === "running").map(s => s.agent);
+    const board = (r: Run) => Object.entries(pipelineSnapshot(r).agents).filter(([, a]) => a.status === "running").map(([id]) => id);
+    const coverage = [{ status: "completed" }];
+    const inspector = run(base), infra = run({ ...base, infrastructure: { coverage } });
+    const finished = run({ ...base, infrastructure: { coverage, findings: [] } });
+    expect([inspector, infra, finished].map(working)).toEqual([["Inspector"], ["Infra Analyzer"], []]);
+    expect([inspector, infra, finished].map(board)).toEqual([["inspector"], ["infra_analyzer"], []]);
   });
 
   it("does not pass off the last attempt's review and tests as the new attempt's", () => {

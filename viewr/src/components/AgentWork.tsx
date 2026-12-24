@@ -60,16 +60,20 @@ export function agentWork(run: Run): Step[] {
     steps.push({ key: "server", agent: "Server agents", status: "skipped", title: "Not needed: no server was chosen for this run" });
   } else if (run.infrastructure) {
     const { coverage = [], findings = [] } = run.infrastructure;
+    const analyzing = !run.infrastructure.findings && at === "scanning";
     const read = coverage.filter(c => c.status === "completed").length;
     steps.push({ key: "inspector", agent: "Inspector", status: read === coverage.length ? "done" : "problem",
       title: `Read ${read} of ${count(coverage.length, "area")} in the server's recorded facts` });
-    steps.push({ key: "infra", agent: "Infra Analyzer", status: "done",
+    if (analyzing) steps.push({ key: "infra", agent: "Infra Analyzer", status: now, title: "Looking for problems on the server" });
+    else steps.push({ key: "infra", agent: "Infra Analyzer", status: "done",
       title: findings.length ? `Reported ${count(findings.length, "server finding")}` : "Nothing to report on the server",
       evidence: findings.length ? { kind: "findings", label: "What it found",
         items: findings.map(f => ({ where: run.target_id!, severity: f.severity,
           message: f.impact ? `${f.title}. ${f.impact}` : f.title })) } : undefined });
   } else {
-    later("inspector", "Inspector", "Will read the server's recorded facts");
+    if (run.scan?.status === "ok" && at === "scanning")
+      steps.push({ key: "inspector", agent: "Inspector", status: now, title: "Reading the server's recorded facts" });
+    else later("inspector", "Inspector", "Will read the server's recorded facts");
     later("infra", "Infra Analyzer", "Will look for problems on the server");
   }
 
