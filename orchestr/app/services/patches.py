@@ -1,5 +1,6 @@
 """Exact tracked-file policy for edits, recovery, testing and delivery."""
 import asyncio
+from collections import Counter
 from dataclasses import dataclass
 import os
 from pathlib import Path
@@ -16,9 +17,17 @@ SUPPRESSION = re.compile(r"(?i)nosem|nosec|noqa|nosonar|eslint-disable")
 
 
 def suppresses(diff):
-    """True if a patch hides findings from scanners instead of fixing them."""
-    return any(line.startswith("+") and (SUPPRESSION.search(line) or line.startswith("+++") and line.endswith("ignore"))
-               for line in diff.splitlines())
+    """True if a patch adds a comment or ignore file that hides findings. One the changed line already had is kept."""
+    for section in re.split(r"(?m)^diff --git ", diff):
+        added = Counter()
+        for line in section.splitlines():
+            if line.startswith("+++") and line.endswith("ignore"):
+                return True
+            if line.startswith(("+", "-")) and (mark := SUPPRESSION.search(line)):
+                added[line[mark.start():].strip()] += 1 if line[0] == "+" else -1
+        if any(count > 0 for count in added.values()):
+            return True
+    return False
 
 
 def created(diff):

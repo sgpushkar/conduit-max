@@ -33,6 +33,13 @@ async def test_silencing_the_scanner_is_rejected(tmp_path, monkeypatch, comment)
     assert report.checks[0].status == "failed"
 
 
+def test_a_comment_the_line_already_had_is_not_silencing():
+    diff = "diff --git a/a.py b/a.py\n--- a/a.py\n+++ b/a.py\n@@ -1 +1 @@\n-x = 1{}\n+x = 2{}\n"
+    assert not patches.suppresses(diff.format("  # nosec B314", "  # nosec B314"))
+    assert patches.suppresses(diff.format("  # nosec B314", "  # nosec"))
+    assert patches.suppresses(diff.format("  # noqa", "") + diff.format("", "  # noqa").replace("a.py", "b.py"))
+
+
 async def test_scanner_ignores_nosemgrep_comments(tmp_path, monkeypatch):
     run = AsyncMock(return_value=(0, '{"results": [], "errors": []}'))
     monkeypatch.setattr(scanner, "run_cmd", run)
