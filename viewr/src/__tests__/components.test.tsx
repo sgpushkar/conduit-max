@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import PipelineBoard from "../components/PipelineBoard";
 import RemediationWorkspace from "../components/RemediationWorkspace";
-import PastRuns from "../components/PastRuns";
+import PastRuns, { outcome } from "../components/PastRuns";
 import RunHistoryPanel from "../components/RunHistoryPanel";
 import ScannerHero from "../components/ScannerHero";
 import * as api from "../lib/api";
@@ -106,6 +106,18 @@ describe("CONDUIT viewr components", () => {
     fireEvent.click(screen.getByText("Agent pipeline"));
     expect(screen.getByText("Scanner")).toBeInTheDocument();
     expect(screen.getByText("Tester")).toBeInTheDocument();
+  });
+
+  it("says why each finding is left to a person", () => {
+    const run = makeRun({ state: "completed", verified: false, files: [] });
+    run.scan!.findings = [{ id: "F1", rule: "csurf", severity: "low", file: "app.js", line: 12, message: "No CSRF", manual: "it may need a CSRF package" }];
+    render(<RemediationWorkspace run={run} onRunUpdate={vi.fn()} onReset={vi.fn()} />);
+    expect(screen.getByText("These Need a Manual Check")).toBeInTheDocument();
+    expect(screen.getByText(/it may need a CSRF package/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Before / After" })).toBeInTheDocument(); // no count without a patch
+    expect(outcome(run).label).toBe("Check by hand");
+    run.scan!.findings.push({ ...run.scan!.findings[0], id: "F2", manual: "" });
+    expect(outcome(run).label).toBe("No fix made");
   });
 
   it("says when an attempt gave no usable edit", () => {

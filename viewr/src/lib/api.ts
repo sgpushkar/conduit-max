@@ -24,6 +24,8 @@ export interface Finding {
   file: string;
   line: number;
   message: string;
+  /** Why CONDUIT leaves this one to a person, or empty if it can fix it. */
+  manual?: string;
 }
 
 export interface Check {
@@ -85,6 +87,10 @@ export interface Run {
 }
 
 export const TERMINAL: State[] = ["completed", "failed", "rejected", "cancelled"];
+
+/** True when the run ended because every problem it found is one CONDUIT leaves to a person. */
+export const needsManualCheck = ({ state, scan }: Run) =>
+  state === "completed" && !!scan?.findings.length && scan.findings.every(f => f.manual);
 
 async function j<T>(r: Response): Promise<T> {
   if (!r.ok) {

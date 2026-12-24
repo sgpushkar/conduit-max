@@ -977,6 +977,13 @@ input, select, textarea {
   margin-top: 3px;
 }
 
+.finding-manual {
+  font-size: 13px;
+  color: var(--amber);
+  line-height: 1.45;
+  margin-top: 6px;
+}
+
 /* DIFF VIEWER */
 .diff-container {
   background: var(--bg-input);

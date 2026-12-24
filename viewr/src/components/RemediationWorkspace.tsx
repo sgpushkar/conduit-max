@@ -13,7 +13,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import ApprovalPanel from "../console/ApprovalPanel";
-import { Run, approve, getRun } from "../lib/api";
+import { Run, approve, getRun, needsManualCheck } from "../lib/api";
 
 interface RemediationWorkspaceProps {
   run: Run;
@@ -133,7 +133,7 @@ export default function RemediationWorkspace({ run, onRunUpdate, onReset, onOpen
                     : run.state === "failed"
                       ? "Pipeline Run Failed"
                       : run.state === "completed"
-                        ? "Pipeline Run Completed"
+                        ? needsManualCheck(run) ? "These Need a Manual Check" : "Pipeline Run Completed"
                         : run.state === "cancelled" ? "Run cancelled" : "Remediation in Progress"}
             </h3>
             <p className="verdict-subtitle">
@@ -268,7 +268,7 @@ export default function RemediationWorkspace({ run, onRunUpdate, onReset, onOpen
         >
           <FileCode size={13} />
           <span>Before / After</span>
-          {run.patch && <span className="tab-count">{run.files.length || 1}</span>}
+          {run.files.length > 0 && <span className="tab-count">{run.files.length}</span>}
         </button>
 
         <button
@@ -314,6 +314,7 @@ export default function RemediationWorkspace({ run, onRunUpdate, onReset, onOpen
                     {f.rule}
                   </div>
                   <p className="finding-msg">{f.message}</p>
+                  {f.manual && <p className="finding-manual"><b>Check this by hand:</b> {f.manual}.</p>}
                 </div>
               </div>
             ))}

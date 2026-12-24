@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Check, Finding, Run, TERMINAL } from "../lib/api";
+import { Check, Finding, needsManualCheck, Run, TERMINAL } from "../lib/api";
 
 type Evidence =
   | { kind: "findings"; label: string; items: { where: string; severity: string; message: string }[] }
@@ -96,8 +96,9 @@ export function agentWork(run: Run): Step[] {
     const diff = record ? record.diff : run.patch?.diff ?? "";
     if (!diff) {
       const text = record?.explanation || run.patch?.note || "";
-      steps.push({ key: `coder-${n}`, agent: name("Coder"), status: "problem", title: "Its patch could not be used", ...timed(0),
-        evidence: text ? { kind: "text", label: "What went wrong", text } : undefined });
+      steps.push({ key: `coder-${n}`, agent: name("Coder"), status: "problem", ...timed(0),
+        title: needsManualCheck(run) ? "Left these for you to check by hand" : "Its patch could not be used",
+        evidence: text ? { kind: "text", label: needsManualCheck(run) ? "Why" : "What went wrong", text } : undefined });
       why = text ? { kind: "text", label: "Why it is trying again", text } : undefined;
       continue;
     }

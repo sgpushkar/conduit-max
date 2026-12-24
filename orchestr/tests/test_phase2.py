@@ -7,7 +7,7 @@ import httpx
 import pytest
 
 from app.agents import coder, reviewer, scanner, tester
-from app.models.schemas import (CheckResult, Finding, Patch, Review, RunCreate, RunState, ScanResult, TestReport)
+from app.models.schemas import (CheckResult, Finding, Patch, Review, Run, RunCreate, RunState, ScanResult, TestReport)
 from app.services import llm, patches
 from app.services.orchestrator import Orchestrator, compute_partial, compute_verdict
 from app.services.proc import run_cmd
@@ -222,6 +222,8 @@ async def test_only_unfixable_findings_end_the_run_without_failing(monkeypatch):
     assert run.state == RunState.completed and run.attempts == 1 and not ask.await_count
     assert not run.verified and not run.partial and len(run.scan.findings) == 2
     assert "2 finding(s) need a manual check" in run.history[-1].note and "app.js" in run.history[-1].note
+    saved = Run.model_validate_json(run.model_dump_json())
+    assert all(f["manual"] for f in saved.model_dump()["scan"]["findings"])  # the page shows this
 
 
 @pytest.mark.parametrize("label", ["", "a.py\n", "```python\na.py\n```\n\n```python\n"])

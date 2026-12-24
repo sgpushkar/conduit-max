@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime, timezone
 from enum import Enum
 from typing import Literal, Optional
-from pydantic import BaseModel, Field, field_validator, model_validator
+from pydantic import BaseModel, Field, computed_field, field_validator, model_validator
 from app.security.validation import validate_repo_url, validate_ref
 
 
@@ -36,6 +36,11 @@ ALLOWED = {
 }
 
 
+TEST_FILES = ("/test/", "/tests/", ".test.", ".spec.", "/test_", "_test.")
+# Semgrep only accepts a CSRF package here, and the Coder may not add packages. Asking anyway produced fake middleware.
+NEEDS_PACKAGE = "express-check-csurf-middleware-usage"
+
+
 class Finding(BaseModel):
     id: str
     rule: str
@@ -44,6 +49,16 @@ class Finding(BaseModel):
     line: int = 0
     message: str
     evidence: str = ""
+
+    @computed_field
+    @property
+    def manual(self) -> str:
+        """Why no patch from CONDUIT can clear this finding, or "" if one can."""
+        if any(marker in "/" + self.file.lower() for marker in TEST_FILES):
+            return "it is in a test file, and CONDUIT does not edit existing tests"
+        if self.rule.endswith(NEEDS_PACKAGE):
+            return "it may need a CSRF package, and CONDUIT does not add packages"
+        return ""
 
 
 class ScanResult(BaseModel):
