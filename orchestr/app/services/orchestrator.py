@@ -4,7 +4,7 @@ from collections.abc import Iterable
 from datetime import datetime, timezone
 from pathlib import Path
 from app import config
-from app.agents import coder, reviewer, scanner, tester
+from app.agents import attacker, coder, reviewer, scanner, tester
 from app.models.schemas import ALLOWED, TERMINAL, PatchAttempt, Review, Run, RunCreate, RunState, ScanResult, StageEvent, TestReport
 from app.security.validation import validate_ref
 from app.services.events import event_bus
@@ -127,6 +127,8 @@ class Pipeline:
     patch = staticmethod(coder.patch)
     review = staticmethod(reviewer.review)
     test = staticmethod(tester.run_tests)
+    attack = staticmethod(attacker.prepare)
+    replay = staticmethod(attacker.replay)
 
 
 def changed_files(diff: str) -> list[str]:
@@ -364,7 +366,7 @@ class Orchestrator:
                 if best is None or not await patches.restore(work, best.patch.diff):
                     return await otherwise
                 otherwise.close()
-                run.patch, run.review, run.tests = best.patch, best.review, best.tests
+                run.patch, run.review, run.tests, run.attacks = best.patch, best.review, best.tests, best.attacks
                 run.files, run.attempts, run.partial = best.files, best.attempts, True
                 run.artifact_digest = team.digest(run)
                 return None
@@ -404,6 +406,14 @@ class Orchestrator:
                         return await self._fail(run, "Patch restore failed")
                 run.attempts = attempt
                 await self._go(run, RunState.patching, f"iteration {attempt}/{run.max_attempts} ({len(active_scan.findings)} finding(s))")
+                if run.attacks is None and hasattr(self.pipe, "attack"):
+                    # Before the Coder starts: the original code is still in place and no fix exists to fit it to.
+                    run.attacks = await self.pipe.attack(work, run.scan)
+                    team.say(run, "Attacker", run.attacks.note)
+                    await self.store.save(run)
+                    event_bus.publish(run)
+                for item in run.attacks.attacks if run.attacks else []:
+                    item.after = None
                 if _accepts_extra_args(self.pipe.patch, 3):
                     run.patch = await self.pipe.patch(work, active_scan, feedback, run.generate_regression_test)
                 else:
@@ -464,6 +474,11 @@ class Orchestrator:
                     run.tests = await self.pipe.test(work, run.patch.diff, run.scan.findings)
                 else:
                     run.tests = await self.pipe.test(work, run.patch.diff)
+                if run.attacks and run.attacks.attacks and not any(
+                        c.name == "patch integrity" and c.status != "passed" for c in run.tests.checks):
+                    check = await self.pipe.replay(work, run.attacks, run.tests.remaining_findings)
+                    if check:
+                        run.tests.checks.append(check)
                 passed = compute_verdict(run.review, run.tests)
                 attempt_rec.tests_passed = passed
                 run.patch_history.append(attempt_rec)
@@ -765,6 +780,7 @@ class Orchestrator:
                 "",
                 "#### Test Suite Verification:",
                 *(f"- {c.name}: `{c.status}`" for c in (run.tests.checks if run.tests else [])),
+                *attacker.pr_lines(run.attacks),
             ])
             current = await self.store.get(run.id)
             if (not current or await self.store.is_cancelled(run.id)
@@ -830,6 +846,7 @@ class Orchestrator:
             "rationale": run.patch.explanation if run.patch else "",
             "review": run.review,
             "tests": run.tests,
+            "attacks": run.attacks,
             "history": run.history,
             "policy": run.policy,
             "error": run.error,

@@ -36,6 +36,28 @@ export interface Check {
   output: string;
 }
 
+export interface AttackOutcome {
+  normal: "works" | "broken";
+  attack: "breached" | "blocked" | "unknown";
+  observed: string;
+}
+
+export interface Attack {
+  title: string;
+  kind: string;
+  file: string;
+  line: number;
+  payload: string;
+  before: AttackOutcome;
+  after: AttackOutcome | null;
+}
+
+export interface AttackReport {
+  status: "ok" | "unavailable";
+  note: string;
+  attacks: Attack[];
+}
+
 export interface FileChange {
   file: string;
   before: string;
@@ -84,6 +106,7 @@ export interface Run {
   patch: { status: string; diff: string; explanation: string; note: string; model?: string; changes?: FileChange[] } | null;
   review: { status: string; verdict: string | null; approved: boolean | null; issues: string[]; summary: string; model?: string } | null;
   tests: { checks: Check[]; remaining_findings?: Finding[] } | null;
+  attacks?: AttackReport | null;
 }
 
 export const TERMINAL: State[] = ["completed", "failed", "rejected", "cancelled"];

@@ -40,6 +40,7 @@ The bounded LangGraph workflow requires an approved review, patch integrity, a c
 - Repo picker (search, branch select), access verified against GitHub before a run starts (paused during V1 hold); runs are visible only to their owner
 - States: `queued, cloning, scanning, patching, reviewing, testing, awaiting_approval, completed, rejected, failed, cancelled`
 - Bounded correction loop (`MAX_ATTEMPTS`, default 6): reviewer `changes_requested` or failing tests feed back to the Coder
+- Attack replay (Python; SQL injection, command injection, path traversal): the model writes an attack before any fix exists, it must break the original code in the sandbox, and the same attack must then fail on the patch while normal use still works. Otherwise the fix goes back to the Coder. An attack that never worked is dropped and shown as unavailable, and the other checks still apply
 - Reviewer verdicts: `approved | changes_requested | rejected`
 - Manual approval binds the current attempt, base SHA and reviewed artifact digest. Remote delivery checks the branch and candidate before pushing.
 - Automated publication remains paused even for existing jobs. The API rejects new automatic delivery requests.

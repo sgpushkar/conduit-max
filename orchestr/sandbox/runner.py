@@ -30,6 +30,7 @@ JOBS = {
     "code": {
         "pytest": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider"],
         "npm test": ["npm", "test", "--silent"],
+        "attack": ["python", ".conduit-attack.py"],  # app/services/attack_harness.py
     },
 }[LAYER]
 

@@ -13,6 +13,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import ApprovalPanel from "../console/ApprovalPanel";
+import AttackReplay from "./AttackReplay";
 import { Run, approve, getRun, needsManualCheck } from "../lib/api";
 
 interface RemediationWorkspaceProps {
@@ -501,6 +502,7 @@ export default function RemediationWorkspace({ run, onRunUpdate, onReset, onOpen
         {/* TAB 4: SANDBOX TESTS */}
         {activeTab === "tests" && (
           <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+            {run.attacks && <AttackReplay report={run.attacks} />}
             {(!run.tests || run.tests.checks.length === 0) && (
               <p style={{ color: "var(--fg-muted)", fontSize: "13px", padding: "12px 0" }}>
                 Tests execute in an isolated container sandbox without network access.

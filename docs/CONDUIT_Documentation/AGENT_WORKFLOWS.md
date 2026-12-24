@@ -50,6 +50,14 @@ Checks include:
 - Whole-repository Semgrep rescan.
 - Project test-suite execution where supported.
 
+**Attack replay** (`app/agents/attacker.py`), for Python findings of SQL injection, command injection and path traversal:
+1. Before the Coder's first attempt, the model writes up to three attacks, each with a normal-use check.
+2. They run in the sandbox on the original code. Only attacks that really succeed through the flagged file are kept.
+3. After each tested patch the same attacks run again. The Tester adds an `attack replay` check that passes only if every attack is blocked and normal use still works. A crash is "could not confirm", never "blocked".
+4. A failed replay goes back to the Coder without the attack's code. If no attack worked, the check is left out and the report says so.
+
+Limits: scanned code runs in the same process as the attack and could forge a result, as it could forge a test count. Outside Flask, an app that turns a crash into an HTTP error can look like a refusal.
+
 The current implementation uses Docker-based test isolation with restricted capabilities and resource limits. Host-test fallback is disabled (`ALLOW_HOST_TESTS = False` in `orchestr/app/config.py`).
 
 ## 3. Proposed infrastructure agents

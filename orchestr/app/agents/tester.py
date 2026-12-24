@@ -127,7 +127,7 @@ def verify_rescan(before: list[Finding], after: list[Finding], modified_files: l
 async def _suite(snapshot, suite, javascript):
     name, image, cmd = suite
     if coderun.ENABLED:
-        if name not in ("pytest", "npm test"):
+        if name not in ("pytest", "npm test", "attack"):
             return CheckResult(name=name, status="unavailable", output="The sandbox runs Node and Python tests only")
         code, out = await coderun.suite(snapshot, name, javascript, config.STEP_TIMEOUT)
         if code in (125, 126, 127):

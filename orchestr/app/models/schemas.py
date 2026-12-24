@@ -128,6 +128,29 @@ class TestReport(BaseModel):
     partial: bool = False  # fewer findings, nothing new, but not clean
 
 
+class AttackOutcome(BaseModel):
+    normal: Literal["works", "broken"]
+    attack: Literal["breached", "blocked", "unknown"]
+    observed: str = ""
+
+
+class Attack(BaseModel):
+    title: str
+    kind: str
+    file: str
+    line: int = 0
+    payload: str = ""
+    code: str
+    before: Optional[AttackOutcome] = None  # on the original code
+    after: Optional[AttackOutcome] = None  # on the current patch
+
+
+class AttackReport(BaseModel):
+    status: Literal["ok", "unavailable"]
+    note: str = ""
+    attacks: list[Attack] = []  # only those that broke the original code
+
+
 class StageEvent(BaseModel):
     state: RunState
     at: datetime
@@ -167,6 +190,7 @@ class Run(BaseModel):
     patch: Optional[Patch] = None
     review: Optional[Review] = None
     tests: Optional[TestReport] = None
+    attacks: Optional[AttackReport] = None
     verified: bool = False
     partial: bool = False  # some findings fixed and tested; never verified
     error: str = ""
